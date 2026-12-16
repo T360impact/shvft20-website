@@ -1647,3 +1647,12 @@ fieldset.fga-q > legend { padding: 0; margin-bottom: var(--s1); }
 fieldset.fga-q[disabled] { opacity: .55; }
 .fga-notes textarea { background: var(--paper-2); }
 .fga-saved { align-self: center; }
+/* A scored section's score, live as the questions are answered. */
+.fga-score { border-top: 1px solid var(--border); padding-top: var(--s3); display: grid; gap: var(--s2); }
+.fga-score-calc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.pips { display: inline-flex; gap: 4px; }
+.pip { width: 22px; height: 8px; border-radius: 4px; background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--border); }
+.pip.on { background: var(--brand); box-shadow: none; }
+.fga-ovr > summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
+.fga-ovr-body { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: var(--s3); margin-top: var(--s2); }
+@media (max-width: 640px) { .fga-ovr-body { grid-template-columns: 1fr; } }

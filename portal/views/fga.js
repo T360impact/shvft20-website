@@ -7,7 +7,7 @@
 import { db, html, render, $, formData, toast, act, must, fmtDate, fmtDateTime, fmtMoney, pill, emptyState } from '../lib.js';
 import { STATUSES, LEGAL_FORMS, INCOME_SOURCES, PART_A } from '../fga-questions.js';
 import { mixTotal } from '../fga-form.js';
-import { callForm, readCall, applyLegalForm, bindJumps } from '../fga-call.js';
+import { callForm, readCall, applyLegalForm, bindJumps, paintScores, readOverrides } from '../fga-call.js';
 
 const STATUS_TONE = { draft: 'grey', sent: 'blue', client_replied: 'green', on_call: 'amber', complete: 'green' };
 const statusLabel = (s) => Object.fromEntries(STATUSES)[s] || s;
@@ -186,7 +186,7 @@ async function assessment(el, id) {
 const SAVE_AFTER_MS = 800;
 
 async function callPage(el, id) {
-  const a = must(await db.from('fga_assessments').select('id, status, part_a, part_b, fga_clients(id, name)').eq('id', id).maybeSingle());
+  const a = must(await db.from('fga_assessments').select('id, status, part_a, part_b, score_overrides, fga_clients(id, name)').eq('id', id).maybeSingle());
   if (!a) { render(el, html`<div class="panel">That assessment isn't available.</div>`); return; }
   const c = a.fga_clients;
   if (!['on_call', 'complete'].includes(a.status)) { location.replace(`#/fga/a/${a.id}`); return; }
@@ -199,10 +199,12 @@ async function callPage(el, id) {
       <p class="small">Open with their goals, then go through the streams together. Everything saves as you go.</p></div>
       <div class="btns"><span class="fga-saved small muted" id="saved" aria-live="polite">Saved</span>
         <button class="btn secondary" id="done">${a.status === 'complete' ? 'Reopen the call' : 'Mark the call complete'}</button></div></div>
-    <form class="pub-form fga-call" id="call" novalidate>${callForm(a.part_b || {}, { legalForm, consultant: profile?.full_name || '' })}</form>`);
+    <form class="pub-form fga-call" id="call" novalidate>${callForm(a.part_b || {}, { legalForm, consultant: profile?.full_name || '', overrides: a.score_overrides || {} })}</form>`);
   const form = /** @type {HTMLFormElement} */ ($('#call'));
   const saved = $('#saved');
   bindJumps(el);
+  paintScores(form);
+  let overridesSaved = JSON.stringify(a.score_overrides || {});
   let timer = 0; let dirty = false; let chain = Promise.resolve();
 
   const save = () => {
@@ -210,7 +212,10 @@ async function callPage(el, id) {
     if (!dirty) return chain;
     dirty = false;
     const { partB, legalForm: lf } = readCall(form);
+    /** @type {Record<string, any>} */
     const patch = { part_b: partB };
+    const ovr = readOverrides(form);
+    if (JSON.stringify(ovr) !== overridesSaved) { patch.score_overrides = ovr; overridesSaved = JSON.stringify(ovr); }
     if (lf !== legalForm) {
       const partA = { ...(a.part_a || {}) };
       if (lf) partA.legal_form = lf; else delete partA.legal_form;
@@ -224,7 +229,7 @@ async function callPage(el, id) {
     });
     return chain;
   };
-  const changed = () => { dirty = true; saved.textContent = 'Not saved yet'; clearTimeout(timer); timer = window.setTimeout(() => save().catch(() => {}), SAVE_AFTER_MS); };
+  const changed = () => { paintScores(form); dirty = true; saved.textContent = 'Not saved yet'; clearTimeout(timer); timer = window.setTimeout(() => save().catch(() => {}), SAVE_AFTER_MS); };
   form.addEventListener('input', changed);
   form.addEventListener('change', (e) => {
     const t = /** @type {HTMLInputElement} */ (e.target);
