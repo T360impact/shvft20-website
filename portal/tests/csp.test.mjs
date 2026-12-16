@@ -48,3 +48,10 @@ test('vendored files match the checksums in vendor/README.md', () => {
   assert.ok(rows.length >= 5);
   for (const [, name, sum] of rows) assert.equal(createHash('sha256').update(readFileSync(join(portal, 'vendor', name))).digest('hex'), sum, `${name} changed`);
 });
+
+test('every other portal page has exactly the same policy', () => {
+  for (const f of readdirSync(portal).filter((n) => n.endsWith('.html') && n !== 'index.html')) {
+    const other = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(readFileSync(join(portal, f), 'utf8'))?.[1];
+    assert.equal(other, csp, `${f} has a different Content Security Policy`);
+  }
+});

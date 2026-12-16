@@ -1580,3 +1580,53 @@ textarea.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-siz
   .ag-signer { grid-template-columns: 1fr 80px; }
   .ag-signer .f:first-child, .ag-signer .f:nth-child(2) { grid-column: 1 / -1; }
 }
+
+/* ------------------------------------------- funding gap assessment */
+/* The client's pre-call page (precall.html): no sidebar, one column. */
+body.pub { background: var(--surface-muted, var(--paper-2)); }
+.pub-head { padding: var(--s4) max(var(--s4), env(safe-area-inset-left, 0px)); background: var(--surface-raised); border-bottom: 1px solid var(--border); }
+.pub-main { max-width: 820px; margin: 0 auto; padding: var(--s6) max(var(--s4), env(safe-area-inset-right, 0px)) var(--s8) max(var(--s4), env(safe-area-inset-left, 0px)); }
+.pub-main:focus { outline: none; }
+.pub-form { display: grid; gap: var(--s5); }
+.pub-form .panel + .panel { margin-top: 0; }
+.pub-note { max-width: 560px; margin: var(--s6) auto; display: grid; gap: var(--s3); }
+.pub-send { display: grid; gap: var(--s3); }
+.f-block { display: grid; gap: var(--s2); }
+.f-label { font-size: 14px; font-weight: 600; }
+.f-block > .hint { font-size: 13px; color: var(--text-2); }
+.req { font-weight: 400; font-size: 13px; color: var(--text-2); }
+.bad-text { color: var(--red-text); font-weight: 600; }
+.fga-income input { max-width: 140px; margin-left: auto; text-align: right; }
+.fga-income tfoot th, .fga-income tfoot td { font-weight: 700; }
+.fga-rows { display: grid; gap: var(--s3); }
+.fga-row { display: grid; gap: var(--s3); }
+/* One-tap answers: radio buttons drawn as a row of buttons. */
+.taps { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s2); }
+.tap { position: relative; }
+.tap input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.tap span { display: inline-flex; align-items: center; justify-content: center; min-width: 84px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--surface-raised); font: 600 14px/1.2 var(--font); color: var(--text); cursor: pointer; }
+.tap input:checked + span { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.tap input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+.tap input:disabled + span { opacity: .45; cursor: not-allowed; }
+@media (max-width: 640px) { .tap span { min-height: 48px; min-width: 72px; } }
+.crumbs { margin-bottom: var(--s3); color: var(--text-2); }
+.crumbs a { color: var(--brand-text); }
+.fga-sub { font-size: 15px; margin: var(--s4) 0 var(--s2); }
+.fga-answers { display: grid; grid-template-columns: minmax(160px, 1fr) 2fr; gap: var(--s2) var(--s4); font-size: 14px; }
+.fga-answers dt { font-weight: 600; color: var(--text-2); }
+.fga-answers dd { margin: 0; white-space: pre-line; }
+@media (max-width: 640px) { .fga-answers { grid-template-columns: 1fr; } .fga-answers dd { margin-bottom: var(--s2); } }
+ul.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.fga-link-row { display: flex; gap: var(--s2); margin-top: var(--s2); }
+.fga-link-row input { flex: 1; font-family: ui-monospace, monospace; font-size: 13px; }
+/* Phones: each income source becomes a small card with its two boxes labelled. */
+@media (max-width: 640px) {
+  .fga-income thead { display: none; }
+  .fga-income, .fga-income tbody, .fga-income tfoot { display: block; width: 100%; }
+  .fga-income tr { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); padding: var(--s3) 0; border-bottom: 1px solid var(--border); }
+  .fga-income th { grid-column: 1 / -1; padding: 0; border: 0; }
+  .fga-income td { display: grid; gap: 4px; padding: 0; border: 0; text-align: left; }
+  .fga-income td::before { content: attr(data-label); font-size: 12px; color: var(--text-2); }
+  .fga-income input { max-width: none; margin: 0; text-align: left; }
+}

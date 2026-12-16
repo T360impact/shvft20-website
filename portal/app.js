@@ -18,6 +18,7 @@ import team, { adminCall } from './views/team.js';
 import organisations from './views/organisations.js';
 import shared from './views/shared.js';
 import admin from './views/admin.js';
+import fga from './views/fga.js';
 import bid from './views/bid.js';
 import library from './views/library.js';
 import targets from './views/targets.js';
@@ -324,7 +325,8 @@ function topShell(active) {
             <div class="account-pop"><p class="small"><strong>${state.profile.full_name || ''}</strong><br><span class="muted">${state.user.email}</span></p>
               <a href="#/" ${raw(active === 'home' ? 'aria-current="page"' : '')}>${raw(icon('home', 18))}All projects</a>
               ${isConvenor() ? html`<a href="#/library">${raw(icon('library', 18))}Library</a>` : ''}
-              ${state.profile.is_platform_admin ? html`<a href="#/admin">${raw(icon('admin', 18))}Admin</a>` : ''}
+              ${state.profile.is_platform_admin ? html`<a href="#/fga" ${raw(active === 'fga' ? 'aria-current="page"' : '')}>${raw(icon('finance', 18))}Funding gap</a>
+                <a href="#/admin">${raw(icon('admin', 18))}Admin</a>` : ''}
               <a href="#/account">${raw(icon('people', 18))}Account</a>
               <button type="button" data-signout>${raw(icon('logout', 18))}Sign out</button></div></details>
         </div>
@@ -352,7 +354,7 @@ function shell(ctx, active) {
     <select id="ws-switch">${[...(mine.some((m) => m.consortium_id === c.id) ? [] : [{ consortium_id: c.id, consortia: { name: c.name } }]), ...mine].map((m) => html`<option value="${m.consortium_id}" ${m.consortium_id === c.id ? 'selected' : ''}>${m.consortia?.name}</option>`)}</select></label>` : '';
   const extras = html`<button type="button" data-notifs>${notifIcon(state.unread)}</button>
     ${isConvenor() ? html`<a href="#/library">${raw(icon('library', 20))}<span>Library</span></a>` : ''}
-    ${state.profile.is_platform_admin ? html`<a href="#/admin">${raw(icon('admin', 20))}<span>Admin</span></a>` : ''}
+    ${state.profile.is_platform_admin ? html`<a href="#/fga">${raw(icon('finance', 20))}<span>Funding gap</span></a><a href="#/admin">${raw(icon('admin', 20))}<span>Admin</span></a>` : ''}
     <a href="#/account">${raw(icon('people', 20))}<span>Account</span></a>`;
   const flat = groups.flatMap((g) => g.items);
   // The phone's tab bar holds the most used pages; the rest go under More.
@@ -484,6 +486,7 @@ async function route() {
     if (parts[0] === 'account') return await account();
     if (parts[0] === 'new' && isConvenor()) return await wizard(topShell('new'), state, parts.slice(1), created);
     if (parts[0] === 'admin' && state.profile.is_platform_admin) return await admin(topShell('admin'));
+    if (parts[0] === 'fga' && state.profile.is_platform_admin) return await fga(topShell('fga'), parts.slice(1));
     if (parts[0] === 'library' && isConvenor()) return await library(topShell('library'), parts.slice(1));
     if (parts[0] === 'c' && parts[1]) {
       const ctx = await loadCtx(parts[1]);
