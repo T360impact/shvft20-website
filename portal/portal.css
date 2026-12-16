@@ -1609,7 +1609,11 @@ body.pub { background: var(--surface-muted, var(--paper-2)); }
 .tap input:checked + span { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .tap input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
 .tap input:disabled + span { opacity: .45; cursor: not-allowed; }
-@media (max-width: 640px) { .tap span { min-height: 48px; min-width: 72px; } }
+@media (max-width: 640px) {
+  .taps { flex-wrap: nowrap; gap: 6px; }
+  .tap { flex: 1 1 0; min-width: 0; }
+  .tap span { width: 100%; min-width: 0; min-height: 48px; padding: 8px 4px; font-size: 13px; }
+}
 .crumbs { margin-bottom: var(--s3); color: var(--text-2); }
 .crumbs a { color: var(--brand-text); }
 .fga-sub { font-size: 15px; margin: var(--s4) 0 var(--s2); }
@@ -1630,3 +1634,16 @@ ul.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
   .fga-income td::before { content: attr(data-label); font-size: 12px; color: var(--text-2); }
   .fga-income input { max-width: none; margin: 0; text-align: left; }
 }
+/* The on-call form: a strip of section buttons that stays in view, and quieter questions that aren't scored. */
+.fga-jump { position: sticky; top: 0; z-index: 5; display: flex; gap: 4px; overflow-x: auto; padding: 6px; margin-bottom: var(--s4);
+  background: var(--paper-2); border-radius: 999px; scrollbar-width: none; }
+.fga-jump .seg-btn { flex: 0 0 auto; }
+.fga-q { display: grid; gap: var(--s1); }
+.fga-section > .form { display: grid; gap: var(--s4); }
+.fga-call .fga-section > .form { gap: var(--s5); }
+.fga-call .fga-section { scroll-margin-top: 64px; }
+fieldset.fga-q { border: 0; padding: 0; }
+fieldset.fga-q > legend { padding: 0; margin-bottom: var(--s1); }
+fieldset.fga-q[disabled] { opacity: .55; }
+.fga-notes textarea { background: var(--paper-2); }
+.fga-saved { align-self: center; }

@@ -7,6 +7,7 @@
 import { db, html, render, $, formData, toast, act, must, fmtDate, fmtDateTime, fmtMoney, pill, emptyState } from '../lib.js';
 import { STATUSES, LEGAL_FORMS, INCOME_SOURCES, PART_A } from '../fga-questions.js';
 import { mixTotal } from '../fga-form.js';
+import { callForm, readCall, applyLegalForm, bindJumps } from '../fga-call.js';
 
 const STATUS_TONE = { draft: 'grey', sent: 'blue', client_replied: 'green', on_call: 'amber', complete: 'green' };
 const statusLabel = (s) => Object.fromEntries(STATUSES)[s] || s;
@@ -16,6 +17,7 @@ const crumbs = (...items) => html`<nav class="crumbs small" aria-label="Breadcru
 /** @param {HTMLElement} el @param {string[]} parts */
 export default async function fga(el, parts) {
   if (parts[0] === 'client' && parts[1]) return client(el, parts[1]);
+  if (parts[0] === 'a' && parts[1] && parts[2] === 'call') return callPage(el, parts[1]);
   if (parts[0] === 'a' && parts[1]) return assessment(el, parts[1]);
   return clients(el);
 }
@@ -149,7 +151,19 @@ async function assessment(el, id) {
         <div id="link-out"></div>` : ''}
       <div style="margin-top:16px">${partAAnswers(a.part_a || {})}</div>
     </section>
-    <section class="panel"><h2>On the call (Part B)</h2><p class="muted small">Coming in the next step.</p></section>`);
+    <section class="panel"><h2>On the call (Part B)</h2>
+      ${open ? html`<p class="small muted">Starting the call closes the client’s form, so their answers can’t change under you.</p>
+        <div class="btns" style="margin-top:12px"><button class="btn" id="start-call">Start the call</button></div>`
+      : html`<p class="small muted">${a.status === 'complete' ? 'The call is marked complete.' : 'The call is under way.'}${a.part_b && Object.keys(a.part_b).length ? '' : ' Nothing noted yet.'}</p>
+        <div class="btns" style="margin-top:12px"><a class="btn" href="#/fga/a/${a.id}/call">Open the call form</a></div>`}
+    </section>`);
+  $('#start-call')?.addEventListener('click', (e) => {
+    if (a.status !== 'client_replied' && !confirm('The client hasn’t sent their form back. Start the call anyway? Their form closes.')) return;
+    act(e.currentTarget, async () => {
+      must(await db.from('fga_assessments').update({ status: 'on_call' }).eq('id', a.id));
+      location.hash = `#/fga/a/${a.id}/call`;
+    });
+  });
   $('#make-link')?.addEventListener('click', (e) => {
     if (a.link_expires_at && !confirm('Make a new link? The old one stops working straight away.')) return;
     act(e.currentTarget, async () => {
@@ -167,3 +181,71 @@ async function assessment(el, id) {
   });
 }
 
+// ------------------------------------------------------------ the call
+
+const SAVE_AFTER_MS = 800;
+
+async function callPage(el, id) {
+  const a = must(await db.from('fga_assessments').select('id, status, part_a, part_b, fga_clients(id, name)').eq('id', id).maybeSingle());
+  if (!a) { render(el, html`<div class="panel">That assessment isn't available.</div>`); return; }
+  const c = a.fga_clients;
+  if (!['on_call', 'complete'].includes(a.status)) { location.replace(`#/fga/a/${a.id}`); return; }
+  const me = must(await db.auth.getUser()).user;
+  const profile = must(await db.from('profiles').select('full_name').eq('id', me.id).maybeSingle());
+  let legalForm = a.part_a?.legal_form || null;
+  render(el, html`
+    ${crumbs([`#/fga/client/${c.id}`, c.name], [`#/fga/a/${a.id}`, 'Assessment'], [null, 'The call'])}
+    <div class="page-head"><div><span class="eyebrow">Funding gap assessment · on the call</span><h1>${c.name}</h1>
+      <p class="small">Open with their goals, then go through the streams together. Everything saves as you go.</p></div>
+      <div class="btns"><span class="fga-saved small muted" id="saved" aria-live="polite">Saved</span>
+        <button class="btn secondary" id="done">${a.status === 'complete' ? 'Reopen the call' : 'Mark the call complete'}</button></div></div>
+    <form class="pub-form fga-call" id="call" novalidate>${callForm(a.part_b || {}, { legalForm, consultant: profile?.full_name || '' })}</form>`);
+  const form = /** @type {HTMLFormElement} */ ($('#call'));
+  const saved = $('#saved');
+  bindJumps(el);
+  let timer = 0; let dirty = false; let chain = Promise.resolve();
+
+  const save = () => {
+    clearTimeout(timer);
+    if (!dirty) return chain;
+    dirty = false;
+    const { partB, legalForm: lf } = readCall(form);
+    const patch = { part_b: partB };
+    if (lf !== legalForm) {
+      const partA = { ...(a.part_a || {}) };
+      if (lf) partA.legal_form = lf; else delete partA.legal_form;
+      patch.part_a = partA; a.part_a = partA; legalForm = lf;
+    }
+    chain = chain.catch(() => {}).then(async () => {
+      saved.textContent = 'Saving…'; saved.classList.remove('bad-text');
+      const { error } = await db.from('fga_assessments').update(patch).eq('id', a.id);
+      if (error) { dirty = true; saved.textContent = 'Not saved. Check your connection; it will try again.'; saved.classList.add('bad-text'); timer = window.setTimeout(save, 5000); throw error; }
+      saved.textContent = `Saved ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date())}`;
+    });
+    return chain;
+  };
+  const changed = () => { dirty = true; saved.textContent = 'Not saved yet'; clearTimeout(timer); timer = window.setTimeout(() => save().catch(() => {}), SAVE_AFTER_MS); };
+  form.addEventListener('input', changed);
+  form.addEventListener('change', (e) => {
+    const t = /** @type {HTMLInputElement} */ (e.target);
+    if (t.name === 'legal_form') applyLegalForm(form, t.value);
+    changed();
+  });
+  // Leaving the page: save first, and warn if a save is still owed.
+  const leave = () => { save().catch(() => {}); };
+  window.addEventListener('hashchange', leave, { once: true });
+  const unload = (e) => { if (dirty) { leave(); e.preventDefault(); } };
+  window.addEventListener('beforeunload', unload);
+  window.addEventListener('hashchange', () => window.removeEventListener('beforeunload', unload), { once: true });
+
+  const doneBtn = $('#done');
+  const doneLabel = () => { doneBtn.textContent = a.status === 'complete' ? 'Reopen the call' : 'Mark the call complete'; };
+  // act() puts the button's old label back when it finishes, so the new one is set after it.
+  doneBtn.addEventListener('click', () => act(doneBtn, async () => {
+    await save();
+    const status = a.status === 'complete' ? 'on_call' : 'complete';
+    must(await db.from('fga_assessments').update({ status }).eq('id', a.id));
+    a.status = status;
+    toast(status === 'complete' ? 'Call marked complete.' : 'Call reopened.');
+  }).then(doneLabel));
+}
