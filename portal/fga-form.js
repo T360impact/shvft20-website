@@ -1,7 +1,7 @@
 // Funding gap assessment: drawing the Part A form and reading it back. Used
 // by the client's pre-call page (precall.js) and by Shvft's own view of an
 // assessment. The questions come from fga-questions.js.
-import { html, raw, render, $, $$ } from './lib.js';
+import { html, raw, render, $, $$ } from './dom.js';
 import { PART_A, INCOME_SOURCES, TABLES, RESTRICTIONS, TAPS } from './fga-questions.js';
 
 /** @typedef {Record<string, any>} Answers */

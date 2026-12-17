@@ -5,7 +5,7 @@
 // (public.fga_precall_open and fga_precall_save).
 import { createClient } from './vendor/supabase-js-2.45.4.mjs';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
-import { html, render, $, fmtDate, fmtDateTime } from './lib.js';
+import { html, render, $, fmtDate, fmtDateTime } from './dom.js';
 import { partAForm, readPartA, bindPartA } from './fga-form.js';
 import { PART_A } from './fga-questions.js';
 
