@@ -2,6 +2,7 @@
 // escaping, formatting, small UI helpers and CSV export.
 // Served from this site (vendor/README.md), not a CDN: the page's Content Security Policy allows scripts from here only.
 import { createClient } from './vendor/supabase-js-2.45.4.mjs';
+import { csvText } from './csv.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { icon } from './icons.js';
 import { daysUntil, dueState, countdownTone, checkUpload } from './calc.js';
@@ -139,12 +140,7 @@ export const must = ({ data, error }) => { if (error) throw error; return data; 
 
 export function downloadCsv(filename, rows) {
   if (!rows.length) { toast('Nothing to export yet.'); return; }
-  const cols = Object.keys(rows[0]);
-  const cell = (v) => {
-    const s = v == null ? '' : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n');
+  const csv = csvText(rows);
   const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: filename });
   document.body.append(a);

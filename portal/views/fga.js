@@ -4,10 +4,13 @@
 //   #/fga                 clients
 //   #/fga/client/<id>     one client and its assessments
 //   #/fga/a/<id>          one assessment
+//   #/fga/a/<id>/call     the call (Part B)
+//   #/fga/a/<id>/summary  the gap summary, PDF and CSV
 import { db, html, render, $, formData, toast, act, must, fmtDate, fmtDateTime, fmtMoney, pill, emptyState } from '../lib.js';
 import { STATUSES, LEGAL_FORMS, INCOME_SOURCES, PART_A } from '../fga-questions.js';
 import { mixTotal } from '../fga-form.js';
 import { callForm, readCall, applyLegalForm, bindJumps, paintScores, readOverrides } from '../fga-call.js';
+import summaryPage from './fga-summary.js';
 
 const STATUS_TONE = { draft: 'grey', sent: 'blue', client_replied: 'green', on_call: 'amber', complete: 'green' };
 const statusLabel = (s) => Object.fromEntries(STATUSES)[s] || s;
@@ -18,6 +21,7 @@ const crumbs = (...items) => html`<nav class="crumbs small" aria-label="Breadcru
 export default async function fga(el, parts) {
   if (parts[0] === 'client' && parts[1]) return client(el, parts[1]);
   if (parts[0] === 'a' && parts[1] && parts[2] === 'call') return callPage(el, parts[1]);
+  if (parts[0] === 'a' && parts[1] && parts[2] === 'summary') return summaryPage(el, parts[1], crumbs);
   if (parts[0] === 'a' && parts[1]) return assessment(el, parts[1]);
   return clients(el);
 }
@@ -155,7 +159,8 @@ async function assessment(el, id) {
       ${open ? html`<p class="small muted">Starting the call closes the client’s form, so their answers can’t change under you.</p>
         <div class="btns" style="margin-top:12px"><button class="btn" id="start-call">Start the call</button></div>`
       : html`<p class="small muted">${a.status === 'complete' ? 'The call is marked complete.' : 'The call is under way.'}${a.part_b && Object.keys(a.part_b).length ? '' : ' Nothing noted yet.'}</p>
-        <div class="btns" style="margin-top:12px"><a class="btn" href="#/fga/a/${a.id}/call">Open the call form</a></div>`}
+        <div class="btns" style="margin-top:12px"><a class="btn" href="#/fga/a/${a.id}/call">Open the call form</a>
+          <a class="btn secondary" href="#/fga/a/${a.id}/summary">Gap summary</a></div>`}
     </section>`);
   $('#start-call')?.addEventListener('click', (e) => {
     if (a.status !== 'client_replied' && !confirm('The client hasn’t sent their form back. Start the call anyway? Their form closes.')) return;
@@ -198,6 +203,7 @@ async function callPage(el, id) {
     <div class="page-head"><div><span class="eyebrow">Funding gap assessment · on the call</span><h1>${c.name}</h1>
       <p class="small">Open with their goals, then go through the streams together. Everything saves as you go.</p></div>
       <div class="btns"><span class="fga-saved small muted" id="saved" aria-live="polite">Saved</span>
+        <a class="btn secondary" href="#/fga/a/${a.id}/summary">Gap summary</a>
         <button class="btn secondary" id="done">${a.status === 'complete' ? 'Reopen the call' : 'Mark the call complete'}</button></div></div>
     <form class="pub-form fga-call" id="call" novalidate>${callForm(a.part_b || {}, { legalForm, consultant: profile?.full_name || '', overrides: a.score_overrides || {} })}</form>`);
   const form = /** @type {HTMLFormElement} */ ($('#call'));

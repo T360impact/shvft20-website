@@ -185,7 +185,7 @@ test('ending in 12 months: from end dates, the boundary day counts', () => {
   assert.equal(on('2026-12-15'), false); // already ended
   const f = flag(flags({ ending_12m: 'no', funders: [{ name: 'Council', end_date: '2027-03-31' }] }, {}, DAY), 'ending_12m');
   assert.equal(f.on, true); // a date in the table beats a No
-  assert.match(f.why, /Council/);
+  assert.equal(f.why, 'Ending: Council (31 Mar 2027).');
 });
 
 test('ending in 12 months: counts from the call date', () => {

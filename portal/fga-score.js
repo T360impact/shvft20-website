@@ -71,6 +71,7 @@ export function scores(partB = {}, legalForm = null, overrides = {}) {
 
 // -------------------------------------------------------------- red flags
 
+const dayWords = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const shown = (pct) => Math.round(pct * 10) / 10;
 const addMonths = (iso, n) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
 
@@ -102,7 +103,7 @@ export function flags(partA = {}, partB = {}, asOf = new Date().toISOString().sl
   // Partly is read as "some of them do".
   const on2 = said === 'yes' || said === 'partly' || ending.length > 0 ? true : said === 'no' || funders.some((f) => f.end_date) ? false : null;
   out.push({ id: 'ending_12m', on: on2,
-    why: ending.length ? `Ending by ${until}: ${ending.map((f) => f.name || 'a funder').join(', ')}.` : said === 'yes' || said === 'partly' ? 'The client said some end in the next 12 months.' : on2 === null ? 'Not answered.' : 'None ending in the next 12 months.' });
+    why: ending.length ? `Ending: ${ending.map((f) => `${f.name || 'a funder'} (${dayWords(f.end_date)})`).join(', ')}.` : said === 'yes' || said === 'partly' ? 'The client said some end in the next 12 months.' : on2 === null ? 'Not answered.' : 'None ending in the next 12 months.' });
 
   // 3. 80% or more from contracts, bids and grants: the percentages, or failing those the amounts.
   const pct = (k) => num(mix[k]?.pct);
@@ -125,7 +126,7 @@ export function flags(partA = {}, partB = {}, asOf = new Date().toISOString().sl
   // 5. Key-person risk: most relationships depend on the founders (Yes only).
   const kp = partB.b2_key_person;
   out.push({ id: 'key_person', on: kp == null || kp === 'not_sure' ? null : kp === 'yes',
-    why: kp === 'yes' ? 'Most funder relationships depend on the founders.' : kp ? `Answered ${kp === 'partly' ? 'Partly' : kp === 'no' ? 'No' : 'Not sure'}.` : 'Not asked yet.' });
+    why: kp === 'yes' ? 'Key-person risk: answered Yes on the call.' : kp ? `Answered ${kp === 'partly' ? 'Partly' : kp === 'no' ? 'No' : 'Not sure'}.` : 'Not asked yet.' });
   return out;
 }
 
