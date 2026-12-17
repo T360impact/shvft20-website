@@ -2,8 +2,7 @@
 // escaping, formatting, small UI helpers and CSV export.
 // Served from this site (vendor/README.md), not a CDN: the page's Content Security Policy allows scripts from here only.
 import { createClient } from './vendor/supabase-js-2.45.4.mjs';
-import { csvText } from './csv.js';
-import { raw, html, render, $, $$, fmtDate, fmtMonth, fmtDateTime, fmtMoney, fmtNum, today } from './dom.js';
+import { raw, html, render, $, $$, fmtDate, fmtMonth, fmtDateTime, fmtMoney, fmtNum, today, errorText, toast, act, must, downloadCsv } from './dom.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { icon } from './icons.js';
 import { daysUntil, dueState, countdownTone, checkUpload } from './calc.js';
@@ -51,7 +50,7 @@ export const PD_ROLES = ['lead', 'accountable_body', 'partner_manager', 'hub_wor
 // HTML escaping, DOM lookups and formatting live in dom.js, which loads no
 // database client, so the client's pre-call form can use them on their own.
 /** @typedef {import('./dom.js').Html} Html @typedef {import('./dom.js').Content} Content */
-export { raw, html, render, $, $$, fmtDate, fmtMonth, fmtDateTime, fmtMoney, fmtNum, today };
+export { raw, html, render, $, $$, fmtDate, fmtMonth, fmtDateTime, fmtMoney, fmtNum, today, errorText, toast, act, must, downloadCsv };
 
 // Read a form into a plain object; empty strings become null.
 /** @param {HTMLFormElement} form @returns {Record<string, any>} */
@@ -74,53 +73,6 @@ export function formData(form) {
   return out;
 }
 
-// Supabase errors carry the database's own message, which our functions
-// write for people. Constraint failures get a plainer line.
-export function errorText(error) {
-  const m = error?.message || String(error || 'Something went wrong.');
-  if (/duplicate key/i.test(m)) return 'That already exists.';
-  if (/row-level security|permission denied/i.test(m)) return 'You don\'t have permission to do that.';
-  if (/JWT|session/i.test(m)) return 'Your sign-in has expired. Please sign in again.';
-  return m;
-}
-
-let toastTimer;
-/** @param {string} message @param {string} [kind] */
-export function toast(message, kind = 'ok') {
-  const el = $('#toast');
-  el.textContent = message;
-  el.className = `toast show ${kind}`;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = 'toast'; }, kind === 'error' ? 6000 : 3200);
-}
-
-// Run an async action from a form or button, showing errors inline.
-/** @param {any} button @param {() => Promise<unknown> | unknown} fn */
-export async function act(button, fn) {
-  const label = button?.textContent;
-  if (button) { button.disabled = true; button.textContent = 'Working…'; }
-  try {
-    await fn();
-  } catch (e) {
-    toast(errorText(e), 'error');
-  } finally {
-    if (button) { button.disabled = false; button.textContent = label; }
-  }
-}
-
-// Throw on a Supabase error so act() can show it.
-export const must = ({ data, error }) => { if (error) throw error; return data; };
-
-export function downloadCsv(filename, rows) {
-  if (!rows.length) { toast('Nothing to export yet.'); return; }
-  const csv = csvText(rows);
-  const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
-  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 // A status is always a tinted pill with an icon and words, never colour alone.
 // pill(tone, text, icon); the pages also spread a [tone, text, icon] entry from a lookup table into it.

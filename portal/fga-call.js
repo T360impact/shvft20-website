@@ -5,7 +5,7 @@
 // Part B is kept as { <question id>: answer, notes: { <section id>: text } }.
 // One-tap answers are 'yes' | 'partly' | 'no' | 'not_sure'; tick lists are
 // arrays of option ids.
-import { html, raw, $, $$ } from './lib.js';
+import { html, raw, $, $$ } from './dom.js';
 import { PART_B, LEGAL_FORMS, isCic } from './fga-questions.js';
 import { tapGroup } from './fga-form.js';
 import { areaScore } from './fga-score.js';
