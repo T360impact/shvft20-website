@@ -1623,6 +1623,15 @@ body.pub { background: var(--surface-muted, var(--paper-2)); }
 @media (max-width: 640px) { .fga-answers { grid-template-columns: 1fr; } .fga-answers dd { margin-bottom: var(--s2); } }
 ul.plain { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
 .fga-link-row { display: flex; gap: var(--s2); margin-top: var(--s2); }
+/* The open page (/funding-gap/): start, links and the reminder to keep them. */
+.pub-intro { display: grid; gap: var(--s3); }
+.fga-steps { margin: 0; padding-left: 1.3em; display: grid; gap: var(--s2); }
+.fga-new { display: grid; gap: var(--s3); border: 2px solid var(--brand); margin-bottom: var(--s5); }
+.fga-link-box { display: grid; gap: var(--s1, 4px); }
+.fga-keep { align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: var(--s4); }
+.fga-keep p { margin: 0; }
+.fga-answers-box { margin-top: var(--s4); }
+.fga-answers-box > summary { cursor: pointer; font-weight: 600; }
 .fga-link-row input { flex: 1; font-family: ui-monospace, monospace; font-size: 13px; }
 /* Phones: each income source becomes a small card with its two boxes labelled. */
 @media (max-width: 640px) {
@@ -1706,4 +1715,8 @@ fieldset.fga-q[disabled] { opacity: .55; }
   .fga-wins li.fga-off { display: none; }
   .fga-print-only { display: inline; }
   .fga-p-head, .fga-p-grid { display: flex; } .fga-p-grid > * { flex: 1; }
+  /* The open page (/funding-gap/): only the summary prints, not the site's header. */
+  .pub-head { display: none !important; }
+  body.pub { background: #fff !important; }
+  .pub-main { max-width: none; padding: 0 !important; }
 }

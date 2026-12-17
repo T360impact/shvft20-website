@@ -1,7 +1,7 @@
 // Funding gap assessment: drawing the Part A form and reading it back. Used
 // by the client's pre-call page (precall.js) and by Shvft's own view of an
 // assessment. The questions come from fga-questions.js.
-import { html, raw, render, $, $$ } from './dom.js';
+import { html, raw, render, $, $$, fmtMoney, fmtDate } from './dom.js';
 import { PART_A, INCOME_SOURCES, TABLES, RESTRICTIONS, TAPS } from './fga-questions.js';
 
 /** @typedef {Record<string, any>} Answers */
@@ -143,4 +143,28 @@ export function bindPartA(form, onChange) {
     totals(); onChange();
   });
   totals();
+}
+
+const answerText = (f, x) => {
+  if (x == null || x === '') return html`<span class="muted">Not answered</span>`;
+  if (f.kind === 'choice') return Object.fromEntries(f.options)[x] || x;
+  if (f.kind === 'tap') return { yes: 'Yes', partly: 'Partly', no: 'No', not_sure: 'Not sure' }[x] || x;
+  if (f.kind === 'money') return fmtMoney(Number(x));
+  if (f.kind === 'pct') return `${x}%`;
+  if (f.kind === 'date') return fmtDate(x);
+  return String(x);
+};
+
+/** Part A as Shvft sees it: what the client sent, read-only. @param {Record<string, any>} a @param {string} empty */
+export function partAAnswers(a, empty) {
+  if (!Object.keys(a).length) return html`<p class="empty">${empty}</p>`;
+  const { pct, note } = mixTotal(a.income_mix);
+  return html`${PART_A.map((s) => html`<h3 class="fga-sub">${s.title}</h3><dl class="fga-answers">${s.fields.map((f) => {
+    if (f.id === 'legal_form_other' && a.legal_form !== 'other') return '';
+    if (f.kind === 'income') return html`<dt>Income mix</dt><dd>${a.income_mix ? html`<ul class="plain">${INCOME_SOURCES.filter(([k]) => a.income_mix[k]).map(([k, label]) => html`<li>${label}: ${a.income_mix[k].pct != null ? `${a.income_mix[k].pct}%` : ''}${a.income_mix[k].amount != null ? ` (${fmtMoney(a.income_mix[k].amount)})` : ''}</li>`)}</ul>
+      <span class="small muted">Total ${pct ?? '–'}%${note ? `. ${note}` : ''}</span>` : html`<span class="muted">Not answered</span>`}</dd>`;
+    if (f.kind === 'funders') return html`<dt>${f.label}</dt><dd>${a.funders?.length ? html`<ul class="plain">${a.funders.map((r) => html`<li>${r.name || 'Unnamed'}${r.restriction ? `, ${r.restriction}` : ''}${r.amount != null ? `, ${fmtMoney(r.amount)} a year` : ''}${r.end_date ? `, ends ${fmtDate(r.end_date)}` : ''}</li>`)}</ul>` : html`<span class="muted">None given</span>`}</dd>`;
+    if (f.kind === 'bids') return html`<dt>${f.label}</dt><dd>${a.pending_bids?.length ? html`<ul class="plain">${a.pending_bids.map((r) => html`<li>${r.funder || 'Unnamed'}${r.project ? `: ${r.project}` : ''}${r.amount != null ? `, ${fmtMoney(r.amount)}` : ''}${r.decision_date ? `, decision ${fmtDate(r.decision_date)}` : ''}</li>`)}</ul>` : html`<span class="muted">None given</span>`}</dd>`;
+    return html`<dt>${f.label}</dt><dd>${answerText(f, a[f.id])}</dd>`;
+  })}</dl>`)}`;
 }

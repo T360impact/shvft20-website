@@ -72,6 +72,9 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 /* The menu says "Partner sign in"; the desktop bar has room for "Sign in" only. */
 .header-portal .portal-short { display: none; }
 @media (min-width: 1200px) { .header-portal .portal-long { display: none; } .header-portal .portal-short { display: inline; } }
+/* Desktop menu: spaced so every link fits on one line, inside the header's width. */
+@media (min-width: 1200px) and (max-width: 1439px) { .nav { gap: 14px; } .header-cta { padding: 12px 12px; } }
+@media (min-width: 1440px) { .nav { gap: 18px; } }
 .menu-toggle { display: none; background: none; border: 0; padding: 8px; cursor: pointer; }
 .menu-toggle span { display: block; width: 22px; height: 2px; background: var(--ink); margin: 5px 0; }
 @media (max-width: 1199px) {

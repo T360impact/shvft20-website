@@ -37,6 +37,15 @@ test('the call and summary pages load no sign-in, so the open website page can u
   }
 });
 
+test('the open funding gap page never loads lib.js or the staff sign-in', () => {
+  const files = [...loads('fga-open.js')];
+  assert.ok(files.includes('fga-call-page.js') && files.includes('fga-summary-page.js'));
+  assert.ok(!files.includes('lib.js'), `fga-open.js loads lib.js: ${files.join(', ')}`);
+  for (const f of files.filter((f) => !f.startsWith('vendor/'))) {
+    assert.ok(!readFileSync(join(portal, f), 'utf8').includes('shvft-portal-auth'), `${f} uses the staff sign-in store`);
+  }
+});
+
 test('lib.js still hands out the page helpers it always did', async () => {
   const src = readFileSync(join(portal, 'lib.js'), 'utf8');
   for (const name of ['raw', 'html', 'render', '$', '$$', 'fmtDate', 'fmtMonth', 'fmtDateTime', 'fmtMoney', 'fmtNum', 'today', 'errorText', 'toast', 'act', 'must', 'downloadCsv']) {

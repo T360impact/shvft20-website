@@ -55,3 +55,19 @@ test('every other portal page has exactly the same policy', () => {
     assert.equal(other, csp, `${f} has a different Content Security Policy`);
   }
 });
+
+test('the open funding gap page (/funding-gap/) has exactly the same policy', () => {
+  const page = readFileSync(join(portal, '..', 'funding-gap', 'index.html'), 'utf8');
+  assert.equal(/http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(page)?.[1], csp);
+});
+
+test('the staging build points every page that names the database at staging', () => {
+  const root = join(portal, '..');
+  const deploy = readFileSync(join(root, '.github', 'workflows', 'deploy.yml'), 'utf8');
+  const swap = /sed -i 's\/wxwrnjoyerudbhigjxts\/xsefiubsnfrtxlcbbtki\/g' ([^\n]+)/.exec(deploy)?.[1] || '';
+  const all = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return ['node_modules', '.git', 'vendor', 'tests'].includes(f) ? [] : statSync(p).isDirectory() ? all(p) : [p]; });
+  for (const f of all(root).filter((p) => p.endsWith('.html') && readFileSync(p, 'utf8').includes('wxwrnjoyerudbhigjxts'))) {
+    const dir = f.slice(root.length + 1).split('/').slice(0, -1).join('/');
+    assert.ok(swap.includes(`/tmp/site/${dir}/*.html`), `${f.slice(root.length + 1)} names the database but the staging build doesn't swap it`);
+  }
+});

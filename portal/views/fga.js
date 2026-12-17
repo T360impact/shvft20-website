@@ -6,9 +6,9 @@
 //   #/fga/a/<id>          one assessment
 //   #/fga/a/<id>/call     the call (Part B)
 //   #/fga/a/<id>/summary  the gap summary, PDF and CSV
-import { db, html, render, $, formData, toast, act, must, fmtDate, fmtDateTime, fmtMoney, pill, emptyState } from '../lib.js';
-import { STATUSES, LEGAL_FORMS, INCOME_SOURCES, PART_A } from '../fga-questions.js';
-import { mixTotal } from '../fga-form.js';
+import { db, html, render, $, formData, toast, act, must, fmtDate, fmtDateTime, pill, emptyState } from '../lib.js';
+import { STATUSES, LEGAL_FORMS } from '../fga-questions.js';
+import { partAAnswers } from '../fga-form.js';
 import { mountCall } from '../fga-call-page.js';
 import summaryPage from './fga-summary.js';
 
@@ -112,30 +112,6 @@ async function client(el, id) {
   });
 }
 
-const answerText = (f, x) => {
-  if (x == null || x === '') return html`<span class="muted">Not answered</span>`;
-  if (f.kind === 'choice') return Object.fromEntries(f.options)[x] || x;
-  if (f.kind === 'tap') return { yes: 'Yes', partly: 'Partly', no: 'No', not_sure: 'Not sure' }[x] || x;
-  if (f.kind === 'money') return fmtMoney(Number(x));
-  if (f.kind === 'pct') return `${x}%`;
-  if (f.kind === 'date') return fmtDate(x);
-  return String(x);
-};
-
-/** Part A as Shvft sees it: what the client sent, read-only. */
-function partAAnswers(a) {
-  if (!Object.keys(a).length) return html`<p class="empty">Nothing yet. Send the client their link.</p>`;
-  const { pct, note } = mixTotal(a.income_mix);
-  return html`${PART_A.map((s) => html`<h3 class="fga-sub">${s.title}</h3><dl class="fga-answers">${s.fields.map((f) => {
-    if (f.id === 'legal_form_other' && a.legal_form !== 'other') return '';
-    if (f.kind === 'income') return html`<dt>Income mix</dt><dd>${a.income_mix ? html`<ul class="plain">${INCOME_SOURCES.filter(([k]) => a.income_mix[k]).map(([k, label]) => html`<li>${label}: ${a.income_mix[k].pct != null ? `${a.income_mix[k].pct}%` : ''}${a.income_mix[k].amount != null ? ` (${fmtMoney(a.income_mix[k].amount)})` : ''}</li>`)}</ul>
-      <span class="small muted">Total ${pct ?? '–'}%${note ? `. ${note}` : ''}</span>` : html`<span class="muted">Not answered</span>`}</dd>`;
-    if (f.kind === 'funders') return html`<dt>${f.label}</dt><dd>${a.funders?.length ? html`<ul class="plain">${a.funders.map((r) => html`<li>${r.name || 'Unnamed'}${r.restriction ? `, ${r.restriction}` : ''}${r.amount != null ? `, ${fmtMoney(r.amount)} a year` : ''}${r.end_date ? `, ends ${fmtDate(r.end_date)}` : ''}</li>`)}</ul>` : html`<span class="muted">None given</span>`}</dd>`;
-    if (f.kind === 'bids') return html`<dt>${f.label}</dt><dd>${a.pending_bids?.length ? html`<ul class="plain">${a.pending_bids.map((r) => html`<li>${r.funder || 'Unnamed'}${r.project ? `: ${r.project}` : ''}${r.amount != null ? `, ${fmtMoney(r.amount)}` : ''}${r.decision_date ? `, decision ${fmtDate(r.decision_date)}` : ''}</li>`)}</ul>` : html`<span class="muted">None given</span>`}</dd>`;
-    return html`<dt>${f.label}</dt><dd>${answerText(f, a[f.id])}</dd>`;
-  })}</dl>`)}`;
-}
-
 async function assessment(el, id) {
   const a = must(await db.from('fga_assessments').select('*, fga_clients(id, name)').eq('id', id).maybeSingle());
   if (!a) { render(el, html`<div class="panel">That assessment isn't available.</div>`); return; }
@@ -153,7 +129,7 @@ async function assessment(el, id) {
         ${open ? linkState : 'Closed: the call has started.'}</p>
       ${open ? html`<div class="btns" style="margin-top:12px"><button class="btn" id="make-link">${a.link_expires_at ? 'Make a new link' : 'Make the client’s link'}</button></div>
         <div id="link-out"></div>` : ''}
-      <div style="margin-top:16px">${partAAnswers(a.part_a || {})}</div>
+      <div style="margin-top:16px">${partAAnswers(a.part_a || {}, 'Nothing yet. Send the client their link.')}</div>
     </section>
     <section class="panel"><h2>On the call (Part B)</h2>
       ${open ? html`<p class="small muted">Starting the call closes the client’s form, so their answers can’t change under you.</p>
@@ -161,7 +137,28 @@ async function assessment(el, id) {
       : html`<p class="small muted">${a.status === 'complete' ? 'The call is marked complete.' : 'The call is under way.'}${a.part_b && Object.keys(a.part_b).length ? '' : ' Nothing noted yet.'}</p>
         <div class="btns" style="margin-top:12px"><a class="btn" href="#/fga/a/${a.id}/call">Open the call form</a>
           <a class="btn secondary" href="#/fga/a/${a.id}/summary">Gap summary</a></div>`}
+    </section>
+    <section class="panel"><h2>Link to the open page</h2>
+      <p class="small muted">Opens this assessment on www.shvft20.org/funding-gap/ without signing in: the call, the scores and the summary.
+        ${a.call_token_hash ? 'A link exists; making a new one stops the old one working.' : 'No link made yet.'}</p>
+      <div class="btns" style="margin-top:12px"><button class="btn secondary" id="make-call-link">${a.call_token_hash ? 'Make a new open link' : 'Make an open link'}</button></div>
+      <div id="call-link-out"></div>
     </section>`);
+  $('#make-call-link').addEventListener('click', (e) => {
+    if (a.call_token_hash && !confirm('Make a new open link? The old one stops working straight away.')) return;
+    const btn = e.currentTarget;
+    act(btn, async () => {
+      const token = must(await db.rpc('fga_new_call_link', { p_assessment: a.id }));
+      const url = `${location.origin}/funding-gap/#${token}`;
+      render($('#call-link-out'), html`<div class="banner info fga-link"><div><p><strong>The open link</strong>. Copy it now: it isn’t shown again.
+        Anyone with it can open and change this assessment.</p>
+        <p class="fga-link-row"><input type="text" readonly value="${url}" aria-label="The open link" id="call-link-url"><button type="button" class="btn small" id="copy-call-link">Copy</button></p></div></div>`);
+      $('#copy-call-link').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(url); toast('Link copied.'); } catch { $('#call-link-url').select(); toast('Select the link and copy it.', 'warn'); }
+      });
+      a.call_token_hash = 'made';
+    }).then(() => { btn.textContent = 'Make a new open link'; });
+  });
   $('#start-call')?.addEventListener('click', (e) => {
     if (a.status !== 'client_replied' && !confirm('The client hasn’t sent their form back. Start the call anyway? Their form closes.')) return;
     act(e.currentTarget, async () => {
