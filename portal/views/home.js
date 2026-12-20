@@ -82,7 +82,7 @@ export default async function home(main, state) {
     render(list, ws.length ? html`<div class="ws-grid">${ws.map((w) => html`<div class="ws-card-wrap ${w.can_delete ? 'can-manage' : ''}">${card(w)}
       ${w.can_delete ? html`<button type="button" class="ws-manage" data-manage="${w.id}" aria-label="Archive or delete ${w.name}" title="Archive or delete">${raw(icon('more', 18))}</button>` : ''}</div>`)}</div>`
       : html`<p class="muted" style="margin-top:12px">${q ? 'Nothing matches that name.' : tab === 'closed' ? 'Nothing closed or archived.' : `No ${tab === 'live' ? 'live consortia' : 'bids in progress'}${demo ? '' : ' (demo workspaces are hidden)'}.`}</p>`);
-    $$('[data-manage]', list).forEach((b) => b.addEventListener('click', () => act(b, () => manage(all.find((w) => w.id === b.dataset.manage), () => home(main, state)))));
+    $$('[data-manage]', list).forEach((b) => b.addEventListener('click', () => act(b, () => manage(all.find((w) => w.id === b.dataset.manage), () => home(main, state), !!state.profile.is_platform_owner))));
   };
   bindSegments(main);
   $$('[data-seg-for="htab"] [data-seg]', main).forEach((b) => b.addEventListener('click', () => { save({ tab: b.dataset.seg }); paint(); }));
@@ -128,8 +128,11 @@ async function waiting(el, state, all) {
 }
 
 // Archive (reversible) or delete (for good) a project. Deleting shows what
-// goes, then asks "are you sure" with the project's name typed in.
-async function manage(w, again) {
+// goes, then asks "are you sure" with the project's name typed in. Deleting
+// for good is for the project's consortium lead or an owner; staff admins
+// can archive (the database enforces this too).
+async function manage(w, again, owner = false) {
+  const mayDelete = owner || w.role === 'lead';
   const p = must(await db.rpc('workspace_delete_preview', { p_consortium: w.id }));
   const k = p.counts;
   const what = [[k.organisations, 'organisation'], [k.people, 'person\'s access', 'people\'s access'], [k.targets, 'target'], [k.returns, 'monthly return'], [k.weekly, 'week of figures', 'weeks of figures'],
@@ -139,16 +142,18 @@ async function manage(w, again) {
     <section><h3 class="small-head">${p.archived ? 'Restore' : 'Archive'}</h3>
       <p class="small muted">${p.archived ? 'Moves it back from Closed and archived.' : 'Moves it to Closed and archived. Nothing is deleted, and you can restore it any time.'}</p>
       <div class="btns"><button type="button" class="btn secondary" id="arch">${p.archived ? 'Restore it' : 'Archive it'}</button></div></section>
-    <section style="margin-top:24px"><h3 class="small-head">Delete permanently</h3>
+    ${mayDelete ? '' : html`<section style="margin-top:24px"><h3 class="small-head">Delete permanently</h3>
+      <p class="small muted">Only an owner or the project's consortium lead can delete it for good.</p></section>`}
+    ${mayDelete ? html`<section style="margin-top:24px"><h3 class="small-head">Delete permanently</h3>
       <p class="small">This deletes ${p.name} and everything in it${what.length ? `: ${what.join(', ')}` : ''}, and its uploaded files. Partners' own profiles and documents are kept, as they're shared with other projects.</p>
       <p class="small"><strong>It can't be undone.</strong></p>
       ${p.stage === 'live' && !p.is_demo ? html`<div class="banner warn small">This is a live consortium. If the programme has finished, archiving keeps its records for audit and the funder.</div>` : ''}
-      <div id="del-step" style="margin-top:12px"><div class="btns"><button type="button" class="btn danger" id="del-1">Delete this project…</button></div></div></section>`);
+      <div id="del-step" style="margin-top:12px"><div class="btns"><button type="button" class="btn danger" id="del-1">Delete this project…</button></div></div></section>` : ''}`);
   $('#arch', d).addEventListener('click', (e) => act(e.currentTarget, async () => {
     must(await db.rpc('archive_workspace', { p_consortium: w.id, p_archive: !p.archived }));
     d.close(); toast(p.archived ? `${p.name} restored.` : `${p.name} archived. It's under Closed and archived.`); again();
   }));
-  $('#del-1', d).addEventListener('click', () => {
+  $('#del-1', d)?.addEventListener('click', () => {
     const step = $('#del-step', d);
     render(step, html`<div class="banner bad"><div><strong>Are you sure?</strong> ${p.name} and everything in it will be deleted for everyone, permanently.</div></div>
       <label class="f" style="margin-top:12px">Type <strong>${p.name}</strong> to confirm<input id="del-name" autocomplete="off" spellcheck="false"></label>

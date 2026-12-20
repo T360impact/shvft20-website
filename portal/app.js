@@ -36,12 +36,16 @@ const app = $('#app');
 // Supabase reads sign-in links from the address bar on start-up, so note
 // what kind of link this was before it clears it.
 const startHash = location.hash;
-// An invitation link (?invite=...) is kept until it has been accepted, so
-// it survives signing in or setting up an account.
+// An invitation link (?invite=... to a project, ?admin_invite=... to be a
+// staff admin) is kept until it has been accepted, so it survives signing in
+// or setting up an account.
 const INVITE_KEY = 'portal-invite';
-const inviteFromUrl = new URLSearchParams(location.search).get('invite');
-if (inviteFromUrl) { try { localStorage.setItem(INVITE_KEY, JSON.stringify({ token: inviteFromUrl, at: Date.now() })); } catch { /* the URL still has it */ } }
+const startParams = new URLSearchParams(location.search);
+const inviteFromUrl = startParams.get('admin_invite') || startParams.get('invite');
+const inviteKindFromUrl = startParams.get('admin_invite') ? 'admin' : 'project';
+if (inviteFromUrl) { try { localStorage.setItem(INVITE_KEY, JSON.stringify({ token: inviteFromUrl, at: Date.now(), kind: inviteKindFromUrl })); } catch { /* the URL still has it */ } }
 const pendingInvite = () => { try { const v = JSON.parse(localStorage.getItem(INVITE_KEY) || 'null'); return v && Date.now() - v.at < 864e5 * 14 ? v.token : null; } catch { return inviteFromUrl; } };
+const pendingKind = () => { try { return JSON.parse(localStorage.getItem(INVITE_KEY) || 'null')?.kind === 'admin' ? 'admin' : 'project'; } catch { return inviteKindFromUrl; } };
 const clearInvite = () => { try { localStorage.removeItem(INVITE_KEY); } catch { /* nothing kept */ } };
 // A sign-up link from an invitation can arrive as a magic link; it still needs a password.
 const linkType = /[#&]type=(invite|recovery)/.exec(startHash)?.[1] || (/[#&]type=magiclink/.test(startHash) && pendingInvite() ? 'invite' : null);
@@ -116,6 +120,28 @@ async function inviteView(token) {
   $('#inv-signin').addEventListener('click', () => signInView(`Sign in as ${inv.email_hint} to accept the invitation to ${inv.workspace}.`));
   $('#inv-new')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
     const res = await adminCall({ action: 'accept_new', token });
+    location.href = res.link;
+  }));
+}
+
+// A staff admin invitation link, before signing in.
+async function adminInviteView(token) {
+  const { data: inv } = await db.rpc('admin_invitation_info', { p_token: token });
+  const done = (msg) => { clearInvite(); history.replaceState(null, '', '/portal/'); signInView(msg); };
+  if (!inv) return done('That invitation link isn\'t valid. Ask a Shvft2.0 owner for a new one.');
+  if (inv.status !== 'pending') return done(inv.status === 'expired' ? 'That invitation has expired. Ask a Shvft2.0 owner to resend it.'
+    : inv.status === 'accepted' ? 'That invitation has been accepted. Sign in to continue.' : 'That invitation was cancelled. Ask a Shvft2.0 owner for a new one.');
+  authCard(html`
+    <div><h1>You're invited</h1><p class="muted small" style="margin-top:6px">${inv.invited_by || 'A Shvft2.0 owner'} has invited ${inv.full_name} to be a
+      <strong>staff admin</strong> on the Shvft2.0 Consortium Portal. You'll be able to open and support every project, and use Funding gap.</p></div>
+    ${inv.message ? html`<blockquote class="src-quote">${inv.message}</blockquote>` : ''}
+    <p class="small muted">For ${inv.email_hint}. The link works until ${new Date(inv.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.
+      You'll set up two-step sign-in with an authenticator app after accepting.</p>
+    ${inv.has_account ? html`<button class="btn" id="inv-signin">Sign in to accept</button>`
+      : html`<button class="btn" id="inv-new">Accept and set up your account</button><button class="linkbtn small" id="inv-signin" type="button">I already have an account</button>`}`);
+  $('#inv-signin').addEventListener('click', () => signInView(`Sign in as ${inv.email_hint} to accept the staff admin invitation.`));
+  $('#inv-new')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
+    const res = await adminCall({ action: 'accept_admin_new', token });
     location.href = res.link;
   }));
 }
@@ -220,10 +246,15 @@ async function signOut() {
 
 async function boot(skipLink = false) {
   const { data: { session } } = await db.auth.getSession();
-  if (!session) return pendingInvite() && !linkError ? inviteView(pendingInvite()) : signInView(linkError ? decodeURIComponent(linkError.replace(/\+/g, ' ')) : null);
+  if (!session) return pendingInvite() && !linkError ? (pendingKind() === 'admin' ? adminInviteView : inviteView)(pendingInvite()) : signInView(linkError ? decodeURIComponent(linkError.replace(/\+/g, ' ')) : null);
   if (!skipLink && linkType) return setPasswordView(linkType);
   // Signed in with an invitation waiting: accept it as this person.
-  if (pendingInvite()) {
+  if (pendingInvite() && pendingKind() === 'admin') {
+    const { error } = await db.rpc('accept_admin_invitation', { p_token: pendingInvite() });
+    clearInvite();
+    history.replaceState(null, '', `/portal/${error ? location.hash : '#/admin'}`);
+    if (error) toast(errorText(error), 'bad'); else toast('You\'re now a Shvft2.0 staff admin. Welcome.');
+  } else if (pendingInvite()) {
     const { data: acc, error } = await db.rpc('accept_invitation', { p_token: pendingInvite() });
     clearInvite();
     history.replaceState(null, '', `/portal/${acc ? `#/c/${acc.consortium_id}` : location.hash}`);
@@ -485,7 +516,7 @@ async function route() {
     }
     if (parts[0] === 'account') return await account();
     if (parts[0] === 'new' && isConvenor()) return await wizard(topShell('new'), state, parts.slice(1), created);
-    if (parts[0] === 'admin' && state.profile.is_platform_admin) return await admin(topShell('admin'));
+    if (parts[0] === 'admin' && state.profile.is_platform_admin) return await admin(topShell('admin'), state.profile);
     if (parts[0] === 'fga' && state.profile.is_platform_admin) return await fga(topShell('fga'), parts.slice(1));
     if (parts[0] === 'library' && isConvenor()) return await library(topShell('library'), parts.slice(1));
     if (parts[0] === 'c' && parts[1]) {

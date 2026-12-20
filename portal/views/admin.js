@@ -1,9 +1,11 @@
 // Platform administration (Shvft2.0 only): every consortium on the portal,
 // and setting up a new one. Partners, sites and targets are then added from
-// the consortium's own pages.
+// the consortium's own pages. Owners also see Staff admins.
 import { db, html, render, $, formData, toast, act, must, fmtDate, fmtMoney, statusPill } from '../lib.js';
+import staffAdmins from './staff-admins.js';
 
-export default async function admin(el) {
+/** @param {HTMLElement} el @param {{ is_platform_owner?: boolean }} [profile] */
+export default async function admin(el, profile = {}) {
   const list = must(await db.from('consortia').select('id, name, funder, programme, grant_value, start_date, end_date, stage, bid_deadline, is_demo').order('start_date', { ascending: false }));
   render(el, html`
     <div class="page-head"><div><span class="eyebrow">Platform administration</span><h1>All consortia</h1>
@@ -38,7 +40,12 @@ export default async function admin(el) {
         <div class="btns"><button class="btn">Create</button></div>
       </form>
       <p class="muted small" style="margin-top:12px">New workspaces start in demo mode. Switching a consortium to real records is done in the database once its data protection impact assessment and data processing agreements are signed.</p>
-    </section>`);
+    </section>
+    ${profile.is_platform_owner ? html`<section class="panel" style="margin-top:20px" id="staff-admins"><p class="muted small">Loading staff admins…</p></section>` : ''}`);
+
+  if (profile.is_platform_owner) staffAdmins(/** @type {HTMLElement} */ ($('#staff-admins'))).catch((err) => {
+    render(/** @type {HTMLElement} */ ($('#staff-admins')), html`<h2>Staff admins</h2><div class="banner bad">Staff admins couldn't load: ${err.message}</div>`);
+  });
 
   $('#new-c').addEventListener('submit', (e) => {
     e.preventDefault();

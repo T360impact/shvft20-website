@@ -53,7 +53,7 @@ const inviteLink = (token) => `${location.origin}/portal/?invite=${encodeURIComp
 // Shown after the page reloads with the new organisation in it.
 let lastResult = null;
 
-function linkBox(link, who, note = 'It works once and expires after 24 hours. Send it privately, for example by email from your own account.') {
+export function linkBox(link, who, note = 'It works once and expires after 24 hours. Send it privately, for example by email from your own account.') {
   return html`<div class="link-box"><strong>Send this link to ${who}</strong>
     <span class="small">${note}</span>
     <input readonly value="${link}" id="the-link"><div class="btns"><button type="button" class="btn small" id="copy">Copy link</button></div></div>`;
