@@ -94,7 +94,7 @@ export default async function team(ctx, el, parts = []) {
                 <div class="checks" style="margin-top:6px">${Object.entries(EXTRA).map(([r, label]) => html`<label class="check small"><input type="checkbox" data-role="${r}" data-membership="${m.id}" ${has(m, r) ? 'checked' : ''}> ${label}</label>`)}</div></details>` : ''}</td>
             <td class="nowrap">${m.user_id === ctx.user.id ? html`<span class="small muted">You</span>` : m.active
               ? html`<button class="linkbtn small" data-reset="${who(m.user_id)?.email || ''}">Reset link</button><br><button class="linkbtn small" data-off="${m.id}">Remove access</button>`
-              : html`<button class="linkbtn small" data-on="${m.id}">Restore</button>`}</td></tr>`)}</tbody></table></div>
+              : html`<button class="linkbtn small" data-on="${m.id}">Restore</button><br><button class="linkbtn small danger-link" data-del="${m.id}" data-name="${who(m.user_id)?.full_name || who(m.user_id)?.email || 'this person'}">Delete</button>`}</td></tr>`)}</tbody></table></div>
         <div id="reset-out" style="margin-top:12px"></div>
       </section>
       <section class="panel"><h2>Invite someone</h2>
@@ -170,6 +170,15 @@ export default async function team(ctx, el, parts = []) {
     else must(await db.from('membership_roles').delete().match(row));
     toast(box.checked ? `${EXTRA[row.role]} added.` : `${EXTRA[row.role]} removed.`);
   })));
+  // Delete: only once access is removed. Takes them off this project's list for good;
+  // what they sent in (returns, uploads) stays on record. Their login itself is untouched.
+  $$('[data-del]').forEach((b) => b.addEventListener('click', () => {
+    if (!confirm(`Delete ${b.dataset.name} from this project?\n\nThey disappear from this list for good. Anything they already sent in stays. To give them access again later, invite them again.`)) return;
+    act(b, async () => {
+      must(await db.from('memberships').delete().eq('id', b.dataset.del).eq('active', false));
+      toast('Deleted.'); team(ctx, el);
+    });
+  }));
   $$('[data-on]').forEach((b) => b.addEventListener('click', () => act(b, async () => {
     must(await db.from('memberships').update({ active: true, deactivated_at: null }).eq('id', b.dataset.on));
     toast('Access restored.'); team(ctx, el);
