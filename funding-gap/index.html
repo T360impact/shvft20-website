@@ -9,9 +9,9 @@
        libraries are copies in /portal/vendor), data only to and from the
        portal's Supabase project, fonts from Google Fonts. No plug-ins, no
        framing of other sites, no forms posting elsewhere. Inline style
-       attributes are allowed: the views use them for layout. GitHub Pages
-       can't send headers, so frame-ancestors (clickjacking) can't be set
-       here; see the architecture document. The staging build swaps the
+       attributes are allowed: the views use them for layout. Framing is
+       limited by the X-Frame-Options header Vercel sends (vercel.json),
+       since frame-ancestors can't be set in a meta tag. The staging build swaps the
        project address for staging's. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://wxwrnjoyerudbhigjxts.supabase.co; connect-src 'self' https://wxwrnjoyerudbhigjxts.supabase.co wss://wxwrnjoyerudbhigjxts.supabase.co; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
   <meta name="referrer" content="strict-origin-when-cross-origin">

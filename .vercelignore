@@ -1,5 +1,5 @@
 # Vercel serves the site as it is: no build. Leave out tooling, tests and
-# the old-domain redirect (that is published separately for shvft20.org).
+# the old-domain redirect (for shvft20.org while it still exists).
 .git
 .github
 .claude

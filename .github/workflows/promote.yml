@@ -1,13 +1,8 @@
-# Put one commit live, by hand: Actions > Promote to production > Run
-# workflow. Refuses any commit that didn't pass every check and reach
-# staging first.
+# Put one commit live on www.grow4mation.com, by hand: Actions > Promote to
+# production > Run workflow. Refuses any commit that didn't pass every check
+# and reach staging first. Deploys to Vercel, project "grow4mation".
 #
-# The same build goes to two places:
-#   1. Vercel, project "grow4mation", which serves www.grow4mation.com.
-#      Needs the VERCEL_TOKEN secret (a Vercel token for the t360impact team).
-#   2. The gh-pages branch, which GitHub Pages serves as www.shvft20.org,
-#      so partners on the old address keep working. Drop this step once
-#      shvft20.org redirects to www.grow4mation.com.
+# Secret: VERCEL_TOKEN (a Vercel token for the t360impact team).
 name: Promote to production
 on:
   workflow_dispatch:
@@ -40,15 +35,7 @@ jobs:
         with:
           ref: ${{ steps.pick.outputs.sha }}
       - name: Build the site
-        run: mkdir -p /tmp/site && rsync -a --exclude .git --exclude .github --exclude node_modules --exclude CNAME --exclude old-domain-redirect ./ /tmp/site/
-      - name: Publish to www.shvft20.org (GitHub Pages)
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_branch: gh-pages
-          publish_dir: /tmp/site
-          cname: www.shvft20.org
-          full_commit_message: Production build of ${{ github.repository }}@${{ steps.pick.outputs.sha }}
+        run: mkdir -p /tmp/site && rsync -a --exclude .git --exclude .github --exclude node_modules --exclude old-domain-redirect ./ /tmp/site/
       - name: Publish to www.grow4mation.com (Vercel)
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

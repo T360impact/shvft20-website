@@ -33,7 +33,7 @@ The free bid readiness check sits on the home page (`#readiness`), and `readines
 - Tests: the database's access tests live in `consortium-portal-db/supabase/tests/sql/` and run in CI on every push to either repository, against a database rebuilt from the migrations. The portal's own tests (`portal/tests/`, `node --test 'portal/tests/*.test.mjs'`) cover navigation and the Content Security Policy; `npm run check` also runs ESLint and the type check.
 - Demo workspaces (`consortia.is_demo`) hold made-up figures for practice and are labelled as such. The older `allow_real_records` flag gated the young person register, which no longer exists; it is no longer shown anywhere and the database still carries it only for history.
 - Security: the portal page has a Content Security Policy (scripts only from this site; data only to the portal's Supabase project). Third-party libraries are served from `portal/vendor/` with recorded checksums, not from CDNs.
-- Deploying: pushing to `main` runs every check and publishes to the staging site (https://staging.grow4mation.com, its own Supabase project). The live site changes only when someone runs *Promote to production* in GitHub Actions for a commit that reached staging.
+- Deploying: pushing to `main` runs every check and publishes to the staging site (https://grow4mation-staging.vercel.app, its own Supabase project). The live site, www.grow4mation.com, changes only when someone runs *Promote to production* in GitHub Actions for a commit that reached staging. Both are Vercel projects (grow4mation-staging and grow4mation) and need the `VERCEL_TOKEN` secret.
 
 ## Design and accessibility
 
