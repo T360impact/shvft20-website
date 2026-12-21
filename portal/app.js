@@ -158,7 +158,8 @@ function forgotView() {
   $('#forgot-form').addEventListener('submit', (e) => {
     e.preventDefault();
     act(e.submitter, async () => {
-      must(await db.auth.resetPasswordForEmail(formData(e.target).email, { redirectTo: `${location.origin}/portal/` }));
+      // Sent from portal@grow4mation.com by the portal-admin function (3 an hour per address).
+      must(await db.functions.invoke('portal-admin', { body: { action: 'forgot_password', email: formData(e.target).email } }));
       toast('If that address has an account, a reset link is on its way.');
       signInView();
     });
