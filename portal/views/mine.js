@@ -65,7 +65,7 @@ function partnerView(ctx, d) {
         ${gapList(ctx, d.gaps.items, ro || !canUpload(ctx))}</section>` : ''}
       <section class="dcard half"><header class="dcard-head"><h2>Our role</h2><p>From the programme summary.</p></header>
         ${d.role_card ? html`<p><strong>${d.role_card.role_title}</strong></p>${d.role_card.responsibilities?.length ? html`<ul class="small">${d.role_card.responsibilities.map((x) => html`<li>${x}</li>`)}</ul>` : ''}
-          ${d.role_card.key_contact ? html`<p class="small muted">Key contact: ${d.role_card.key_contact}</p>` : ''}` : html`<p class="muted small">The consortium lead hasn't described your role in the summary yet.</p>`}
+          ${(d.role_card.key_contact || ctx.org(d.organisation?.id)?.contact_name) ? html`<p class="small muted">Key contact: ${d.role_card.key_contact || ctx.org(d.organisation.id).contact_name}</p>` : ''}` : html`<p class="muted small">The consortium lead hasn't described your role in the summary yet.</p>`}
         <h3 class="small-head" style="margin-top:12px">Our people in the portal</h3>
         <p class="small">${d.contacts.map((p) => `${p.name} (${[ROLE_LABEL[p.role] || p.role, ...(p.extra || [])].join(', ')})`).join(' · ') || 'Nobody yet'}</p></section>
       <section class="dcard half"><header class="dcard-head"><h2>My return</h2><p>${fmtMonth(ret.return?.period_month || ret.period_month)}${ret.due_date ? `, due ${fmtDate(ret.due_date)}` : ''}</p></header>

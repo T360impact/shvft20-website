@@ -36,7 +36,7 @@ export const RELATIONSHIP = { delivery_partner: 'Delivery partner', lead_organis
 export const ORG_TYPE = { charity: 'Charity', cic: 'CIC', company: 'Company', local_authority: 'Local authority', nhs_body: 'NHS body',
   school_college: 'School or college', statutory_service: 'Statutory service', youth_voice_body: 'Youth voice body', funder: 'Funder', other: 'Other' };
 // What each relationship suggests: the roles ticked, the others offered, and what they'll see.
-const SUGGEST = {
+export const SUGGEST = {
   delivery_partner: { tick: ['partner_manager', 'reporting'], offer: ['partner_manager', 'reporting', 'finance', 'org_admin', 'safeguarding', 'hub_worker'],
     sees: 'The full partner dashboard: their targets, returns, weekly figures, risks and documents. Money only with the finance or org admin role.' },
   lead_organisation: { tick: ['accountable_body'], offer: ['accountable_body', 'finance', 'reporting', 'org_admin'], sees: 'The whole programme, as the accountable body.' },

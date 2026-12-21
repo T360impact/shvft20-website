@@ -6,6 +6,17 @@
 // sites, key dates, outcomes and details.
 import { db, html, raw, render, $, $$, formData, toast, act, must, icon, pill, emptyState, openFile, openDrawer, headline, fmtDate, fmtDateTime, fmtNum, KIND_LABEL, ROLE_LABEL, today } from '../lib.js';
 import { initials, ring } from '../charts.js';
+import { adminCall, SUGGEST } from './team.js';
+
+// Key contact: a person with a portal login at the organisation, or the
+// organisation's own recorded contact for someone who isn't on the portal
+// (yet). Only a portal login is stored on the role; the recorded contact
+// lives on the organisation.
+const ORG_CONTACT = '__org';
+const NEW_CONTACT = '__new';
+export const profileId = (v) => (v && !v.startsWith('__') ? v : null);
+const keyContactOption = (org, selected) => (org?.contact_name
+  ? html`<option value="${ORG_CONTACT}" ${selected ? 'selected' : ''}>${org.contact_name} · not on the portal yet</option>` : '');
 
 // How an outcome is evidenced, read from the document's own evidence text.
 /** @type {Array<[RegExp, ...string[]]>} */
@@ -71,7 +82,8 @@ export default async function hub(ctx, el, [sub] = []) {
         return html`<li><span class="avatar-sm" aria-hidden="true">${initials(o.name)}</span><div style="min-width:0">
           <strong>${o.name}</strong><span class="muted small">${r?.role_title || o.default_role}</span>
           ${r?.responsibilities?.length ? html`<ul class="plain small" style="margin-top:6px">${r.responsibilities.map((x) => html`<li>${x}</li>`)}</ul>` : ''}
-          ${o.contact ? html`<p class="small muted" style="margin-top:4px">${o.contact.name}, ${(ROLE_LABEL[o.contact.role] || o.contact.role).toLowerCase()}</p>` : ''}</div></li>`;
+          ${o.contact ? html`<p class="small muted" style="margin-top:4px">${o.contact.name}, ${(ROLE_LABEL[o.contact.role] || o.contact.role).toLowerCase()}</p>`
+            : ctx.org(o.id)?.contact_name ? html`<p class="small muted" style="margin-top:4px">${ctx.org(o.id).contact_name}, key contact</p>` : ''}</div></li>`;
       })}</ul></section>
 
     <section class="sec bare"><div class="sec-head"><span class="eyebrow">Outcomes</span><h2 class="display">What we are measuring</h2>
@@ -297,7 +309,7 @@ async function edit(ctx, el) {
       must(await db.from('organisation_roles_in_workspace').upsert($$('.org-role', f).map((fs, i) => ({
         consortium_id: c.id, organisation_id: fs.dataset.org, role_title: fs.querySelector('[name=role_title]').value.trim(),
         responsibilities: lines(fs.querySelector('[name=responsibilities]').value).slice(0, 5),
-        key_contact_profile_id: fs.querySelector('[name=key_contact]').value || null, position: i + 1,
+        key_contact_profile_id: profileId(fs.querySelector('[name=key_contact]').value), position: i + 1,
       }))));
       if (e.submitter.name === 'publish') {
         const n = must(await db.rpc('publish_summary', { p_consortium: c.id }));
@@ -425,8 +437,17 @@ async function inline(ctx, el) {
             ${theirs.length ? '' : html`<button type="button" class="linkbtn small" data-remove-org="${o.id}">Remove</button>`}</span></div>
           <label class="f">Role<input name="role_title" maxlength="80" value="${r?.role_title || o.default_role}"></label>
           <div><p class="f-label">Responsibilities</p>${listEditor(`resp-${o.id}`, r?.responsibilities || [], { limit: 5, add: 'Add a responsibility' })}</div>
-          <label class="f">Key contact<select name="key_contact"><option value="">None</option>
-            ${theirs.map((m) => html`<option value="${m.user_id}" ${r?.key_contact_profile_id === m.user_id ? 'selected' : ''}>${nameOf(m.user_id)} · ${ROLE_LABEL[m.role] || m.role}</option>`)}</select></label></li>`;
+          <label class="f">Key contact<select name="key_contact" data-key-contact><option value="">None</option>
+            ${theirs.map((m) => html`<option value="${m.user_id}" ${r?.key_contact_profile_id === m.user_id ? 'selected' : ''}>${nameOf(m.user_id)} · ${ROLE_LABEL[m.role] || m.role}</option>`)}
+            ${keyContactOption(ctx.org(o.id), !r?.key_contact_profile_id)}
+            <option value="${NEW_CONTACT}">+ Add a key contact</option></select></label>
+          <div class="fields" data-new-contact hidden>
+            <label class="f">Name<input name="kc_name" maxlength="120"></label>
+            <label class="f">Email<input type="email" name="kc_email" maxlength="200"></label>
+            <label class="f">Phone (optional)<input type="tel" name="kc_phone" maxlength="40"></label>
+            <label class="check"><input type="checkbox" name="kc_invite" checked> Email them an invitation to the portal for ${o.name}</label>
+            <div class="btns"><button type="button" class="btn secondary" data-save-contact>Save key contact</button>
+              <button type="button" class="linkbtn small" data-cancel-contact>Cancel</button></div></div></li>`;
       })}</ul>
       <details class="add" style="margin-top:16px"><summary>${raw(icon('add', 18))}Add a partner</summary>
         <div class="fields" id="new-org"><label class="f">Name<input name="new_org_name"></label>
@@ -481,6 +502,42 @@ async function inline(ctx, el) {
 
   const form = $('#inline');
   const again = () => inline(ctx, el);
+  // "+ Add a key contact": record them on the organisation and, if ticked,
+  // invite them to the portal with the roles its relationship suggests.
+  $$('[data-key-contact]', form).forEach((sel) => {
+    let before = sel.value === NEW_CONTACT ? '' : sel.value;
+    sel.addEventListener('change', () => {
+      const box = $('[data-new-contact]', sel.closest('li'));
+      box.hidden = sel.value !== NEW_CONTACT;
+      if (box.hidden) before = sel.value; else $('[name=kc_name]', box).focus();
+    });
+    const li = sel.closest('li');
+    const box = $('[data-new-contact]', li);
+    $('[data-cancel-contact]', box).addEventListener('click', () => { sel.value = before; box.hidden = true; });
+    $('[data-save-contact]', box).addEventListener('click', (e) => act(e.currentTarget, async () => {
+      const val = (n) => $(`[name=${n}]`, box).value.trim();
+      const name = val('kc_name');
+      const email = val('kc_email');
+      if (!name) throw new Error('Add their name.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Add a valid email address.');
+      const org = ctx.org(li.dataset.org);
+      must(await db.from('organisations').update({ contact_name: name, contact_email: email, contact_phone: val('kc_phone') || null }).eq('id', li.dataset.org));
+      Object.assign(org || {}, { contact_name: name, contact_email: email });
+      $(`option[value="${ORG_CONTACT}"]`, sel)?.remove();
+      $(`option[value="${NEW_CONTACT}"]`, sel).before(new Option(`${name} · not on the portal yet`, ORG_CONTACT, true, true));
+      sel.value = ORG_CONTACT;
+      before = ORG_CONTACT;
+      box.hidden = true;
+      let note = `${name} is the key contact for ${org?.name || 'this organisation'}.`;
+      if ($('[name=kc_invite]', box).checked) {
+        const inv = must(await db.rpc('create_invitation', { p_consortium: c.id, p_organisation: li.dataset.org, p_email: email, p_full_name: name,
+          p_roles: SUGGEST[org?.relationship]?.tick || ['partner_manager'], p_job_title: null, p_message: null }));
+        const res = await adminCall({ action: 'send_invite', consortium_id: c.id, invitation_id: inv.id, token: inv.token });
+        note += res.sent ? ' Invitation emailed.' : ' The invitation wasn\'t emailed; resend it from Organisations and people.';
+      }
+      toast(note);
+    }));
+  });
   // Lists: add, remove and move items in place.
   form.addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -514,7 +571,7 @@ async function inline(ctx, el) {
     }));
     must(await db.from('organisation_roles_in_workspace').upsert($$('.org-role', form).map((li, i) => ({
       consortium_id: c.id, organisation_id: li.dataset.org, role_title: $('[name=role_title]', li).value.trim() || 'Partner',
-      responsibilities: listValues(li, `resp-${li.dataset.org}`).slice(0, 5), key_contact_profile_id: $('[name=key_contact]', li).value || null, position: i + 1,
+      responsibilities: listValues(li, `resp-${li.dataset.org}`).slice(0, 5), key_contact_profile_id: profileId($('[name=key_contact]', li).value), position: i + 1,
     }))));
     // Outcomes: wording on a target goes through a new version; the rest saves directly.
     for (const [i, li] of $$('[data-measure]', form).entries()) {
