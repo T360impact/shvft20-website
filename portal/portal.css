@@ -1852,3 +1852,5 @@ h1, .page-head h1, .g-hero h1, .sec-head .display { font-family: var(--font); fo
 .btn.small { font-size: 13px; }
 .stat b, .stat .stat-value b { font-family: var(--font); font-weight: 300; letter-spacing: -.02em; }
 .stat .stat-label, .side-group, .pick-head, .sheet-group { font-family: var(--font); letter-spacing: 0; text-transform: none; font-weight: 500; }
+@media (min-width: 1100px) { .g-bigs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 640px) and (max-width: 1099px) { .g-bigs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
