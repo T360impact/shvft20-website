@@ -26,7 +26,9 @@ export default async function plan(ctx, el) {
     ? must(await db.from('extracted_items').select('kind').eq('extraction_run_id', run.id)) : [];
   const targets = found.filter((i) => i.kind !== 'budget').length;
   const lines = found.length - targets;
-  const partners = new Set(commit.map((r) => r.organisation_id).filter(Boolean)).size;
+  const partnerCount = new Set(commit.map((r) => r.organisation_id).filter(Boolean)).size;
+  // Partners a sheet can belong to (never Grow4mation's own team).
+  const partners = ctx.orgs.filter((o) => o.relationship !== 'shvft_team' && !o.removed_at);
 
   const status = !run ? null
     : run.status === 'running' ? html`<div class="banner info"><div><strong>Reading your sheet…</strong><p class="small muted">This usually takes one to three minutes. This page updates by itself.</p></div></div>`
@@ -43,8 +45,12 @@ export default async function plan(ctx, el) {
       <div class="btns">${editDetailsButton(ctx)}</div></div>
     <div id="plan-setup" style="margin-bottom:20px"></div>
 
-    <section class="panel"><h2>1. Upload the programme sheet</h2>
+    <section class="panel"><h2>1. Upload a targets sheet</h2>
+      <p class="small muted" style="margin-bottom:12px">For the whole programme, or for one partner. Upload as many as you need: one per partner is fine.</p>
       <form class="form" id="sheet">
+        <label class="f">Whose targets are these?<select name="org">
+          <option value="">The whole programme (the sheet says who does what)</option>
+          ${partners.map((o) => html`<option value="${o.id}">${o.name} only</option>`)}</select></label>
         <label class="f">Your sheet<span class="hint">One Word, PDF or Excel file with the targets, KPIs and who does what. Don't include young people's names or details.</span>
           <input type="file" name="file" accept="${ACCEPT}" required></label>
         <div class="btns"><button class="btn">Upload and read it</button></div>
@@ -57,7 +63,7 @@ export default async function plan(ctx, el) {
     </section>
 
     <section class="panel" style="margin-top:20px"><header><h2>3. The programme's targets</h2>
-      <span class="small muted">${commit.length} target${commit.length === 1 ? '' : 's'}${partners ? ` across ${partners} partner${partners === 1 ? '' : 's'}` : ''}</span></header>
+      <span class="small muted">${commit.length} target${commit.length === 1 ? '' : 's'}${partnerCount ? ` across ${partnerCount} partner${partnerCount === 1 ? '' : 's'}` : ''}</span></header>
       ${commit.length ? targetTable(ctx, commit, true) : html`<p class="empty">No confirmed targets yet.</p>`}
     </section>
 
@@ -76,18 +82,19 @@ export default async function plan(ctx, el) {
     act(e.submitter, async () => {
       const file = e.target.elements.file.files[0];
       if (!file || !/\.(pdf|docx|xlsx)$/i.test(file.name)) throw new Error('Choose a PDF, Word (.docx) or Excel (.xlsx) file.');
-      const title = file.name.replace(/\.[^.]+$/, '');
+      const forOrg = e.target.elements.org.value || null;
+      const title = `${forOrg ? `${ctx.org(forOrg)?.name}: ` : ''}${file.name.replace(/\.[^.]+$/, '')}`.slice(0, 200);
       const prev = docs.find((d) => d.kind === 'monitoring_framework' && d.title === title);
       const path = await uploadFile('documents', `${c.id}/shared`, file);
       const doc = must(await db.from('documents').insert({ consortium_id: c.id, kind: 'monitoring_framework', title, storage_path: path, file_name: file.name,
         mime_type: file.type || null, uploaded_by: ctx.user.id, version: prev ? prev.version + 1 : 1, previous_id: prev?.id ?? null }).select('id').single());
-      const { error } = await db.functions.invoke('extract-programme-data', { body: { consortium_id: c.id, document_ids: [doc.id] } });
+      const { error } = await db.functions.invoke('extract-programme-data', { body: { consortium_id: c.id, document_ids: [doc.id], organisation_id: forOrg } });
       if (error) {
         let message = error.message;
         try { message = (await error.context.json()).error || message; } catch { /* keep the generic message */ }
         throw new Error(`Uploaded, but reading didn't start: ${message}`);
       }
-      toast('Uploaded. Reading it now: this usually takes one to three minutes.');
+      toast(forOrg ? `Uploaded. Reading ${ctx.org(forOrg)?.name}'s targets now: this usually takes one to three minutes.` : 'Uploaded. Reading it now: this usually takes one to three minutes.');
       await plan(ctx, el);
     });
   });
