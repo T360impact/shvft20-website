@@ -2,7 +2,10 @@
 // loaded from anywhere but this site. Run: node --test 'portal/tests/*.test.mjs'
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import process from 'node:process';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,11 +66,15 @@ test('the open funding gap page (/funding-gap/) has exactly the same policy', ()
 
 test('the staging build points every page that names the database at staging', () => {
   const root = join(portal, '..');
-  const deploy = readFileSync(join(root, '.github', 'workflows', 'deploy.yml'), 'utf8');
-  const swap = /sed -i 's\/wxwrnjoyerudbhigjxts\/xsefiubsnfrtxlcbbtki\/g' ([^\n]+)/.exec(deploy)?.[1] || '';
-  const all = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return ['node_modules', '.git', 'vendor', 'tests'].includes(f) ? [] : statSync(p).isDirectory() ? all(p) : [p]; });
-  for (const f of all(root).filter((p) => p.endsWith('.html') && readFileSync(p, 'utf8').includes('wxwrnjoyerudbhigjxts'))) {
-    const dir = f.slice(root.length + 1).split('/').slice(0, -1).join('/');
-    assert.ok(swap.includes(`/tmp/site/${dir}/*.html`), `${f.slice(root.length + 1)} names the database but the staging build doesn't swap it`);
-  }
+  const out = mkdtempSync(join(tmpdir(), 'g4m-staging-'));
+  try {
+    execFileSync(process.execPath, [join(root, 'scripts', 'vercel-build.mjs')], { cwd: root, env: { ...process.env, VERCEL_GIT_COMMIT_REF: 'staging', BUILD_OUT: out }, stdio: 'pipe' });
+    const all = (dir) => readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? all(p) : [p]; });
+    const files = all(out);
+    assert.ok(files.some((f) => f.endsWith('portal/index.html')), 'the build copied the portal');
+    for (const f of files.filter((p) => /\.(html|js)$/.test(p))) {
+      assert.ok(!readFileSync(f, 'utf8').includes('wxwrnjoyerudbhigjxts'), `${f.slice(out.length + 1)} still names the production database on staging`);
+    }
+    assert.match(readFileSync(join(out, 'robots.txt'), 'utf8'), /Disallow: \//);
+  } finally { rmSync(out, { recursive: true, force: true }); }
 });

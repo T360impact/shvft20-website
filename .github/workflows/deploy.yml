@@ -5,8 +5,8 @@
 # live site changes only when someone runs "Promote to production"
 # (promote.yml) for a commit that reached staging.
 #
-# Secrets: PORTAL_DB_DEPLOY_KEY (read-only deploy key on
-# consortium-portal-db) and VERCEL_TOKEN (Vercel, t360impact team). Without them the jobs fail and nothing deploys.
+# Secret: PORTAL_DB_DEPLOY_KEY (read-only deploy key on consortium-portal-db).
+# Staging deploys by moving the staging branch; Vercel builds it. No Vercel token.
 name: Test and deploy
 on:
   push:
@@ -62,27 +62,13 @@ jobs:
     needs: [portal, database]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
-    concurrency: { group: staging-site, cancel-in-progress: false }
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: { group: staging-branch, cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v4
-      - name: Build the staging copy
-        run: |
-          mkdir -p /tmp/site && rsync -a --exclude .git --exclude .github --exclude node_modules --exclude old-domain-redirect ./ /tmp/site/
-          cat > /tmp/site/portal/config.js <<'JS'
-          // STAGING. Written by the deploy workflow: the staging Supabase project.
-          export const SUPABASE_URL = 'https://xsefiubsnfrtxlcbbtki.supabase.co';
-          export const SUPABASE_KEY = 'sb_publishable_YEBBC-jA8eOTQIT1g3l0dg_fCWhZm7D';
-          export const ENVIRONMENT = 'staging';
-          JS
-          # The Content Security Policy names the project: staging's instead.
-          sed -i 's/wxwrnjoyerudbhigjxts/xsefiubsnfrtxlcbbtki/g' /tmp/site/portal/*.html /tmp/site/funding-gap/*.html
-          printf 'User-agent: *\nDisallow: /\n' > /tmp/site/robots.txt
-          for f in $(find /tmp/site -name '*.html'); do sed -i 's#<head>#<head><meta name="robots" content="noindex, nofollow">#' "$f"; done
-      - name: Publish to the staging site (Vercel)
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: team_gOJsbtp7xsqSaatvLrNQzGQe
-          VERCEL_PROJECT_ID: prj_YRuc0djgz0S1xdTiL5igejdIkqAp
-        run: |
-          [ -n "$VERCEL_TOKEN" ] || { echo "::error::Add the VERCEL_TOKEN secret (Settings, Secrets and variables, Actions)."; exit 1; }
-          npx -y vercel@69.6.1 deploy /tmp/site --prod --yes --token "$VERCEL_TOKEN"
+      # Vercel (project grow4mation-staging) builds the staging branch with
+      # scripts/vercel-build.mjs, which points it at the staging database.
+      - name: Move the staging branch to this commit
+        run: git push --force origin "$GITHUB_SHA:refs/heads/staging"
