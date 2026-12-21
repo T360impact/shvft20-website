@@ -1,7 +1,7 @@
 # Every push: run the portal's JavaScript tests, and rebuild the portal's
 # database from its private repository (T360impact/consortium-portal-db)
 # and run every SQL access test against it. Pushes to main that pass deploy
-# to staging (https://staging.grow4mation.com, its own Supabase project). The
+# to staging (https://staging.shvft20.org until staging.grow4mation.com has DNS; its own Supabase project). The
 # live site changes only when someone runs "Promote to production"
 # (promote.yml) for a commit that reached staging.
 #
@@ -86,5 +86,5 @@ jobs:
           external_repository: T360impact/shvft20-portal-staging
           publish_branch: gh-pages
           publish_dir: /tmp/site
-          cname: staging.grow4mation.com
+          cname: staging.shvft20.org
           full_commit_message: Staging build of ${{ github.repository }}@${{ github.sha }}

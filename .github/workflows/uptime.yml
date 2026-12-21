@@ -24,9 +24,9 @@ jobs:
       - name: Portal page and its scripts
         run: |
           fetch() { curl -sS --retry 2 --retry-delay 20 --max-time 20 -o /tmp/body -w '%{http_code}' "$1"; }
-          code=$(fetch https://www.grow4mation.com/portal/)
+          code=$(fetch https://www.shvft20.org/portal/)
           [ "$code" = 200 ] && grep -q 'Consortium Portal' /tmp/body || { echo "::error::The portal page returned $code"; exit 1; }
-          code=$(fetch https://www.grow4mation.com/portal/app.js)
+          code=$(fetch https://www.shvft20.org/portal/app.js)
           [ "$code" = 200 ] || { echo "::error::The portal's script returned $code"; exit 1; }
           echo "Portal page and script: up"
       - name: Database sign-in service

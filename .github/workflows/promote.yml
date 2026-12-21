@@ -1,4 +1,4 @@
-# Put one commit live on www.grow4mation.com, by hand: Actions > Promote to
+# Put one commit live (www.shvft20.org until www.grow4mation.com points at GitHub Pages), by hand: Actions > Promote to
 # production > Run workflow. Refuses any commit that didn't pass every check
 # and reach staging first.
 #
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://www.grow4mation.com/portal/
+      url: https://www.shvft20.org/portal/
     steps:
       - name: Which commit
         id: pick
@@ -39,11 +39,11 @@ jobs:
           ref: ${{ steps.pick.outputs.sha }}
       - name: Build the site
         run: mkdir -p /tmp/site && rsync -a --exclude .git --exclude .github --exclude node_modules --exclude CNAME --exclude old-domain-redirect ./ /tmp/site/
-      - name: Publish to www.grow4mation.com
+      - name: Publish to the live site
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_branch: gh-pages
           publish_dir: /tmp/site
-          cname: www.grow4mation.com
+          cname: www.shvft20.org
           full_commit_message: Production build of ${{ github.repository }}@${{ steps.pick.outputs.sha }}
