@@ -61,7 +61,7 @@ export function answerRows(a, asOf) {
   const sum = summary(a, asOf);
   for (const sc of sum.scores) {
     add('Summary', 'Scores', sc.label, sc.score == null ? 'No score'
-      : `${sc.score} of 3${sc.override != null ? ` (set by Shvft; worked out ${sc.calculated ?? 'none'}${sc.reason ? `: ${sc.reason}` : ''})` : ''}`);
+      : `${sc.score} of 3${sc.override != null ? ` (set by Grow4mation; worked out ${sc.calculated ?? 'none'}${sc.reason ? `: ${sc.reason}` : ''})` : ''}`);
   }
   for (const f of sum.flags) add('Summary', 'Red flags', label(FLAGS, f.id), `${f.on === true ? 'Yes' : f.on === false ? 'No' : 'Not known'}. ${f.why}`);
   add('Summary', 'Pending bids', 'Total awaiting a decision', `${money(sum.bids.total) || '£0'} (${sum.bids.count} bid${sum.bids.count === 1 ? '' : 's'})`);

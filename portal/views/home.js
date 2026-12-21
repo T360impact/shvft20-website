@@ -1,12 +1,12 @@
 // The platform Home (no sidebar): a greeting, "Start a bid" and "Set up a
-// consortium" for the consortium lead and Shvft staff, then a card for each
+// consortium" for the consortium lead and Grow4mation staff, then a card for each
 // workspace the person can open. Live consortia show the month of the
 // programme, the next deadline, open tasks for me, the progress score and a
 // status; bids show the deadline, readiness and items waiting for me.
 // Tabs for Live, Bids and Closed; search; demo workspaces can be hidden.
 // Programme figures stay inside each workspace. Below the cards, what's
 // waiting for the person across their workspaces. A project's consortium
-// lead (or Shvft staff) can archive it, or delete it after typing its name.
+// lead (or Grow4mation staff) can archive it, or delete it after typing its name.
 import { db, html, raw, render, $, $$, must, act, toast, icon, pill, duePill, statusPill, emptyState, openDrawer, fmtMonth, fmtDate, daysUntil, segControl, bindSegments, sectionGroup, ROLE_LABEL } from '../lib.js';
 import { ring } from './profile.js';
 import { adminCall } from './team.js';
@@ -165,7 +165,7 @@ async function manage(w, again, owner = false) {
     go.addEventListener('click', () => act(go, async () => {
       const res = await adminCall({ action: 'delete_workspace', consortium_id: w.id, confirm: input.value });
       d.close();
-      toast(res.files_left ? `${p.name} deleted. Some files couldn't be removed; Shvft staff have a record.` : `${p.name} deleted.`);
+      toast(res.files_left ? `${p.name} deleted. Some files couldn't be removed; Grow4mation staff have a record.` : `${p.name} deleted.`);
       // The person's list of workspaces has changed: start afresh.
       setTimeout(() => { location.hash = '#/'; location.reload(); }, 900);
     }));

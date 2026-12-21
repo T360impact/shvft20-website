@@ -1,4 +1,4 @@
-// The open funding gap assessment (www.shvft20.org/funding-gap/): no sign-in.
+// The open funding gap assessment (www.grow4mation.com/funding-gap/): no sign-in.
 //   #                  start an assessment: the organisation's name
 //   #<code>            the assessment: links, the client's answers, start the call
 //   #<code>/call       the call (Part B): fga-call-page.js
@@ -55,9 +55,9 @@ bindCopy(main);
 // ------------------------------------------------------------ start
 
 function startPage() {
-  document.title = 'Funding gap assessment | Shvft2.0';
+  document.title = 'Funding gap assessment | Grow4mation';
   render(main, html`<section class="panel pub-intro">
-      <span class="eyebrow">Shvft2.0</span><h1>Funding gap assessment</h1>
+      <span class="eyebrow">Grow4mation</span><h1>Funding gap assessment</h1>
       <p>Find where an organisation’s income is fragile and where it could grow: seven areas scored 0 to 3, red flags, the top three opportunities and quick wins, on one page you can save as a PDF.</p>
       <ol class="fga-steps">
         <li><b>Start</b> with the organisation’s name. You get two private links.</li>
@@ -89,14 +89,14 @@ function startPage() {
 
 // ------------------------------------------------------------ the assessment
 
-const say = (title, text) => (document.title = 'Funding gap assessment | Shvft2.0', render(main, html`<section class="panel pub-note"><h1>${title}</h1><p>${text}</p>
+const say = (title, text) => (document.title = 'Funding gap assessment | Grow4mation', render(main, html`<section class="panel pub-note"><h1>${title}</h1><p>${text}</p>
   <p><a class="btn secondary" href="#">Start a new assessment</a></p></section>`));
 
 /** Load through the call link. Null (and a message shown) if it doesn't open. */
 async function load(code) {
   const r = await rpc('fga_call_open', { p_token: code });
   if (r.status !== 'open') {
-    say('This link doesn’t work', 'Check it was copied in full. If a newer link was made for this assessment, use that one. Shvft2.0 can make a new link if it’s lost.');
+    say('This link doesn’t work', 'Check it was copied in full. If a newer link was made for this assessment, use that one. Grow4mation can make a new link if it’s lost.');
     return null;
   }
   return r.assessment;
@@ -190,7 +190,7 @@ async function route() {
   window.scrollTo(0, 0);
   try {
     if (!code) return startPage();
-    if (!CODE.test(code)) return say('This link isn’t complete', 'Open the link exactly as it was saved. Shvft2.0 can make a new link if it’s lost.');
+    if (!CODE.test(code)) return say('This link isn’t complete', 'Open the link exactly as it was saved. Grow4mation can make a new link if it’s lost.');
     if (view === 'call') return await call(code);
     if (view === 'summary') return await summaryView(code);
     return await home(code);

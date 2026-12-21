@@ -1,4 +1,4 @@
-// Platform administration (Shvft2.0 only): every consortium on the portal,
+// Platform administration (Grow4mation only): every consortium on the portal,
 // and setting up a new one. Partners, sites and targets are then added from
 // the consortium's own pages. Owners also see Staff admins.
 import { db, html, render, $, formData, toast, act, must, fmtDate, fmtMoney, statusPill } from '../lib.js';

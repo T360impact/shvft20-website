@@ -56,7 +56,7 @@ export function mountSummary(el, o) {
 
     <article class="fga-paper" id="paper">
       <header class="fga-p-head">
-        <div><span class="fga-p-brand">Shvft2.0 · Funding gap summary</span><h2>${org}</h2>
+        <div><span class="fga-p-brand">Grow4mation · Funding gap summary</span><h2>${org}</h2>
           <p class="small">${[Object.fromEntries(LEGAL_FORMS)[s.legalForm] || '', B.call_date ? `Call on ${fmtDate(B.call_date)}` : '', B.consultant ? `with ${B.consultant}` : ''].filter(Boolean).join(' · ')}</p></div>
         <dl class="fga-p-money">
           <div><dt>Pending bids</dt><dd>${fmtMoney(s.bids.total)}</dd><dd class="small">${s.bids.count} awaiting a decision</dd></div>
@@ -67,9 +67,9 @@ export function mountSummary(el, o) {
 
       <div class="fga-p-grid">
         <section><h3>Scores <span class="small muted">0 to 3</span></h3>
-          <ul class="fga-scores">${s.scores.map((x) => html`<li><span>${x.label}${x.override != null ? html`<sup title="${`Set by Shvft${x.reason ? `: ${x.reason}` : ''}; worked out ${x.calculated ?? 'none'}`}">*</sup>` : ''}</span>
+          <ul class="fga-scores">${s.scores.map((x) => html`<li><span>${x.label}${x.override != null ? html`<sup title="${`Set by Grow4mation${x.reason ? `: ${x.reason}` : ''}; worked out ${x.calculated ?? 'none'}`}">*</sup>` : ''}</span>
             ${bar(x.score)}<b>${x.score ?? '–'}</b></li>`)}</ul>
-          ${s.scores.some((x) => x.override != null) ? html`<p class="small muted">* set by Shvft from what was heard on the call</p>` : ''}
+          ${s.scores.some((x) => x.override != null) ? html`<p class="small muted">* set by Grow4mation from what was heard on the call</p>` : ''}
           ${s.cic ? html`<p class="small muted">A CIC: Gift Aid and payroll giving aren’t counted.</p>` : ''}
         </section>
         <section><h3>Red flags</h3>
@@ -95,7 +95,7 @@ export function mountSummary(el, o) {
         <p class="fga-follow"><label>Follow-up date <input type="date" id="follow" class="no-print" value="${a.follow_up_date || ''}"></label>
           <span class="fga-print-only" id="follow-text">${a.follow_up_date ? fmtDate(a.follow_up_date) : 'to be agreed'}</span></p>
       </section>
-      <footer class="fga-p-foot small">Prepared ${fmtDate(today())} by Shvft2.0 for ${org}. Scores are a starting point for the conversation, not a judgement.</footer>
+      <footer class="fga-p-foot small">Prepared ${fmtDate(today())} by Grow4mation for ${org}. Scores are a starting point for the conversation, not a judgement.</footer>
     </article>`);
 
   const paper = $('#paper');

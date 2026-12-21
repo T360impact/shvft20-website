@@ -1,4 +1,4 @@
-/* Consortium Portal. The same design system as shvft20.org. Always light
+/* Consortium Portal. The same design system as the public site. Always light
    unless the person chooses dark in Account (data-theme="dark" on the root);
    the device's dark setting is ignored. warm off-white
    page, white panels with a hairline border, navy as the anchor colour,
@@ -441,6 +441,7 @@ label.btn { user-select: none; }
 .auth { min-height: 100vh; display: grid; place-items: center; padding: var(--s7) max(var(--s4), env(safe-area-inset-right, 0px)) var(--s7) max(var(--s4), env(safe-area-inset-left, 0px)); background: var(--brand); }
 .auth-card { width: 100%; max-width: 420px; background: var(--surface-raised); border-radius: var(--radius-card); padding: var(--s6) var(--s5); display: grid; gap: var(--s5); box-shadow: var(--shadow-card); }
 .auth-card .wordmark { font-size: 22px; }
+.auth-card .wordmark, .pub-head .wordmark { flex-wrap: wrap; row-gap: 2px; }
 .qr { display: grid; place-items: center; padding: var(--s3); background: var(--qr-paper); border: 1px solid var(--border); border-radius: var(--radius-card); }
 .qr img { width: 200px; height: 200px; }
 code.secret { display: block; font-size: 13px; word-break: break-all; background: var(--surface-muted); padding: var(--s2) var(--s3); border-radius: var(--radius-ctl); }
@@ -491,7 +492,7 @@ table.matrix td.lbl { min-width: 280px; }
 
 
 /* ===================================================================
-   Restraint layer, matching shvft20.org. Whitespace separates content;
+   Restraint layer, matching the public site. Whitespace separates content;
    one white panel per section at most; rows with hairline dividers;
    icons only in the sidebar, primary buttons and status pills.
    =================================================================== */
@@ -936,7 +937,7 @@ details.tgroup .tg-body table thead th { background: transparent; color: var(--t
 .group-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); margin-bottom: var(--s4); }
 @media (max-width: 640px) { .tg-aside { grid-column: 1; justify-content: flex-start; } }
 
-/* The Shvft gradient in four strengths, for the outcome theme tiles */
+/* The Grow4mation gradient in four strengths, for the outcome theme tiles */
 :root {
   --g-brand: #1fb57a, #7b4df5 52%, #f2702e;
   --g-dark: #13845a, #5a2fd1 52%, #c8501a;

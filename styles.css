@@ -73,8 +73,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .header-portal .portal-short { display: none; }
 @media (min-width: 1200px) { .header-portal .portal-long { display: none; } .header-portal .portal-short { display: inline; } }
 /* Desktop menu: spaced so every link fits on one line, inside the header's width. */
-@media (min-width: 1200px) and (max-width: 1439px) { .nav { gap: 14px; } .header-cta { padding: 12px 12px; } }
-@media (min-width: 1440px) { .nav { gap: 18px; } }
+@media (min-width: 1200px) and (max-width: 1439px) { .nav { gap: 10px; } .header-cta { padding: 12px 10px; } .nav a.header-portal { margin-right: -4px; padding: 10px 10px; } }
+@media (min-width: 1440px) { .nav { gap: 14px; } .header-cta { padding: 12px 12px; } .nav a.header-portal { margin-right: -8px; padding: 10px 10px; } }
 .menu-toggle { display: none; background: none; border: 0; padding: 8px; cursor: pointer; }
 .menu-toggle span { display: block; width: 22px; height: 2px; background: var(--ink); margin: 5px 0; }
 @media (max-width: 1199px) {
@@ -98,8 +98,8 @@ section { padding: clamp(72px, 10vw, 128px) 0; }
 .hero { position: relative; overflow: hidden; padding: clamp(96px, 14vw, 170px) 0 clamp(150px, 20vw, 250px); }
 .hero h1 { font-size: clamp(2.4rem, 6.2vw, 5.2rem); max-width: 17ch; }
 .hero .lede { margin-top: 28px; font-size: clamp(1.05rem, 1.6vw, 1.25rem); }
-/* 17vw keeps "SHVFT2.0" (about 5.4em wide in Archivo Black) inside the screen at every width. */
-.ghost { position: absolute; left: 50%; bottom: -0.16em; transform: translateX(-50%); font: 400 min(17vw, 22rem)/1 var(--display); white-space: nowrap; color: rgba(250, 250, 248, .06); pointer-events: none; user-select: none; }
+/* 11vw keeps "GROW4MATION" (about 8.5em wide in Archivo Black) inside the screen at every width: about 94% of it. */
+.ghost { position: absolute; left: 50%; bottom: -0.16em; transform: translateX(-50%); font: 400 min(11vw, 22rem)/1 var(--display); white-space: nowrap; color: rgba(250, 250, 248, .06); pointer-events: none; user-select: none; }
 
 /* Intro + differentiators */
 .intro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 88px); align-items: start; }
@@ -229,6 +229,8 @@ footer { background: var(--ink); color: #c3c9d4; padding: 56px 0 40px; font-size
 footer .wrap { display: grid; gap: 22px; }
 footer .wordmark { color: var(--paper); font-size: 1.6rem; }
 footer p { margin: 0; }
+footer .foot-strap { margin-top: -12px; font-family: var(--label); }
+footer .foot-legal { font-size: .85rem; }
 footer nav { display: flex; flex-wrap: wrap; gap: 10px 24px; font-family: var(--label); }
 footer nav a { text-decoration: none; }
 footer nav a:hover { color: var(--paper); }
@@ -419,6 +421,14 @@ footer nav a:hover { color: var(--paper); }
 
 /* Organisations we work with: logos glide sideways. Hover, focus or the
    Pause button stops them; reduced motion and Easy read show a still grid. */
+/* The platform section */
+.platform-privacy { display: flex; gap: 16px; align-items: center; margin: 32px 0 0; padding: 18px 22px; border-radius: 10px; background: var(--paper-2); color: var(--ink); max-width: 760px; }
+#platform .btns { margin-top: 32px; }
+/* A quiet coaching line near the end of the home page */
+section.coach-band { padding: 28px 0; border-top: 1px solid var(--rule); }
+.coach-band .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+.coach-band p { margin: 0; color: var(--slate); }
+.coach-band strong { color: var(--ink); }
 section.partners { padding: 48px 0 52px; border-bottom: 1px solid var(--rule); }
 .partners-head { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 26px; }
 .partners .eyebrow { margin: 0; }

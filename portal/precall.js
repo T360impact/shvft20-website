@@ -25,12 +25,12 @@ const LABELS = Object.fromEntries(PART_A.flatMap((s) => s.fields.map((f) => [f.i
 const message = (e) => String(e?.message || 'Something went wrong. Try again in a moment.').replace(/\b[a-z]+(?:_[a-z0-9]+)+\b/g, (id) => LABELS[id] || id);
 
 async function start() {
-  if (!/^[0-9a-f]{48}$/.test(code)) return say('This link isn’t complete', 'Open the link exactly as it was sent to you. If it still doesn’t work, ask Shvft2.0 for a new one.');
+  if (!/^[0-9a-f]{48}$/.test(code)) return say('This link isn’t complete', 'Open the link exactly as it was sent to you. If it still doesn’t work, ask Grow4mation for a new one.');
   const { data, error } = await db.rpc('fga_precall_open', { p_token: code });
   if (error) return say('The form didn’t load', 'Check your connection and try again in a moment.');
-  if (data.status === 'invalid') return say('This link doesn’t work', 'It may have been replaced by a newer one. Ask Shvft2.0 for a new link.');
-  if (data.status === 'expired') return say('This link has expired', 'Ask Shvft2.0 for a new one. Anything you saved before is kept.');
-  if (data.status === 'closed') return say('This form is closed', `Your call with Shvft2.0 has started, so the form for ${data.organisation} can’t be changed here. Anything else can be added on the call.`);
+  if (data.status === 'invalid') return say('This link doesn’t work', 'It may have been replaced by a newer one. Ask Grow4mation for a new link.');
+  if (data.status === 'expired') return say('This link has expired', 'Ask Grow4mation for a new one. Anything you saved before is kept.');
+  if (data.status === 'closed') return say('This form is closed', `Your call with Grow4mation has started, so the form for ${data.organisation} can’t be changed here. Anything else can be added on the call.`);
   showForm(data);
 }
 
@@ -40,13 +40,13 @@ function showForm(data) {
     <div class="page-head"><div><span class="eyebrow">Before your call</span><h1>Funding gap assessment: ${data.organisation}</h1>
       <p class="muted">This helps us use the call well. Answer what you can: rough figures are fine, and you can leave anything blank.
       Your answers save as you go, so you can come back to this link until ${fmtDate(data.expires_at)}.</p></div></div>
-    ${submitted ? html`<div class="banner ok" id="sent-note">You sent this to Shvft2.0 on ${fmtDate(data.submitted_at)}. You can still change it until your call.</div>` : ''}
+    ${submitted ? html`<div class="banner ok" id="sent-note">You sent this to Grow4mation on ${fmtDate(data.submitted_at)}. You can still change it until your call.</div>` : ''}
     <form class="pub-form" id="precall" novalidate>
       ${partAForm(data.answers || {})}
       <section class="panel pub-send">
-        <p class="small muted">Shvft2.0 uses these answers only to prepare for and run your funding gap assessment. Only Shvft2.0's consultants can see them.
+        <p class="small muted">Grow4mation uses these answers only to prepare for and run your funding gap assessment. Only Grow4mation's consultants can see them.
           Don’t include details of the people you support.</p>
-        <div class="btns"><button class="btn" id="send">${submitted ? 'Send the changes' : 'Send to Shvft2.0'}</button></div>
+        <div class="btns"><button class="btn" id="send">${submitted ? 'Send the changes' : 'Send to Grow4mation'}</button></div>
         <p class="small" id="save-state" aria-live="polite">${data.saved_at ? `Saved ${fmtDateTime(data.saved_at)}` : ''}</p>
       </section>
     </form>`);
@@ -83,7 +83,7 @@ function showForm(data) {
       await save(true);
       submitted = true;
       render(main, html`<section class="panel pub-note"><h1>Thank you</h1>
-        <p>Your answers are with Shvft2.0. We’ll go through them before your call.</p>
+        <p>Your answers are with Grow4mation. We’ll go through them before your call.</p>
         <p>You can still change them from the same link until the call starts.</p>
         <div class="btns"><a class="btn secondary" href="" id="again">Look at my answers</a></div></section>`);
       $('#again').addEventListener('click', (ev) => { ev.preventDefault(); main.focus(); start(); });

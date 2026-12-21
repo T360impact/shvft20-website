@@ -131,7 +131,7 @@ function provideDrawer(workspaces, state, done) {
     <label class="check"><input type="checkbox" name="on_us"> I'm on the DBS update service</label>
     <label class="f dbs-us" hidden>Update service renewal date<input type="date" name="renewal_date"><span class="hint">When your annual subscription renews. With this, a copy is optional: your verifier checks your status online.</span></label>
     <label class="f">A copy of the certificate <span class="muted small">(PDF or photo)</span><input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/heic,image/webp"></label>
-    <p class="small muted">${raw(icon('info', 14))} Don't type the certificate number or anything the certificate says. The copy is seen only by your verifier and Shvft staff, and deleted automatically once it's verified.</p>
+    <p class="small muted">${raw(icon('info', 14))} Don't type the certificate number or anything the certificate says. The copy is seen only by your verifier and Grow4mation staff, and deleted automatically once it's verified.</p>
     <div class="btns"><button class="btn">Send for verification</button></div></form>`);
   const f = $('#dbs-form', d);
   const sync = () => { $('.dbs-us', f).hidden = !$('[name=on_us]', f).checked; $('[name=renewal_date]', f).required = $('[name=on_us]', f).checked;

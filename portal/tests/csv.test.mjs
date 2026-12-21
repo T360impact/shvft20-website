@@ -64,7 +64,7 @@ test('export: answers in words, tables a row each, and the summary at the end', 
   assert.equal(rows.find((r) => r.Section === 'B3. Public giving' && r.Question === 'Notes').Answer, 'Old PayPal page');
   const scoreRows = rows.filter((r) => r.Section === 'Scores');
   assert.equal(scoreRows.length, 7);
-  assert.equal(scoreRows[6].Answer, '2 of 3 (set by Shvft; worked out none: Good systems)');
+  assert.equal(scoreRows[6].Answer, '2 of 3 (set by Grow4mation; worked out none: Good systems)');
   assert.match(find('Under 20% of income is unrestricted'), /^Yes\. Unrestricted: 15%/);
   assert.equal(find('Total awaiting a decision'), '£25,000 (1 bid)');
   assert.equal(rows.filter((r) => r.Section === 'Top opportunities')[0].Answer.startsWith('Corporate'), true);

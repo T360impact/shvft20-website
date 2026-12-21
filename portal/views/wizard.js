@@ -1,4 +1,4 @@
-// The two wizards on the platform Home, for the consortium lead and Shvft
+// The two wizards on the platform Home, for the consortium lead and Grow4mation
 // staff. Each collects what's needed to create the workspace, creates it
 // (the creator becomes its consortium lead), then opens its set-up
 // checklist for the remaining steps.

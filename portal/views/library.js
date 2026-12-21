@@ -1,4 +1,4 @@
-// Library (Shvft2.0 staff only): every partner Shvft2.0 has worked with and
+// Library (Grow4mation staff only): every partner Grow4mation has worked with and
 // their approved, in-date documents, plus the checklist templates new bids
 // start from. Partners who have been through a bid before are asked only
 // for what has lapsed or changed.

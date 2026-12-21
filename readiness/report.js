@@ -37,7 +37,7 @@
     R.profile.filter(f => f.extra).forEach(f => { org[f.id] = rep.answers?.[`_${f.id}`]; });
     const r = R.score(org, rep.answers || {});
     const date = new Date(rep.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-    document.title = `${rep.org_name} readiness report | Shvft2.0`;
+    document.title = `${rep.org_name} readiness report | Grow4mation`;
 
     const sectionsHtml = r.sections.map(s => {
       const rows = s.questions.map(q => {

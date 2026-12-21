@@ -1,4 +1,4 @@
-// Funding gap assessment, Part B: the form Shvft fills in on the call.
+// Funding gap assessment, Part B: the form Grow4mation fills in on the call.
 // Drawing it and reading it back; saving is in views/fga.js. The
 // questions come from fga-questions.js.
 //
@@ -66,7 +66,7 @@ export function callForm(b = {}, o = {}) {
     </section>`)}`;
 }
 
-/** The score at the end of a scored section: worked out live, with Shvft's own score beside it.
+/** The score at the end of a scored section: worked out live, with Grow4mation's own score beside it.
  * @param {string} area @param {{ score?: number, reason?: string } | undefined} o */
 function scoreBox(area, o) {
   const set = Number.isInteger(o?.score);
@@ -105,7 +105,7 @@ export function paintScores(form) {
   }
 }
 
-/** Shvft's own scores, as { area: { score, reason } }. Areas left on the worked-out score are left out.
+/** Grow4mation's own scores, as { area: { score, reason } }. Areas left on the worked-out score are left out.
  * @param {HTMLFormElement} form @returns {Record<string, { score: number, reason: string }>} */
 export function readOverrides(form) {
   /** @type {Record<string, { score: number, reason: string }>} */

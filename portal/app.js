@@ -69,21 +69,21 @@ const VIEWS = { master, programme, mine: myOrg, bid, dashboard, shared, setup, h
 const homeView = (ctx) => (ctx.onboarding && allowed('profile', ctx) ? 'profile' : ctx.role === 'associate' ? 'shared'
   : ctx.consortium.stage !== 'live' ? (allowed('bid', ctx) ? 'bid' : 'hub')
   : ['master', 'programme', 'mine'].find((k) => allowed(k, ctx) && (k !== 'master' || ctx.manages)) || 'dashboard');
-// Shvft2.0 staff: administrators and anyone leading a consortium.
+// Grow4mation staff: administrators and anyone leading a consortium.
 const isConvenor = () => convenorOf(state.profile, state.memberships);
 
 // ---------------------------------------------------------------- sign-in
 
 function authCard(inner) {
   render(app, html`<div class="auth"><div class="auth-card">
-    <span class="wordmark">SHVFT<span class="two">2.0</span><small>Consortium Portal</small></span>
+    <span class="wordmark"><span class="wm-name">GROW<span class="two">4</span>MATION</span><small>Consortium Portal</small></span>
     ${inner}
   </div></div>`);
 }
 
 function signInView(message) {
   authCard(html`
-    <div><h1>Sign in</h1><p class="muted small" style="margin-top:6px">For partners in a Shvft2.0 consortium. Your lead sends you an invitation.</p></div>
+    <div><h1>Sign in</h1><p class="muted small" style="margin-top:6px">For partners in a Grow4mation consortium. Your lead sends you an invitation.</p></div>
     ${message ? html`<div class="banner warn">${message}</div>` : ''}
     <form class="form" id="signin">
       <label class="f">Email<input type="email" name="email" autocomplete="username" required></label>
@@ -128,12 +128,12 @@ async function inviteView(token) {
 async function adminInviteView(token) {
   const { data: inv } = await db.rpc('admin_invitation_info', { p_token: token });
   const done = (msg) => { clearInvite(); history.replaceState(null, '', '/portal/'); signInView(msg); };
-  if (!inv) return done('That invitation link isn\'t valid. Ask a Shvft2.0 owner for a new one.');
-  if (inv.status !== 'pending') return done(inv.status === 'expired' ? 'That invitation has expired. Ask a Shvft2.0 owner to resend it.'
-    : inv.status === 'accepted' ? 'That invitation has been accepted. Sign in to continue.' : 'That invitation was cancelled. Ask a Shvft2.0 owner for a new one.');
+  if (!inv) return done('That invitation link isn\'t valid. Ask a Grow4mation owner for a new one.');
+  if (inv.status !== 'pending') return done(inv.status === 'expired' ? 'That invitation has expired. Ask a Grow4mation owner to resend it.'
+    : inv.status === 'accepted' ? 'That invitation has been accepted. Sign in to continue.' : 'That invitation was cancelled. Ask a Grow4mation owner for a new one.');
   authCard(html`
-    <div><h1>You're invited</h1><p class="muted small" style="margin-top:6px">${inv.invited_by || 'A Shvft2.0 owner'} has invited ${inv.full_name} to be a
-      <strong>staff admin</strong> on the Shvft2.0 Consortium Portal. You'll be able to open and support every project, and use Funding gap.</p></div>
+    <div><h1>You're invited</h1><p class="muted small" style="margin-top:6px">${inv.invited_by || 'A Grow4mation owner'} has invited ${inv.full_name} to be a
+      <strong>staff admin</strong> on the Grow4mation Consortium Portal. You'll be able to open and support every project, and use Funding gap.</p></div>
     ${inv.message ? html`<blockquote class="src-quote">${inv.message}</blockquote>` : ''}
     <p class="small muted">For ${inv.email_hint}. The link works until ${new Date(inv.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.
       You'll set up two-step sign-in with an authenticator app after accepting.</p>
@@ -253,7 +253,7 @@ async function boot(skipLink = false) {
     const { error } = await db.rpc('accept_admin_invitation', { p_token: pendingInvite() });
     clearInvite();
     history.replaceState(null, '', `/portal/${error ? location.hash : '#/admin'}`);
-    if (error) toast(errorText(error), 'bad'); else toast('You\'re now a Shvft2.0 staff admin. Welcome.');
+    if (error) toast(errorText(error), 'bad'); else toast('You\'re now a Grow4mation staff admin. Welcome.');
   } else if (pendingInvite()) {
     const { data: acc, error } = await db.rpc('accept_invitation', { p_token: pendingInvite() });
     clearInvite();
@@ -349,7 +349,7 @@ function topShell(active) {
   render(app, html`
     <div class="app top-only">
       <header class="platform-bar">
-        <a class="wordmark" href="#/">SHVFT<span class="two">2.0</span><small>Portal</small></a>
+        <a class="wordmark" href="#/"><span class="wm-name">GROW<span class="two">4</span>MATION</span><small>Portal</small></a>
         <div class="platform-bar-right">
           <button type="button" class="icon-btn" data-notifs aria-label="Notifications">${notifIcon(state.unread)}</button>
           <details class="account-menu"><summary aria-label="Account menu"><span class="avatar">${(state.profile.full_name || state.user.email || '?').slice(0, 1).toUpperCase()}</span></summary>
@@ -393,7 +393,7 @@ function shell(ctx, active) {
   render(app, html`
     <div class="app">
       <aside class="side">
-        <a class="wordmark" href="#/">SHVFT<span class="two">2.0</span><small>Portal</small></a>
+        <a class="wordmark" href="#/"><span class="wm-name">GROW<span class="two">4</span>MATION</span><small>Portal</small></a>
         <div class="ws-head"><a class="all-projects" href="#/">${raw(icon('home', 16))}All projects</a>
           <p class="ws-name"><strong>${c.name}</strong></p>
           <p class="ws-meta">${statusPill(c.stage)}${c.is_demo ? pill('grey', 'Demo') : ''}${ctx.orgName ? html`<span class="small muted">${ctx.orgName}</span>` : ''}</p>
@@ -403,7 +403,7 @@ function shell(ctx, active) {
         <div class="foot">${extras}<button type="button" data-signout>${raw(icon('logout', 20))}<span>Sign out</span></button></div>
       </aside>
       <div class="main-col">
-        <header class="topbar"><a class="wordmark" href="#/">SHVFT<span class="two">2.0</span></a><span class="where">${c.name}</span></header>
+        <header class="topbar"><a class="wordmark" href="#/"><span class="wm-name">GROW<span class="two">4</span>MATION</span></a><span class="where">${c.name}</span></header>
         ${dbsBanner(ctx)}
         <main id="main"></main>
       </div>
@@ -509,7 +509,7 @@ async function route() {
   window.scrollTo(0, 0);
   try {
     if (!parts.length) {
-      // Anyone but a lead or Shvft staff, with one workspace, goes straight in.
+      // Anyone but a lead or Grow4mation staff, with one workspace, goes straight in.
       const to = landing(state.profile, state.memberships);
       if (to) { location.replace(to); return; }
       return await home();

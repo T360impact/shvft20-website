@@ -312,7 +312,7 @@ test('quick wins: a CIC gets no Gift Aid, payroll or subsidiary, and the shorter
   assert.deepEqual(ids(quickWins({ b3_gift_aid: 'no' }, 'cio')), ['monthly_gift_aid']);
 });
 
-test('quick wins: Shvft’s ticks win over the suggestion', () => {
+test('quick wins: Grow4mation’s ticks win over the suggestion', () => {
   const w = quickWins({ b3_donate: 'no' }, null, { donate_button: false, platform: true });
   assert.deepEqual(ids(w, 'chosen'), ['platform']);
   assert.deepEqual(ids(w), ['donate_button']);

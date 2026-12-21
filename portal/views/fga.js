@@ -1,4 +1,4 @@
-// Funding gap assessments (Shvft2.0 staff only): client organisations, each
+// Funding gap assessments (Grow4mation staff only): client organisations, each
 // with its assessments, and the private link a client uses to fill in the
 // pre-call form (Part A) without signing in.
 //   #/fga                 clients
@@ -30,7 +30,7 @@ async function clients(el) {
   const list = must(await db.from('fga_clients').select('id, name, contact_name, created_at, fga_assessments(id, status, updated_at)').order('name'));
   render(el, html`
     <div class="page-head"><div><span class="eyebrow">Consultancy</span><h1>Funding gap assessments</h1>
-      <p class="muted">Client organisations and their assessments. Only Shvft2.0 staff can see these.</p></div></div>
+      <p class="muted">Client organisations and their assessments. Only Grow4mation staff can see these.</p></div></div>
     <section class="panel">
       ${list.length ? html`<div class="table-wrap"><table>
         <thead><tr><th>Client</th><th>Contact</th><th>Latest assessment</th><th class="num">Assessments</th></tr></thead>
@@ -139,7 +139,7 @@ async function assessment(el, id) {
           <a class="btn secondary" href="#/fga/a/${a.id}/summary">Gap summary</a></div>`}
     </section>
     <section class="panel"><h2>Link to the open page</h2>
-      <p class="small muted">Opens this assessment on www.shvft20.org/funding-gap/ without signing in: the call, the scores and the summary.
+      <p class="small muted">Opens this assessment on www.grow4mation.com/funding-gap/ without signing in: the call, the scores and the summary.
         ${a.call_token_hash ? 'A link exists; making a new one stops the old one working.' : 'No link made yet.'}</p>
       <div class="btns" style="margin-top:12px"><button class="btn secondary" id="make-call-link">${a.call_token_hash ? 'Make a new open link' : 'Make an open link'}</button></div>
       <div id="call-link-out"></div>

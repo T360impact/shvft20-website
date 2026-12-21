@@ -55,7 +55,7 @@ export function areaScore(area, partB = {}, legalForm = null) {
 }
 
 /**
- * Every area: the calculated score, any override Shvft set by hand, and
+ * Every area: the calculated score, any override Grow4mation set by hand, and
  * the score that counts (the override when there is one).
  * @param {Answers} partB @param {string | null | undefined} legalForm
  * @param {Record<string, { score?: number | null, reason?: string }>} [overrides]
@@ -159,7 +159,7 @@ export function opportunities(areaScores, readyStream) {
 
 /**
  * The quick wins the answers point to, each { id, text, suggested, chosen }.
- * suggested comes from the answers; chosen is Shvft's tick, which wins
+ * suggested comes from the answers; chosen is Grow4mation's tick, which wins
  * when set. A CIC isn't offered Gift Aid, payroll giving or a trading
  * subsidiary, and gets the wording without them.
  * @param {Answers} partB @param {string | null | undefined} legalForm @param {Record<string, boolean>} [ticks]

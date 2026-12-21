@@ -254,8 +254,8 @@
     score,
     bandText,
     consent: {
-      email: 'Email me Shvft2.0 news, funding opportunities, events and offers.',
-      phone: 'Shvft2.0 can phone me about my results and how they could help.',
+      email: 'Email me Grow4mation news, funding opportunities, events and offers.',
+      phone: 'Grow4mation can phone me about my results and how they could help.',
       notice: 'We will use your details to send your report and follow up on it. You can unsubscribe or ask us to delete your details at any time.',
     },
   };

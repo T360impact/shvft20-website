@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /portal/
+Disallow: /readiness/
+Allow: /
+
+Sitemap: https://www.grow4mation.com/sitemap.xml

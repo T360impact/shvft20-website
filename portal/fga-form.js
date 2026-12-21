@@ -1,5 +1,5 @@
 // Funding gap assessment: drawing the Part A form and reading it back. Used
-// by the client's pre-call page (precall.js) and by Shvft's own view of an
+// by the client's pre-call page (precall.js) and by Grow4mation's own view of an
 // assessment. The questions come from fga-questions.js.
 import { html, raw, render, $, $$, fmtMoney, fmtDate } from './dom.js';
 import { PART_A, INCOME_SOURCES, TABLES, RESTRICTIONS, TAPS } from './fga-questions.js';
@@ -155,7 +155,7 @@ const answerText = (f, x) => {
   return String(x);
 };
 
-/** Part A as Shvft sees it: what the client sent, read-only. @param {Record<string, any>} a @param {string} empty */
+/** Part A as Grow4mation sees it: what the client sent, read-only. @param {Record<string, any>} a @param {string} empty */
 export function partAAnswers(a, empty) {
   if (!Object.keys(a).length) return html`<p class="empty">${empty}</p>`;
   const { pct, note } = mixTotal(a.income_mix);

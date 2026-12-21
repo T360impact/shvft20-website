@@ -72,7 +72,7 @@ export function tabsFor(key, ctx) {
   const family = key === 'progress' && ctx.from === 'uploads' ? 'uploads' : fam;
   if (!family) return [];
   const tabs = FAMILIES[family].filter(([k]) => allowed(k, ctx));
-  // The Shvft lead's Dashboard opens on the Master view; everyone else's on the consortium dashboard.
+  // The Grow4mation lead's Dashboard opens on the Master view; everyone else's on the consortium dashboard.
   const labelled = tabs.map(([k, label]) => ({ key: k, label: k === 'dashboard' && !allowed('master', ctx) ? 'Dashboard' : label,
     href: `#/c/${ctx.consortium.id}/${k}${k === 'progress' && family === 'uploads' ? '?from=uploads' : ''}` }));
   return labelled.length > 1 ? labelled : [];
@@ -120,7 +120,7 @@ export function reachable(ctx) {
   return seen;
 }
 
-// Shvft staff and consortium leads: the platform Home, with "Start a bid"
+// Grow4mation staff and consortium leads: the platform Home, with "Start a bid"
 // and "Set up a consortium".
 export const isConvenor = (profile, memberships) => !!profile?.is_platform_admin || (memberships || []).some((m) => m.role === 'lead');
 

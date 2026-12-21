@@ -263,7 +263,7 @@ export async function master(ctx, el) {
   const h = v.health;
   const partners = ctx.orgs.filter((o) => ['delivery_partner', 'accountable_body', 'lead'].includes(o.kind));
   render(el, html`
-    <div class="page-head"><div><span class="eyebrow">Shvft2.0 view</span><h1>Dashboard</h1><p class="meta-line">${c.name} · everything across all partners</p>
+    <div class="page-head"><div><span class="eyebrow">Grow4mation view</span><h1>Dashboard</h1><p class="meta-line">${c.name} · everything across all partners</p>
       <p style="margin-top:8px">${liveMark()}</p></div>
       <div class="btns">${ctx.lw?.roles?.length ? html`<a class="btn secondary" href="#/c/${c.id}/lw/week">Lead Workspace</a>` : ''}</div></div>
     <div class="stats stats-4">
