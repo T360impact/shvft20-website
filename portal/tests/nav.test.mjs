@@ -70,12 +70,12 @@ test('a short menu for each level; pages that belong together are tabs', () => {
   const lead = ctxFor('lead');
   assert.deepEqual(names(lead), ['Dashboard', 'Programme', 'Partners', 'Reporting', 'Risks', 'Bid readiness', 'This week', 'Operations', 'Consortium', 'To do'].filter((n) => n !== 'Bid readiness' || allowed('bid', lead)));
   assert.equal(sidebar(lead)[0].items[0].href, '#/c/c1/glance', 'everyone\'s Dashboard opens at a glance');
-  assert.deepEqual(tabsFor('master', lead).map((t) => t.key), ['glance', 'master', 'dashboard', 'hub', 'progress']);
+  assert.deepEqual(tabsFor('master', lead).map((t) => t.key), ['glance', 'master'], 'the Dashboard is one page, plus Grow4mation\'s to-do');
   assert.deepEqual(tabsFor('team', lead).map((t) => t.key), ['organisations', 'team', 'agreements', 'signing', 'compliance', 'dbs']);
   const partner = ctxFor('partner_manager', ['org_admin']);
   assert.deepEqual(names(partner), ['Dashboard', 'My organisation']);
-  assert.deepEqual(tabsFor('mine', partner).map((t) => t.key), ['mine', 'uploads', 'reporting', 'returns', 'targets', 'agreements', 'signing', 'profile', 'dbs']);
-  assert.deepEqual(tabsFor('dashboard', partner).map((t) => t.key), ['glance', 'dashboard', 'hub', 'programmes', 'progress']);
+  assert.deepEqual(tabsFor('mine', partner).map((t) => t.key), ['mine', 'uploads', 'progress', 'reporting', 'returns', 'targets', 'agreements', 'signing', 'profile', 'dbs']);
+  assert.deepEqual(tabsFor('glance', partner), [], 'a partner\'s Dashboard is one page, summary included');
   assert.equal(sidebar(partner)[0].items[0].href, '#/c/c1/glance');
   const ab = ctxFor('accountable_body');
   assert.deepEqual(names(ab).slice(0, 4), ['Dashboard', 'Partners', 'Risks', 'My organisation']);
@@ -116,10 +116,10 @@ test('the DBS register: the lead team and organisation admins in a live workspac
 
 test('three levels: Grow4mation sets up, the consortium lead oversees, a delivery partner gets a simple menu', () => {
   const partner = reachable(ctxFor('partner_manager', ['reporting'], 'live'));
-  for (const k of ['dashboard', 'hub', 'mine', 'programmes', 'uploads', 'reporting', 'returns', 'signing']) assert.ok(partner.has(k), `a delivery partner should reach ${k}`);
+  for (const k of ['glance', 'dashboard', 'hub', 'mine', 'uploads', 'progress', 'reporting', 'returns', 'signing']) assert.ok(partner.has(k), `a delivery partner should reach ${k}`);
   for (const k of ['setup', 'organisations', 'team', 'compliance', 'risks', 'targets', 'dbs', 'master']) assert.ok(!partner.has(k), `a delivery partner must not reach ${k}`);
   const lead = reachable(ctxFor('accountable_body', [], 'live'));
-  for (const k of ['dashboard', 'hub', 'programmes', 'uploads', 'reporting', 'returns', 'risks', 'compliance', 'agreements']) assert.ok(lead.has(k), `the consortium lead should reach ${k}`);
+  for (const k of ['glance', 'dashboard', 'hub', 'uploads', 'reporting', 'returns', 'risks', 'compliance', 'agreements']) assert.ok(lead.has(k), `the consortium lead should reach ${k}`);
   for (const k of ['setup', 'organisations', 'team']) assert.ok(!lead.has(k), `the consortium lead must not reach ${k}`);
   for (const k of ['setup', 'organisations', 'team', 'programmes']) assert.ok(allowed(k, ctxFor('lead', [], 'live')), `Grow4mation should reach ${k}`);
   assert.ok(allowed('targets', ctxFor('partner_manager', ['finance'], 'live')), 'a partner\'s finance person sees their budget');

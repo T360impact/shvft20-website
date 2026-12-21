@@ -71,25 +71,25 @@ export const level = (ctx) => (ctx.manages ? 'g4m' : ctx.role === 'accountable_b
 /** @type {Record<string, [string, string, string, string[][]][]>} */
 const LIVE_MENU = {
   g4m: [
-    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'At a glance'], ['master', 'Overview'], ['dashboard', 'Consortium dashboard'], ['hub', 'Summary'], ['progress', 'Progress'], ['programme', 'The programme']]],
-    ['programme-setup', 'Programme', 'requirements', [['plan', 'Programme'], ['setup', 'Set-up checklist'], ['targets', 'Targets and budget'], ['programmes', 'Programmes']]],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['master', 'To do'], ['programme', 'The programme']]],
+    ['programme-setup', 'Programme', 'requirements', [['plan', 'Programme'], ['setup', 'Set-up checklist'], ['targets', 'Targets and budget']]],
     ['partners', 'Partners', 'partners', [['organisations', 'Organisations'], ['team', 'People'], ['agreements', 'Agreements'], ['signing', 'Signing'], ['compliance', 'Compliance'], ['dbs', 'DBS checks']]],
-    ['reports', 'Reporting', 'spreadsheet', [['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['returns', 'Returns']]],
+    ['reports', 'Reporting', 'spreadsheet', [['uploads', 'Weekly figures'], ['progress', 'Progress'], ['reporting', 'Reporting'], ['returns', 'Returns']]],
     ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
   ],
   lead: [
-    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'At a glance'], ['dashboard', 'Full dashboard'], ['hub', 'Summary'], ['progress', 'Progress'], ['programme', 'The programme'], ['programmes', 'Programmes'], ['targets', 'Targets and budget']]],
-    ['partners', 'Partners', 'partners', [['returns', 'Returns'], ['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['compliance', 'Compliance'], ['dbs', 'DBS checks'], ['agreements', 'Agreements'], ['signing', 'Signing']]],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['programme', 'The programme'], ['targets', 'Targets and budget']]],
+    ['partners', 'Partners', 'partners', [['returns', 'Returns'], ['uploads', 'Weekly figures'], ['progress', 'Progress'], ['reporting', 'Reporting'], ['compliance', 'Compliance'], ['dbs', 'DBS checks'], ['agreements', 'Agreements'], ['signing', 'Signing']]],
     ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
     ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['profile', 'Profile']]],
   ],
   partner: [
-    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'At a glance'], ['dashboard', 'Full dashboard'], ['hub', 'Summary'], ['programmes', 'Programmes'], ['progress', 'Progress']]],
-    ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['returns', 'Returns'],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard']]],
+    ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['uploads', 'Weekly figures'], ['progress', 'Report progress'], ['reporting', 'Reporting'], ['returns', 'Returns'],
       ['targets', 'Budget'], ['agreements', 'Agreements'], ['signing', 'Signing'], ['profile', 'Profile'], ['dbs', 'DBS checks']]],
   ],
   observer: [
-    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'At a glance'], ['dashboard', 'Full dashboard'], ['hub', 'Summary'], ['returns', 'Returns'], ['agreements', 'Agreements'], ['signing', 'Signing']]],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['returns', 'Returns'], ['agreements', 'Agreements'], ['signing', 'Signing']]],
   ],
   associate: [
     ['shared', 'Dashboard', 'home', [['shared', 'Shared with us'], ['hub', 'Summary'], ['signing', 'Signing'], ['profile', 'Our profile']]],
@@ -143,7 +143,9 @@ export function sidebar(ctx) {
 // Pages a sidebar link leads to, and the tabs and links on those pages.
 // Used by the tests: every page someone could open before is still a
 // click or two away.
-export const LINKS = { compliance: ['profile', 'dbs'], organisations: ['profile'], shared: ['profile', 'hub'] };
+export const LINKS = { compliance: ['profile', 'dbs'], organisations: ['profile'], shared: ['profile', 'hub'],
+  // The Dashboard holds the summary and links to every target; the Programme page links to the weekly-figure settings.
+  glance: ['hub', 'dashboard'], plan: ['programmes'] };
 export function reachable(ctx) {
   const seen = new Set();
   const visit = (k) => {

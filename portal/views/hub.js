@@ -55,7 +55,8 @@ const themeIcon = (t) => (/safe|belong|access|space/i.test(t) ? 'compliance' : /
 const DOC_KIND = { delivery_model: 'Delivery model', monitoring_framework: 'Outcome framework', consortium_agreement: 'Consortium agreement', policy: 'Policy', other: 'Document' };
 
 /** @param {any} ctx @param {HTMLElement} el @param {string[]} [parts] */
-export default async function hub(ctx, el, [sub] = []) {
+export default async function hub(ctx, el, [sub] = [], opts = {}) {
+  const embedded = !!opts.embedded;
   if (sub === 'edit' && ctx.manages) return edit(ctx, el);
   if (sub === 'inline' && ctx.manages) return inline(ctx, el);
   if (sub === 'methods' && ctx.manages) return methods(ctx, el);
@@ -81,7 +82,11 @@ export default async function hub(ctx, el, [sub] = []) {
   const unmeasured = outcomes.filter((o) => !o.method).length;
   const withResults = outcomes.filter((o) => o.reported).length;
   render(el, html`<div class="summary-page">
-    <div class="page-head"><div><span class="eyebrow">${isBid ? 'Bid summary' : 'Consortium summary'}</span><h1>${w.name}</h1>
+    ${embedded ? (s.editable ? html`<div class="btns" style="justify-content:flex-end;align-items:center;margin-bottom:8px">
+        ${s.published ? (s.draft_changed ? pill('amber', `Unpublished changes · version ${s.version} is live`, 'due') : '') : pill('grey', 'Summary not published yet', 'waiting')}
+        <a class="btn secondary small" href="#/c/${c.id}/hub/inline">Edit this page</a>
+        ${s.summary && (!s.published || s.draft_changed) ? html`<button class="btn small" id="publish">${raw(icon('submitted', 16))}Publish</button>` : ''}</div>` : '')
+    : html`<div class="page-head"><div><span class="eyebrow">${isBid ? 'Bid summary' : 'Consortium summary'}</span><h1>${w.name}</h1>
       <p class="meta-line">${[sum.funder_name || w.funder, sum.programme_name || w.programme].filter(Boolean).join(' · ')}</p>
       <p class="meta-line">${[sum.area_served, sum.age_range ? `Ages ${sum.age_range}` : `Ages ${w.min_age} to ${w.max_age}`, start ? `${fmtDate(start)} to ${fmtDate(end)}` : ''].filter(Boolean).join(' · ')}</p>
       ${sum.purpose ? html`<p class="lead-para">${firstSentence(sum.purpose)}</p>` : ''}</div>
@@ -89,7 +94,7 @@ export default async function hub(ctx, el, [sub] = []) {
         ${s.published ? (s.draft_changed ? pill('amber', `Unpublished changes · version ${s.version} is live`, 'due') : pill('green', `Published · version ${s.version}`, 'approved')) : pill('grey', 'Draft', 'waiting')}
         <a class="btn secondary" href="#/c/${c.id}/hub/inline">Edit</a>
         <a class="linkbtn small" href="#/c/${c.id}/hub/edit">Workspace records</a>
-        ${s.summary && (!s.published || s.draft_changed) ? html`<button class="btn" id="publish">${raw(icon('submitted', 16))}Publish</button>` : ''}</div>` : ''}</div>
+        ${s.summary && (!s.published || s.draft_changed) ? html`<button class="btn" id="publish">${raw(icon('submitted', 16))}Publish</button>` : ''}</div>` : ''}</div>`}
     ${!s.summary ? html`<p class="note">${s.editable ? 'Start the summary from what the bid already holds, then edit and publish it.' : 'The lead hasn\'t published the summary yet. Partners, sites and outcomes below are live.'}</p>` : ''}
 
     ${sum.purpose || sum.aims?.length ? html`<section class="sec"><div class="sec-head"><h2>About the project</h2></div>
@@ -101,6 +106,7 @@ export default async function hub(ctx, el, [sub] = []) {
         const r = roleOf(o);
         return html`<li><span class="avatar-sm" aria-hidden="true">${initials(o.name)}</span><div style="min-width:0">
           <strong>${o.name}</strong><span class="muted small">${r?.role_title || o.default_role}</span>
+          ${opts.partnerLine?.[o.id] ? html`<span class="small" style="display:block;margin-top:4px">${opts.partnerLine[o.id]}</span>` : ''}
           ${r?.responsibilities?.length ? html`<ul class="plain small" style="margin-top:6px">${r.responsibilities.map((x) => html`<li>${x}</li>`)}</ul>` : ''}
           ${o.contact ? html`<p class="small muted" style="margin-top:4px">${o.contact.name}, ${(ROLE_LABEL[o.contact.role] || o.contact.role).toLowerCase()}</p>`
             : ctx.org(o.id)?.contact_name ? html`<p class="small muted" style="margin-top:4px">${ctx.org(o.id).contact_name}, key contact</p>` : ''}</div></li>`;
@@ -171,7 +177,7 @@ export default async function hub(ctx, el, [sub] = []) {
   $('#publish')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
     const n = must(await db.rpc('publish_summary', { p_consortium: c.id }));
     toast(`Version ${n} published.`);
-    hub(ctx, el, []);
+    hub(ctx, el, [], opts);
   }));
 }
 

@@ -58,7 +58,8 @@ export default async function plan(ctx, el) {
 
     ${docs.length ? html`<details class="panel" style="margin-top:20px"><summary><strong>Documents uploaded (${docs.length})</strong></summary>
       <ul class="plain" style="margin-top:10px">${docs.map((d) => html`<li class="small">${d.title} <span class="muted">· v${d.version} · ${fmtDate(d.created_at)}</span></li>`)}</ul>
-      <p class="small" style="margin-top:8px"><a href="#/c/${c.id}/targets">Read several documents together, or a new version, under Targets and budget</a></p></details>` : ''}`);
+      <p class="small" style="margin-top:8px"><a href="#/c/${c.id}/targets">Read several documents together, or a new version, under Targets and budget</a></p></details>` : ''}
+    <p class="small muted" style="margin-top:20px"><a href="#/c/${c.id}/programmes">How weekly figures count towards each target</a> (set once, when partners start uploading)</p>`);
 
   if (run?.status === 'running') setTimeout(() => { if (location.hash.endsWith('/plan')) plan(ctx, el); }, 6000);
 

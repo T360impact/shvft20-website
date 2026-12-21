@@ -5,6 +5,7 @@
 // and dashboard_extras().
 import { db, html, render, must, fmtNum, fmtDate, headline as shortLabel } from '../lib.js';
 import { percentOf } from '../calc.js';
+import hub from './hub.js';
 
 const isPct = (k) => k.unit === '%' || k.measure === 'targeted_pct';
 const fromReports = (p) => p.reported?.any && !p.totals.reached && !p.totals.sessions && !p.totals.attendances;
@@ -66,11 +67,12 @@ export default async function glance(ctx, el) {
       ${shown.length ? html`<ul class="g-bars">${shown.map(bar)}</ul>` : html`<p class="empty">The targets appear here once Grow4mation confirms the programme sheet.</p>`}
     </section>
 
-    ${partners.length ? html`<section class="panel g-panel"><h2>Our partners</h2>
-      <ul class="g-partners">${partners.map((r) => html`<li><strong>${r.o.name}</strong>
-        <span class="small muted">${r.live ? `${r.green} of ${r.live} reported target${r.live === 1 ? '' : 's'} on track` : `${r.n} target${r.n === 1 ? '' : 's'} · reporting starts soon`}</span>
-        <span class="g-track"><span class="g-fill tone-green" style="width:${r.live ? (100 * r.green) / r.live : 0}%"></span></span></li>`)}</ul>
-    </section>` : ''}
-
-    ${ret.due ? html`<p class="g-foot">${ret.on_time} of ${ret.due} monthly returns came in on time.</p>` : ''}`);
+    ${ret.due ? html`<p class="g-foot">${ret.on_time} of ${ret.due} monthly returns came in on time.</p>` : ''}
+    <div id="g-summary"></div>`);
+  // The summary (what the partnership is for, who does what, what we measure)
+  // sits on the same page: no second click. Each partner shows its progress.
+  const partnerLine = Object.fromEntries(partners.map((r) => [r.o.id,
+    r.live ? `${r.green} of ${r.live} reported target${r.live === 1 ? '' : 's'} on track` : `${r.n} target${r.n === 1 ? '' : 's'} · reporting starts soon`]));
+  const box = el.querySelector('#g-summary');
+  if (box) await hub(ctx, box, [], { embedded: true, partnerLine });
 }

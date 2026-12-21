@@ -70,7 +70,8 @@ const VIEWS = { glance, plan, master, programme, mine: myOrg, bid, dashboard, sh
 // organisation for a partner, and the dashboard for everyone else.
 const homeView = (ctx) => (ctx.onboarding && allowed('profile', ctx) ? 'profile' : ctx.role === 'associate' ? 'shared'
   : ctx.consortium.stage !== 'live' ? (allowed('bid', ctx) ? 'bid' : 'hub')
-  : ['master', 'programme', 'mine'].find((k) => allowed(k, ctx) && (k !== 'master' || ctx.manages)) || 'dashboard');
+  // A live workspace opens on its Dashboard (one page, summary included) for everyone who has one.
+  : allowed('glance', ctx) ? 'glance' : ['master', 'programme', 'mine'].find((k) => allowed(k, ctx) && (k !== 'master' || ctx.manages)) || 'dashboard');
 // Grow4mation staff: administrators and anyone leading a consortium.
 const isConvenor = () => convenorOf(state.profile, state.memberships);
 
