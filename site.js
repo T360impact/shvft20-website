@@ -46,7 +46,29 @@ if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: re
   }), { threshold: 0.6 });
   counts.forEach(el => { el.dataset.final = el.textContent; el.textContent = '£0.0m'; io.observe(el); });
 }
-// Newsletter sign-ups are sent to info@grow4mation.com, like enquiries.
+// The enquiry form and newsletter sign-up are emailed to info@grow4mation.com
+// by the grow4mation-contact function (Refuse the Box Supabase project, with
+// the readiness check's functions). _honey is a trap for bots.
+const FORMS_API = 'https://axlkftquhlsinibkxivc.supabase.co/functions/v1/grow4mation-contact';
+const FORMS_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF4bGtmdHF1aGxzaW5pYmt4aXZjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk3MDY3NzQsImV4cCI6MjEwNTI4Mjc3NH0.34wA5oBuHq9k9DNIzLm-9ypzyTXIKDvOdQSm2ywRX0w';
+async function sendForm(kind, form) {
+  const fields = Object.fromEntries(new FormData(form).entries());
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), 20000);
+  try {
+    const res = await fetch(FORMS_API, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: FORMS_KEY, authorization: `Bearer ${FORMS_KEY}` },
+      body: JSON.stringify({ ...fields, kind, website: fields._honey || '' }),
+      signal: timeout.signal
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok !== true) throw new Error(data.error || 'not sent');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const newsletter = document.getElementById('newsletter');
 newsletter?.addEventListener('submit', async e => {
   e.preventDefault();
@@ -66,13 +88,7 @@ newsletter?.addEventListener('submit', async e => {
   button.disabled = true;
   msg.textContent = 'Sending…';
   try {
-    const res = await fetch(newsletter.action.replace('formsubmit.co/', 'formsubmit.co/ajax/'), {
-      method: 'POST',
-      headers: { Accept: 'application/json' },
-      body: new FormData(newsletter)
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || String(data.success) !== 'true') throw new Error(data.message);
+    await sendForm('newsletter', newsletter);
     newsletter.reset();
     msg.textContent = 'Thank you. You are signed up for updates.';
     msg.classList.add('ok');
@@ -105,13 +121,7 @@ enquiry?.addEventListener('submit', async e => {
   button.disabled = true;
   msg.textContent = 'Sending…';
   try {
-    const res = await fetch(enquiry.action.replace('formsubmit.co/', 'formsubmit.co/ajax/'), {
-      method: 'POST',
-      headers: { Accept: 'application/json' },
-      body: new FormData(enquiry)
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || String(data.success) !== 'true') throw new Error(data.message);
+    await sendForm('enquiry', enquiry);
     enquiry.reset();
     msg.textContent = 'Thank you. Your enquiry has been sent and we will be in touch soon.';
     msg.classList.add('ok');
