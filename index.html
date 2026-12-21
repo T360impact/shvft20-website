@@ -259,11 +259,15 @@
     </div>
     <div class="newsletter">
       <label for="email">Sign up for updates</label>
-      <form id="newsletter">
+      <form id="newsletter" action="https://formsubmit.co/info@grow4mation.com" method="POST">
+        <input type="hidden" name="_subject" value="Newsletter sign-up from grow4mation.com">
+        <input type="hidden" name="_template" value="table">
+        <input type="text" name="_honey" class="sr-only" tabindex="-1" autocomplete="off" aria-hidden="true">
         <input type="email" id="email" name="email" placeholder="Your email address" required autocomplete="email">
         <button type="submit" class="btn btn-primary">Subscribe</button>
         <p class="msg" id="newsletter-msg" role="status" hidden></p>
       </form>
+      <p class="newsletter-note">We only use your email to send you updates, and you can stop them at any time. See our <a href="/governance/#privacy">data protection statement</a>.</p>
     </div>
   </div>
 </section>

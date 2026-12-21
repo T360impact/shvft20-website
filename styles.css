@@ -210,6 +210,9 @@ section { padding: clamp(72px, 10vw, 128px) 0; }
 .newsletter input { flex: 1 1 220px; font: 400 1rem var(--body); padding: 14px 20px; border-radius: 999px; border: 1.5px solid var(--rule); background: #fff; color: var(--ink); }
 .newsletter input:focus { outline: 2px solid var(--purple); outline-offset: 1px; }
 .newsletter .msg { flex-basis: 100%; margin: 0; font-size: .92rem; color: var(--slate); }
+.newsletter .msg.ok { color: #12764f; }
+.newsletter .msg.err { color: #a8361a; }
+.newsletter .newsletter-note { flex-basis: 100%; margin: 0; font-size: .85rem; color: var(--slate); }
 
 /* Closer */
 .closer { position: relative; overflow: hidden; text-align: center; }
