@@ -414,6 +414,8 @@ table.entry.linked-only tr.entry-row:not([data-linked="1"]) { display: none; }
 .icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-ctl); border: 1px solid var(--border); background: var(--surface-raised); color: var(--text); cursor: pointer; }
 form.form { display: grid; gap: var(--s4); }
 .fields { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+/* A hidden attribute always wins over a layout display (the add-contact box, for one). */
+[hidden] { display: none !important; }
 label.f { display: grid; gap: var(--s2); font-size: 14px; font-weight: 600; min-width: 0; }
 label.f .hint { font-weight: 400; font-size: 13px; color: var(--text-2); }
 input[type=text], input[type=email], input[type=password], input[type=date], input[type=month], input[type=number], input[type=search], input[type=tel], input:not([type]), select, textarea {
