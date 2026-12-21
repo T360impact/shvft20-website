@@ -4,7 +4,7 @@
 // profile, the application form and guidance, reading the documents).
 import { db, html, raw, render, $, $$, must, act, toast, icon, pill, formData, fmtDate, uploadFile } from '../lib.js';
 
-export default async function setup(ctx, el) {
+export default async function setup(ctx, el, _parts = [], opts = {}) {
   const c = ctx.consortium;
   const bid = c.stage !== 'live';
   const [settings, profiles, docs, runs, cms, versions, invites, members, items] = await Promise.all([
@@ -39,16 +39,17 @@ export default async function setup(ctx, el) {
     { k: 'summary', title: 'Publish the Summary', done: (versions.count || 0) > 0, text: 'What the programme is and who does what, for every partner.', go: href('hub'), label: 'Open the Summary' },
   ];
   const done = S.filter((s) => s.done).length;
-  const again = () => setup(ctx, el);
-  render(el, html`
-    <div class="page-head"><div><span class="eyebrow">Set-up checklist</span><h1>${c.name}</h1>
-      <p class="muted">${done} of ${S.length} steps done. Each one opens where it's done; come back here any time.</p></div></div>
+  const again = () => setup(ctx, el, _parts, opts);
+  // On the Programme page the checklist is one folded line, open until every step is done.
+  const head = opts.embedded ? '' : html`<div class="page-head"><div><span class="eyebrow">Set-up checklist</span><h1>${c.name}</h1>
+      <p class="muted">${done} of ${S.length} steps done. Each one opens where it's done; come back here any time.</p></div></div>`;
+  render(el, html`${opts.embedded ? html`<details class="panel" ${done < S.length ? 'open' : ''}><summary><strong>Set-up: ${done} of ${S.length} steps done</strong></summary>` : head}
     <ol class="setup-list">${S.map((s, i) => html`<li class="${s.done ? 'done' : ''}" id="step-${s.k}">
       <span class="setup-num">${s.done ? raw(icon('check', 18)) : i + 1}</span>
       <div class="setup-main"><p><strong>${s.title}</strong> ${s.done ? pill('green', 'Done') : s.optional ? pill('grey', 'Optional') : ''}</p><p class="small muted">${s.text}</p>
         <div class="setup-inline" data-inline="${s.inline || ''}"></div></div>
       <div class="btns">${s.inline ? html`<button type="button" class="btn ${s.done ? 'secondary' : ''} small" data-open="${s.inline}">${s.done ? 'Change' : 'Do it here'}</button>` : ''}
-        ${s.go ? html`<a class="btn ${s.done ? 'secondary' : ''} small" href="${s.go}" ${raw(s.tab ? `data-tab="${s.tab}"` : '')}>${s.label}</a>` : ''}${s.go2 ? html`<a class="btn secondary small" href="${s.go2}">${s.label2}</a>` : ''}</div></li>`)}</ol>`);
+        ${s.go ? html`<a class="btn ${s.done ? 'secondary' : ''} small" href="${s.go}" ${raw(s.tab ? `data-tab="${s.tab}"` : '')}>${s.label}</a>` : ''}${s.go2 ? html`<a class="btn secondary small" href="${s.go2}">${s.label2}</a>` : ''}</div></li>`)}</ol>${opts.embedded ? html`</details>` : ''}`);
 
   // The settings tab of the Dashboard.
   $$('[data-tab]', el).forEach((a) => a.addEventListener('click', () => { (ctx.uiTier ||= {}).mtab = a.dataset.tab; }));

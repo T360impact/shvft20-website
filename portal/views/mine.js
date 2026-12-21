@@ -10,7 +10,7 @@
 import { docPill } from './profile.js';
 import { loadGaps, gapList, bindGapList, canUpload } from './reporting.js';
 import { dbsSettings } from './dbs.js';
-import { db, html, raw, render, $, $$, must, act, toast, icon, pill, rag, statusPill, statCard, openDrawer, formData, fmtDate, fmtMonth, fmtMoney, fmtNum, today, emptyState, sectionGroup, segControl, bindSegments, headline, uploadFile, ROLE_LABEL, live, liveMark } from '../lib.js';
+import { db, html, raw, render, $, $$, must, act, toast, icon, pill, rag, statusPill, statCard, openDrawer, formData, fmtDate, fmtMonth, fmtMoney, fmtNum, today, emptyState, sectionGroup, headline, uploadFile, ROLE_LABEL, live, liveMark } from '../lib.js';
 
 const PAY = { scheduled: ['grey', 'Scheduled'], awaiting_return: ['amber', 'Awaiting return'], on_hold: ['red', 'On hold'], return_approved: ['blue', 'Return approved'],
   approved_for_payment: ['blue', 'Approved for payment'], paid: ['green', 'Paid'] };
@@ -91,10 +91,7 @@ function partnerView(ctx, d) {
           <span class="lw-row-tags">${docPill(x.status)}</span></li>`)}</ul>` : html`<p class="muted small">The consortium lead hasn't set the assurance pack yet.</p>`}
         ${d.documents.agreements.length ? html`<p class="small" style="margin-top:8px">Agreements: ${d.documents.agreements.map((x) => `${x.title} (${x.status.replace('_', ' ')})`).join(' · ')}</p>` : ''}
         ${ro ? '' : html`<p style="margin-top:8px"><a href="#/c/${c.id}/profile">Upload or renew documents on your profile</a></p>`}</section>
-      <section class="dcard full"><header class="dcard-head"><h2>Consortium progress</h2><p>The whole programme this year, from confirmed weekly uploads and approved returns.</p></header>
-        <div class="stats stats-4">${statCard({ icon: 'youngPeople', value: fmtNum(d.consortium.reached), label: 'Young people reached' })}${statCard({ icon: 'attendance', value: fmtNum(d.consortium.attendances), label: 'Attendances' })}
-          ${statCard({ icon: 'sessions', value: fmtNum(d.consortium.sessions), label: 'Sessions' })}${statCard({ icon: 'returns', value: `${d.consortium.returns_approved} of ${d.consortium.partners}`, label: 'Returns approved last month' })}</div>
-        <p style="margin-top:12px"><a href="#/c/${c.id}/dashboard">The full consortium dashboard</a></p></section>
+
     </div>`;
 }
 
@@ -271,10 +268,12 @@ export async function master(ctx, el) {
       ${statCard({ icon: 'submitted', value: h.to_review, label: 'Returns to review', trend: { dir: 'flat', tone: h.to_review ? 'amber' : 'green', text: 'submitted, waiting for you' } })}
       ${statCard({ icon: 'safeguarding', value: h.risks_to_review, label: 'Risks to review', trend: { dir: 'flat', tone: h.risks_to_review ? 'amber' : 'green', text: 'raised by partners' } })}
       ${statCard({ icon: 'spreadsheet', value: (h.weekly || []).reduce((n, w) => n + w.missing, 0), label: 'Weeks missing', trend: { dir: 'flat', tone: (h.weekly || []).some((w) => w.missing) ? 'amber' : 'green', text: 'weekly uploads, last 4 weeks' } })}</div>
-    ${segControl('mtab', [['drive', 'Drive'], ['health', 'Data health'], ['programme', 'Programme'], ['settings', 'Settings'], ['viewas', 'View as']], tab)}
+    <p class="small" style="margin:8px 0 16px">${tab === 'drive' ? html`More:
+      ${[['health', 'Data health'], ['programme', 'Money and returns'], ['settings', 'Settings'], ['viewas', 'View as a partner']].map(([k, l], i) => html`${i ? ' · ' : ''}<button type="button" class="linkbtn small" data-mtab="${k}">${l}</button>`)}`
+      : html`<button type="button" class="linkbtn small" data-mtab="drive">← Back to the to-do list</button>`}</p>
     <div id="mbody"></div>`);
-  bindSegments(el);
-  $$('[data-seg-for="mtab"] [data-seg]', el).forEach((b) => b.addEventListener('click', () => { ui(ctx).mtab = b.dataset.seg; master(ctx, el); }));
+  // One to-do list; the rarer views sit behind small links (21 December 2026).
+  $$('[data-mtab]', el).forEach((b) => b.addEventListener('click', () => { ui(ctx).mtab = b.dataset.mtab; master(ctx, el); }));
   const body = $('#mbody', el);
   const again = () => master(ctx, el);
   if (tab === 'programme') return programme(ctx, body, [], v.programme);

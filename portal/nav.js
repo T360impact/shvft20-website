@@ -72,46 +72,59 @@ export const level = (ctx) => (ctx.manages ? 'g4m' : ctx.role === 'accountable_b
 const LIVE_MENU = {
   g4m: [
     ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['master', 'To do'], ['programme', 'The programme']]],
-    ['programme-setup', 'Programme', 'requirements', [['plan', 'Programme'], ['setup', 'Set-up checklist'], ['targets', 'Targets and budget']]],
-    ['partners', 'Partners', 'partners', [['organisations', 'Organisations'], ['team', 'People'], ['agreements', 'Agreements'], ['signing', 'Signing'], ['compliance', 'Compliance'], ['dbs', 'DBS checks']]],
-    ['reports', 'Reporting', 'spreadsheet', [['uploads', 'Weekly figures'], ['progress', 'Progress'], ['reporting', 'Reporting'], ['returns', 'Returns']]],
+    ['programme-setup', 'Programme', 'requirements', [['plan', 'Programme'], ['targets', 'Targets and budget']]],
+    ['partners', 'Partners', 'partners', [['organisations', 'Organisations and people'], ['agreements', 'Agreements and signing'], ['signing', 'Signing'], ['compliance', 'Compliance'], ['dbs', 'DBS checks']]],
+    ['reports', 'Reporting', 'spreadsheet', [['uploads', 'Weekly figures'], ['returns', 'Monthly returns'], ['reporting', 'Reporting']]],
     ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
   ],
   lead: [
     ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['programme', 'The programme'], ['targets', 'Targets and budget']]],
-    ['partners', 'Partners', 'partners', [['returns', 'Returns'], ['uploads', 'Weekly figures'], ['progress', 'Progress'], ['reporting', 'Reporting'], ['compliance', 'Compliance'], ['dbs', 'DBS checks'], ['agreements', 'Agreements'], ['signing', 'Signing']]],
+    ['partners', 'Partners', 'partners', [['returns', 'Monthly returns'], ['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['compliance', 'Compliance'], ['dbs', 'DBS checks'], ['agreements', 'Agreements and signing'], ['signing', 'Signing']]],
     ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
     ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['profile', 'Profile']]],
   ],
   partner: [
     ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard']]],
-    ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['uploads', 'Weekly figures'], ['progress', 'Report progress'], ['reporting', 'Reporting'], ['returns', 'Returns'],
-      ['targets', 'Budget'], ['agreements', 'Agreements'], ['signing', 'Signing'], ['profile', 'Profile'], ['dbs', 'DBS checks']]],
+    ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['uploads', 'Weekly figures'], ['returns', 'Monthly return'], ['progress', 'Monthly figures'], ['reporting', 'Reporting'],
+      ['targets', 'Budget'], ['agreements', 'Agreements and signing'], ['signing', 'Signing'], ['profile', 'Profile'], ['dbs', 'DBS checks']]],
   ],
   observer: [
-    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['returns', 'Returns'], ['agreements', 'Agreements'], ['signing', 'Signing']]],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['returns', 'Returns'], ['agreements', 'Agreements and signing'], ['signing', 'Signing']]],
   ],
   associate: [
     ['shared', 'Dashboard', 'home', [['shared', 'Shared with us'], ['hub', 'Summary'], ['signing', 'Signing'], ['profile', 'Our profile']]],
   ],
 };
 
+const FALLBACK = { signing: 'agreements', progress: 'returns' };
+
 // The menu items this person sees, each with the tabs they may open.
 function menu(ctx) {
   // A bid workspace: only Partners has tabs (its organisations and people).
   /** @type {[string, string, string, string[][]][]} */
   const items = ctx.consortium.stage === 'live' ? LIVE_MENU[level(ctx)] : [['organisations', 'Partners', 'partners', [['organisations', 'Organisations'], ['team', 'People']]]];
-  return items.map(([key, label, ic, tabs]) => ({ key, label, icon: ic, tabs: tabs.filter(([k]) => allowed(k, ctx)) }))
+  return items.map(([key, label, ic, tabs]) => ({ key, label, icon: ic,
+    // Signing shows on the Agreements page, and figures go in on the monthly return: their own tabs
+    // only for those who can't open that page.
+    tabs: tabs.filter(([k]) => allowed(k, ctx) && !(FALLBACK[k] && allowed(FALLBACK[k], ctx))) }))
     .filter((m) => m.tabs.length);
 }
 
 // Which menu item a page sits under, for this person.
+// Pages shown on another page (People with Organisations, Signing with
+// Agreements, the summary editor with the Dashboard): opened on their own,
+// they keep that page's place in the menu.
+const HOME_OF = { progress: 'returns', team: 'organisations', signing: 'agreements', hub: 'glance', setup: 'plan', programmes: 'plan', dashboard: 'glance' };
+const inMenu = (ctx, key) => {
+  const has = (k) => menu(ctx).find((m) => m.tabs.some(([t]) => t === k));
+  return has(key) || (HOME_OF[key] && has(HOME_OF[key]));
+};
 export function parentOf(key, ctx) {
-  return menu(ctx).find((m) => m.tabs.some(([k]) => k === key))?.key || key;
+  return inMenu(ctx, key)?.key || key;
 }
 
 export function tabsFor(key, ctx) {
-  const m = menu(ctx).find((x) => x.tabs.some(([k]) => k === key));
+  const m = inMenu(ctx, key);
   if (!m || m.tabs.length < 2) return [];
   return m.tabs.map(([k, label]) => ({ key: k, label, href: `#/c/${ctx.consortium.id}/${k}` }));
 }
@@ -143,9 +156,13 @@ export function sidebar(ctx) {
 // Pages a sidebar link leads to, and the tabs and links on those pages.
 // Used by the tests: every page someone could open before is still a
 // click or two away.
-export const LINKS = { compliance: ['profile', 'dbs'], organisations: ['profile'], shared: ['profile', 'hub'],
+export const LINKS = { compliance: ['profile', 'dbs'], organisations: ['profile', 'team'], shared: ['profile', 'hub'],
   // The Dashboard holds the summary and links to every target; the Programme page links to the weekly-figure settings.
-  glance: ['hub', 'dashboard'], plan: ['programmes'] };
+  glance: ['hub', 'dashboard'], plan: ['programmes', 'setup'],
+  // Shown on one page together.
+  agreements: ['signing'],
+  // The monthly return is where figures go in; Progress (the same figures, by spreadsheet) opens from it.
+  returns: ['progress'] };
 export function reachable(ctx) {
   const seen = new Set();
   const visit = (k) => {

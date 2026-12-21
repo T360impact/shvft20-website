@@ -137,6 +137,7 @@ async function detail(ctx, el, id) {
         body: html`<ul class="lw-list">${xs.map((q) => html`<li class="lw-row static"><span class="lw-row-main"><strong>${q.label}</strong><span class="muted small">${q.instruction || (q.mandatory ? 'Required' : 'Optional')}</span></span>
           <span class="lw-row-tags">${pill(...REQ_ST[q.status])}</span></li>`)}</ul>` }))}
       ${editable && reqs.some((q) => q.status !== 'provided') ? html`<p class="small" style="margin-top:8px"><a href="#/c/${c.id}/reporting">Upload a report or enter these on Reporting</a></p>` : ''}</section>` : ''}
+      ${editable ? html`<p class="small muted" style="margin-top:12px">Prefer a spreadsheet? <a href="#/c/${c.id}/progress">Fill in your figures in Excel</a> and upload it back.</p>` : ''}
     <section class="panel m-compliance"><header><h2>${raw(icon('attendance', 20))}Numbers for the month</h2>${editable ? html`<span class="small muted">Live from your confirmed weekly uploads, fixed when you submit</span>` : ''}</header>
       ${chart(withTarget.length ? `${met} of ${withTarget.length} measure${withTarget.length === 1 ? '' : 's'} at or above the monthly target.` : `${ctx.org(r.organisation_id)?.name} has no monthly targets of its own, so these are counts.`,
         withTarget.length ? 'This month against a twelfth of the yearly target. The tick is the monthly target.' : '', hbars(rows))}

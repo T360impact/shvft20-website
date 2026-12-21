@@ -71,10 +71,10 @@ test('a short menu for each level; pages that belong together are tabs', () => {
   assert.deepEqual(names(lead), ['Dashboard', 'Programme', 'Partners', 'Reporting', 'Risks', 'Bid readiness', 'This week', 'Operations', 'Consortium', 'To do'].filter((n) => n !== 'Bid readiness' || allowed('bid', lead)));
   assert.equal(sidebar(lead)[0].items[0].href, '#/c/c1/glance', 'everyone\'s Dashboard opens at a glance');
   assert.deepEqual(tabsFor('master', lead).map((t) => t.key), ['glance', 'master'], 'the Dashboard is one page, plus Grow4mation\'s to-do');
-  assert.deepEqual(tabsFor('team', lead).map((t) => t.key), ['organisations', 'team', 'agreements', 'signing', 'compliance', 'dbs']);
+  assert.deepEqual(tabsFor('team', lead).map((t) => t.key), ['organisations', 'agreements', 'compliance', 'dbs'], 'People sits with Organisations, Signing with Agreements');
   const partner = ctxFor('partner_manager', ['org_admin']);
   assert.deepEqual(names(partner), ['Dashboard', 'My organisation']);
-  assert.deepEqual(tabsFor('mine', partner).map((t) => t.key), ['mine', 'uploads', 'progress', 'reporting', 'returns', 'targets', 'agreements', 'signing', 'profile', 'dbs']);
+  assert.deepEqual(tabsFor('mine', partner).map((t) => t.key), ['mine', 'uploads', 'returns', 'reporting', 'targets', 'agreements', 'profile', 'dbs']);
   assert.deepEqual(tabsFor('glance', partner), [], 'a partner\'s Dashboard is one page, summary included');
   assert.equal(sidebar(partner)[0].items[0].href, '#/c/c1/glance');
   const ab = ctxFor('accountable_body');

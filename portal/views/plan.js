@@ -6,6 +6,7 @@
 
 import { db, html, render, $, toast, act, must, fmtDate, fmtDateTime, uploadFile } from '../lib.js';
 import { current, targetTable } from './targets.js';
+import setup from './setup.js';
 
 const ACCEPT = '.pdf,.docx,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -37,6 +38,7 @@ export default async function plan(ctx, el) {
   render(el, html`
     <div class="page-head"><div><span class="eyebrow">Programme</span><h1>${c.name}</h1>
       <p class="muted">Upload the programme sheet. The portal reads the targets and who is responsible for each, and fills in each partner's targets for you to check.</p></div></div>
+    <div id="plan-setup" style="margin-bottom:20px"></div>
 
     <section class="panel"><h2>1. Upload the programme sheet</h2>
       <form class="form" id="sheet">
@@ -61,6 +63,8 @@ export default async function plan(ctx, el) {
       <p class="small" style="margin-top:8px"><a href="#/c/${c.id}/targets">Read several documents together, or a new version, under Targets and budget</a></p></details>` : ''}
     <p class="small muted" style="margin-top:20px"><a href="#/c/${c.id}/programmes">How weekly figures count towards each target</a> (set once, when partners start uploading)</p>`);
 
+  // The set-up checklist sits here, folded once it's done (no separate tab).
+  await setup(ctx, $('#plan-setup', el), [], { embedded: true });
   if (run?.status === 'running') setTimeout(() => { if (location.hash.endsWith('/plan')) plan(ctx, el); }, 6000);
 
   $('#sheet').addEventListener('submit', (e) => {

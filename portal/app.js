@@ -60,10 +60,18 @@ const applyTheme = (t) => { document.documentElement.dataset.theme = t === 'dark
 
 const TAB_ORDER = ['dashboard', 'mine', 'partners', 'reports', 'programme-setup', 'shared', 'bid', 'hub'];
 
+// Two pages shown as one (21 December 2026): the first page, then the second
+// underneath, each in its own box so either can refresh on its own.
+const together = (first, second) => async (ctx, el, parts = []) => {
+  el.innerHTML = '<div data-part="1"></div><div data-part="2" style="margin-top:32px"></div>';
+  await first(ctx, el.querySelector('[data-part="1"]'), parts);
+  await second(ctx, el.querySelector('[data-part="2"]'), []);
+};
+
 // Which page each route shows. Who may open each, and how the sidebar
 // groups them, is in nav.js.
-const VIEWS = { glance, plan, master, programme, mine: myOrg, bid, dashboard, shared, setup, hub, agreements, signing, targets, progress, programmes, uploads, reporting, profile,
-  organisations, compliance, dbs, returns, risks, team, lw: lead };
+const VIEWS = { glance, plan, master, programme, mine: myOrg, bid, dashboard, shared, setup, hub, agreements: together(agreements, signing), signing, targets, progress, programmes, uploads, reporting, profile,
+  organisations: together(organisations, team), compliance, dbs, returns, risks, team, lw: lead };
 
 // A live workspace opens on each person's own tier: the master view for the
 // consortium lead, the programme for the lead organisation, their own
