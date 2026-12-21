@@ -33,6 +33,8 @@ const accessPicker = (org) => {
       ${Object.entries(RELATIONSHIP).filter(([k]) => k !== 'shvft_team' || locked).map(([k, v]) => html`<option value="${k}" ${k === rel ? 'selected' : ''}>${v}</option>`)}</select></label>
     <p class="small muted" data-access-note>${accessNote(rel)}</p>`;
 };
+// Grow4mation runs the platform, so it is never shown as a partner.
+const notUs = (ctx) => (o) => (ctx.org(o.id) || o).relationship !== 'shvft_team';
 const keyContactOption = (org, selected) => (org?.contact_name
   ? html`<option value="${ORG_CONTACT}" ${selected ? 'selected' : ''}>${org.contact_name} · not on the portal yet</option>` : '');
 
@@ -67,7 +69,7 @@ export default async function hub(ctx, el, [sub] = []) {
   const docIds = (s.documents || []).map((d) => d.id);
   const docs = docIds.length ? must(await db.from('documents').select('id, storage_path').in('id', docIds)) : [];
   const roleOf = (o) => (sum.organisations || []).find((r) => r.organisation_id === o.id);
-  const orgs = [...s.organisations].sort((a, b) => (roleOf(a)?.position ?? 9) - (roleOf(b)?.position ?? 9));
+  const orgs = s.organisations.filter(notUs(ctx)).sort((a, b) => (roleOf(a)?.position ?? 9) - (roleOf(b)?.position ?? 9));
   const share = s.targeted?.share;
   const min = s.targeted?.minimum;
   const isBid = w.stage !== 'live';
@@ -219,7 +221,7 @@ async function edit(ctx, el) {
           <label class="f">How young people shape the programme<span class="hint">Up to 300 characters.</span><textarea name="youth_voice_mechanism" maxlength="300">${sum.youth_voice_mechanism || ''}</textarea></label>
           <label class="f">Governance<span class="hint">One short statement per line: meeting rhythm, escalation route, how decisions are made.</span><textarea name="governance">${(sum.governance || []).join('\n')}</textarea></label></div></section>
       <section class="panel m-governance"><h2>${raw(icon('partners', 20))}Partners</h2>
-        <div class="tiles">${s.organisations.map((o) => {
+        <div class="tiles">${s.organisations.filter(notUs(ctx)).map((o) => {
           const r = roleOf(o);
           const theirs = members.filter((m) => m.organisation_id === o.id);
           return html`<fieldset class="org-role" data-org="${o.id}"><legend>${o.name}</legend>
@@ -238,7 +240,7 @@ async function edit(ctx, el) {
     <div class="section"><h2>Workspace records</h2><p class="helper" style="margin-bottom:16px">Organisations, sites, key dates and outcomes, used across the portal. Budgets are under Targets and budget.</p>
       <section class="panel m-governance"><h2>${raw(icon('partners', 20))}Organisations</h2>
         <div class="table-wrap"><table class="cards"><thead><tr><th>Organisation</th><th>Kind</th><th>Contact</th><th></th></tr></thead>
-          <tbody>${ctx.orgs.map((o) => html`<tr><td><strong>${o.name}</strong></td><td data-label="Kind">${KIND_LABEL[o.kind]}</td>
+          <tbody>${ctx.orgs.filter(notUs(ctx)).map((o) => html`<tr><td><strong>${o.name}</strong></td><td data-label="Kind">${KIND_LABEL[o.kind]}</td>
             <td data-label="Contact">${o.contact_name || ''}${o.contact_email ? html`<br>${o.contact_email}` : ''}</td>
             <td><button class="linkbtn small" data-edit-org="${o.id}">Edit</button></td></tr>`)}</tbody></table></div>
         <details class="add" id="org-box" style="margin-top:16px"><summary id="org-summary">${raw(icon('add', 18))}Add an organisation</summary>
@@ -261,7 +263,7 @@ async function edit(ctx, el) {
           <details class="add" style="margin-top:16px"><summary>${raw(icon('add', 18))}Add a site</summary>
             <form class="form" id="add-site"><div class="fields">
               <label class="f">Site name<input name="name" required></label>
-              <label class="f">Run by<select name="organisation_id"><option value="">Choose…</option>${ctx.orgs.map((o) => html`<option value="${o.id}">${o.name}</option>`)}</select></label>
+              <label class="f">Run by<select name="organisation_id"><option value="">Choose…</option>${ctx.orgs.filter(notUs(ctx)).map((o) => html`<option value="${o.id}">${o.name}</option>`)}</select></label>
               <label class="f">Area<input name="area"></label>
               <label class="f">Days and times<input name="delivery_days" placeholder="e.g. Saturdays 11am to 6pm"></label></div>
               <label class="f">Notes<input name="notes"></label>
@@ -420,7 +422,7 @@ async function inline(ctx, el) {
   const replaced = new Set(documents.map((d) => d.previous_id).filter(Boolean));
   const docs = documents.filter((d) => !replaced.has(d.id));
   const roleOf = (o) => (sum.organisations || []).find((r) => r.organisation_id === o.id);
-  const orgs = [...s.organisations].sort((a, b) => (roleOf(a)?.position ?? 99) - (roleOf(b)?.position ?? 99));
+  const orgs = s.organisations.filter(notUs(ctx)).sort((a, b) => (roleOf(a)?.position ?? 99) - (roleOf(b)?.position ?? 99));
   const ms = [...measures].sort((a, b) => (a.position ?? 999) - (b.position ?? 999) || a.code.localeCompare(b.code));
   const sites = [...ctx.sites].sort((a, b) => (a.position ?? 999) - (b.position ?? 999) || a.name.localeCompare(b.name));
   const status = s.published ? (s.draft_changed ? pill('amber', `Unpublished changes · version ${s.version} is live`, 'due') : pill('green', `Published · version ${s.version}`, 'approved')) : pill('grey', 'Draft', 'waiting');
@@ -500,12 +502,12 @@ async function inline(ctx, el) {
       <ul class="ed-cards" data-order="sites">${sites.map((x) => html`<li class="ed-card" data-site="${x.id}"><div class="ed-card-head"><strong>${x.name}</strong><span>${moveBtns()}
           <button type="button" class="linkbtn small" data-remove-site="${x.id}">Remove</button></span></div>
         <div class="fields"><label class="f">Name<input name="site_name" value="${x.name}" maxlength="120"></label>
-          <label class="f">Run by<select name="site_org"><option value="">Choose…</option>${ctx.orgs.map((o) => html`<option value="${o.id}" ${x.organisation_id === o.id ? 'selected' : ''}>${o.name}</option>`)}</select></label>
+          <label class="f">Run by<select name="site_org"><option value="">Choose…</option>${ctx.orgs.filter(notUs(ctx)).map((o) => html`<option value="${o.id}" ${x.organisation_id === o.id ? 'selected' : ''}>${o.name}</option>`)}</select></label>
           <label class="f">Days and times<input name="site_days" value="${x.delivery_days || ''}"></label>
           <label class="f">Notes<input name="site_notes" value="${x.notes || ''}"></label></div></li>`)}</ul>
       <details class="add" style="margin-top:16px"><summary>${raw(icon('add', 18))}Add a site</summary>
         <div class="fields" id="new-site"><label class="f">Site name<input name="new_site_name"></label>
-          <label class="f">Run by<select name="new_site_org"><option value="">Choose…</option>${ctx.orgs.map((o) => html`<option value="${o.id}">${o.name}</option>`)}</select></label>
+          <label class="f">Run by<select name="new_site_org"><option value="">Choose…</option>${ctx.orgs.filter(notUs(ctx)).map((o) => html`<option value="${o.id}">${o.name}</option>`)}</select></label>
           <label class="f">Days and times<input name="new_site_days" placeholder="e.g. Saturdays 11am to 6pm"></label>
           <button type="button" class="btn secondary" id="add-site">Add site</button></div></details></section>
 
