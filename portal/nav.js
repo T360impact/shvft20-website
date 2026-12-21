@@ -56,46 +56,78 @@ export function allowed(key, ctx) {
   return v.roles === 'all' || v.roles.includes(ctx.role) || (ctx.extraRoles || []).some((r) => v.roles.includes(r)) || (ctx.isAdmin && v.roles !== PD_ROLES);
 }
 
-// Pages shown together as tabs, under one sidebar item.
-export const FAMILIES = {
-  dashboard: [['master', 'Overview'], ['dashboard', 'Consortium dashboard'], ['progress', 'Progress']],
-  hub: [['hub', 'Summary'], ['programme', 'The programme']],
-  mine: [['mine', 'My organisation'], ['profile', 'Our profile']],
-  organisations: [['organisations', 'Organisations'], ['team', 'People']],
-  uploads: [['uploads', 'Weekly figures'], ['progress', 'Progress']],
-};
-// Which sidebar item a page belongs to (for pages that are tabs).
-export const PARENT = { master: 'dashboard', progress: 'dashboard', programme: 'hub', profile: 'mine', team: 'organisations' };
+// The menu (21 December 2026): three levels, each a short list. Pages that
+// belong together are tabs under one menu item; each page keeps its own route.
+//   Grow4mation: Dashboard, Programme, Partners, Reporting, Risks.
+//   Consortium lead: Dashboard, Partners, Risks, My organisation.
+//   Delivery partner: Dashboard, My organisation.
+export const level = (ctx) => (ctx.manages ? 'g4m' : ctx.role === 'accountable_body' ? 'lead'
+  : ctx.role === 'associate' ? 'associate' : ['funder_observer', 'youth_voice'].includes(ctx.role) ? 'observer' : 'partner');
 
-export function tabsFor(key, ctx) {
-  const fam = Object.entries(FAMILIES).find(([, tabs]) => tabs.some(([k]) => k === key))?.[0];
-  // Progress opened from Weekly figures shows the Weekly figures tabs.
-  const family = key === 'progress' && ctx.from === 'uploads' ? 'uploads' : fam;
-  if (!family) return [];
-  const tabs = FAMILIES[family].filter(([k]) => allowed(k, ctx));
-  // The Grow4mation lead's Dashboard opens on the Master view; everyone else's on the consortium dashboard.
-  const labelled = tabs.map(([k, label]) => ({ key: k, label: k === 'dashboard' && !allowed('master', ctx) ? 'Dashboard' : label,
-    href: `#/c/${ctx.consortium.id}/${k}${k === 'progress' && family === 'uploads' ? '?from=uploads' : ''}` }));
-  return labelled.length > 1 ? labelled : [];
+/** @type {Record<string, [string, string, string, string[][]][]>} */
+const LIVE_MENU = {
+  g4m: [
+    ['dashboard', 'Dashboard', 'dashboard', [['master', 'Overview'], ['dashboard', 'Consortium dashboard'], ['hub', 'Summary'], ['progress', 'Progress'], ['programme', 'The programme']]],
+    ['programme-setup', 'Programme', 'requirements', [['setup', 'Set-up checklist'], ['targets', 'Targets and budget'], ['programmes', 'Programmes']]],
+    ['partners', 'Partners', 'partners', [['organisations', 'Organisations'], ['team', 'People'], ['agreements', 'Agreements'], ['signing', 'Signing'], ['compliance', 'Compliance'], ['dbs', 'DBS checks']]],
+    ['reports', 'Reporting', 'spreadsheet', [['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['returns', 'Returns']]],
+    ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
+  ],
+  lead: [
+    ['dashboard', 'Dashboard', 'dashboard', [['dashboard', 'Overview'], ['hub', 'Summary'], ['progress', 'Progress'], ['programme', 'The programme'], ['programmes', 'Programmes'], ['targets', 'Targets and budget']]],
+    ['partners', 'Partners', 'partners', [['returns', 'Returns'], ['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['compliance', 'Compliance'], ['dbs', 'DBS checks'], ['agreements', 'Agreements'], ['signing', 'Signing']]],
+    ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
+    ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['profile', 'Profile']]],
+  ],
+  partner: [
+    ['dashboard', 'Dashboard', 'dashboard', [['dashboard', 'Overview'], ['hub', 'Summary'], ['programmes', 'Programmes'], ['progress', 'Progress']]],
+    ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['returns', 'Returns'],
+      ['targets', 'Budget'], ['agreements', 'Agreements'], ['signing', 'Signing'], ['profile', 'Profile'], ['dbs', 'DBS checks']]],
+  ],
+  observer: [
+    ['dashboard', 'Dashboard', 'dashboard', [['dashboard', 'Overview'], ['hub', 'Summary'], ['returns', 'Returns'], ['agreements', 'Agreements'], ['signing', 'Signing']]],
+  ],
+  associate: [
+    ['shared', 'Dashboard', 'home', [['shared', 'Shared with us'], ['hub', 'Summary'], ['signing', 'Signing'], ['profile', 'Our profile']]],
+  ],
+};
+
+// The menu items this person sees, each with the tabs they may open.
+function menu(ctx) {
+  // A bid workspace: only Partners has tabs (its organisations and people).
+  /** @type {[string, string, string, string[][]][]} */
+  const items = ctx.consortium.stage === 'live' ? LIVE_MENU[level(ctx)] : [['organisations', 'Partners', 'partners', [['organisations', 'Organisations'], ['team', 'People']]]];
+  return items.map(([key, label, ic, tabs]) => ({ key, label, icon: ic, tabs: tabs.filter(([k]) => allowed(k, ctx)) }))
+    .filter((m) => m.tabs.length);
 }
 
-// The workspace sidebar: groups of pages this person may open.
+// Which menu item a page sits under, for this person.
+export function parentOf(key, ctx) {
+  return menu(ctx).find((m) => m.tabs.some(([k]) => k === key))?.key || key;
+}
+
+export function tabsFor(key, ctx) {
+  const m = menu(ctx).find((x) => x.tabs.some(([k]) => k === key));
+  if (!m || m.tabs.length < 2) return [];
+  return m.tabs.map(([k, label]) => ({ key: k, label, href: `#/c/${ctx.consortium.id}/${k}` }));
+}
+
+// The workspace sidebar. A live workspace: one short list (no group
+// headings), then the bid record and the Lead workspace for those who have
+// them. A bid workspace keeps its bid pages.
 export function sidebar(ctx) {
   const c = ctx.consortium;
-  const item = (key, label) => ({ key, label: label || PAGES[key].label, icon: PAGES[key].icon, mod: PAGES[key].mod,
-    href: `#/c/${c.id}/${key === 'dashboard' && allowed('master', ctx) ? 'master' : key}` });
-  const groups = c.stage === 'live' ? [
-    { key: 'overview', label: 'Overview', items: [['dashboard'], ['shared'], ['hub'], ['mine'], ['setup']] },
-    { key: 'delivery', label: 'Delivery', items: [['programmes'], ['uploads'], ['reporting'], ['returns'], ['targets']] },
-    { key: 'partners', label: 'Partners', items: [['agreements'], ['signing'], ['organisations', 'Organisations and people'], ['compliance'], ['dbs']] },
-    { key: 'risks', label: 'Risks', items: [['risks']] },
-    { key: 'record', label: 'Bid record', items: [['bid']] },
-  ] : [
-    { key: 'bid', label: 'Bid', items: [['bid', 'Overview'], ['hub', 'Summary'], ['targets', 'Requirements'], ['agreements', 'Documents'], ['signing'], ['organisations', 'Partners'], ['setup']] },
-  ];
-  const out = groups.map((g) => ({ ...g, items: g.items.filter(([k]) => allowed(k, ctx) || (k === 'dashboard' && allowed('master', ctx))).map(([k, l]) => item(k, l)) })).filter((g) => g.items.length);
-  // Converting a won bid is the lead's, from the bid itself.
-  if (c.stage !== 'live' && ctx.manages && c.stage !== 'lost') out[0].items.push({ key: 'convert', label: 'Convert to consortium', icon: 'approved', mod: 'brand', href: `#/new/consortium/${c.id}` });
+  const item = (key, label) => ({ key, label: label || PAGES[key].label, icon: PAGES[key].icon, mod: PAGES[key].mod, href: `#/c/${c.id}/${key}` });
+  let out;
+  if (c.stage === 'live') {
+    out = [{ key: 'main', label: '', items: menu(ctx).map((m) => ({ key: m.key, label: m.label, icon: m.icon, mod: 'brand', href: `#/c/${c.id}/${m.tabs[0][0]}` })) }];
+    if (allowed('bid', ctx)) out.push({ key: 'record', label: 'Bid record', items: [item('bid')] });
+  } else {
+    const items = [['bid', 'Overview'], ['hub', 'Summary'], ['targets', 'Requirements'], ['agreements', 'Documents'], ['signing'], ['organisations', 'Partners'], ['setup']];
+    out = [{ key: 'bid', label: 'Bid', items: items.filter(([k]) => allowed(k, ctx)).map(([k, l]) => item(k, l)) }].filter((g) => g.items.length);
+    // Converting a won bid is the lead's, from the bid itself.
+    if (ctx.manages && c.stage !== 'lost' && out.length) out[0].items.push({ key: 'convert', label: 'Convert to consortium', icon: 'approved', mod: 'brand', href: `#/new/consortium/${c.id}` });
+  }
   if (allowed('lw', ctx)) {
     const links = ctx.lw?.roles?.length ? [['week', 'This week', 'home'], ['operations', 'Operations', 'sessions'], ['consortium', 'Consortium', 'governance'], ['todo', 'To do', 'check']]
       : [['mine', 'My shifts', 'sessions']];
@@ -114,7 +146,6 @@ export function reachable(ctx) {
     if (seen.has(k) || !allowed(k, ctx)) return;
     seen.add(k);
     for (const t of tabsFor(k, ctx)) visit(t.key);
-    for (const t of tabsFor(k, { ...ctx, from: 'uploads' })) visit(t.key);
     for (const l of LINKS[k] || []) visit(l);
   };
   for (const g of sidebar(ctx)) for (const i of g.items) if (PAGES[i.href.split('/')[3]]) visit(i.href.split('/')[3]);

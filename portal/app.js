@@ -2,7 +2,7 @@
 // router. Each screen lives in views/ and receives a context describing the
 // consortium and the signed-in person's role in it.
 import { db, html, render, raw, $, $$, formData, toast, errorText, act, must, icon, pill, statusPill } from './lib.js';
-import { PD_ROLES, PAGES, allowed, sidebar, tabsFor, PARENT, landing, isConvenor as convenorOf } from './nav.js';
+import { PD_ROLES, PAGES, allowed, sidebar, tabsFor, parentOf, landing, isConvenor as convenorOf } from './nav.js';
 import homePage from './views/home.js';
 import hub from './views/hub.js';
 import agreements from './views/agreements.js';
@@ -56,7 +56,7 @@ const state = { user: null, profile: null, memberships: [], ctx: null, ready: fa
 // Light unless the person has chosen dark in Account; the device setting is ignored.
 const applyTheme = (t) => { document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light'; };
 
-const TAB_ORDER = ['mine', 'master', 'dashboard', 'reporting', 'uploads', 'returns', 'bid', 'targets', 'hub'];
+const TAB_ORDER = ['dashboard', 'mine', 'partners', 'reports', 'programme-setup', 'shared', 'bid', 'hub'];
 
 // Which page each route shows. Who may open each, and how the sidebar
 // groups them, is in nav.js.
@@ -385,9 +385,9 @@ function shell(ctx, active) {
   const c = ctx.consortium;
   const groups = sidebar(ctx);
   const closed = closedGroups();
-  const current = PARENT[active] || active;
+  const current = parentOf(active, ctx);
   const lwSub = active === 'lw' ? `lw/${location.hash.split('/')[4] || 'week'}` : '';
-  const isOn = (i) => i.key === current || i.key === lwSub || (i.key === 'dashboard' && active === 'master');
+  const isOn = (i) => i.key === current || i.key === lwSub;
   const link = (i, short) => html`<a href="${i.href}" class="m-${i.mod}" ${raw(isOn(i) ? 'aria-current="page"' : '')}>${raw(icon(i.icon, 20))}<span>${short ? i.label.split(' ')[0] : i.label}</span></a>`;
   const mine = [...new Map(state.memberships.map((m) => [m.consortium_id, m])).values()];
   const switcher = mine.length > 1 || !mine.some((m) => m.consortium_id === c.id) ? html`<label class="ws-switch"><span class="sr-only">Switch workspace</span>
@@ -407,8 +407,8 @@ function shell(ctx, active) {
           <p class="ws-name"><strong>${c.name}</strong></p>
           <p class="ws-meta">${statusPill(c.stage)}${c.is_demo ? pill('grey', 'Demo') : ''}${ctx.orgName ? html`<span class="small muted">${ctx.orgName}</span>` : ''}</p>
           ${switcher}</div>
-        <nav aria-label="Workspace">${groups.map((g) => html`<details class="side-sec" data-group="${g.key}" ${raw(closed.includes(g.key) ? '' : 'open')}>
-          <summary class="side-group">${g.label}</summary><ul>${g.items.map((i) => html`<li>${link(i)}</li>`)}</ul></details>`)}</nav>
+        <nav aria-label="Workspace">${groups.map((g) => g.label ? html`<details class="side-sec" data-group="${g.key}" ${raw(closed.includes(g.key) ? '' : 'open')}>
+          <summary class="side-group">${g.label}</summary><ul>${g.items.map((i) => html`<li>${link(i)}</li>`)}</ul></details>` : html`<ul class="side-main">${g.items.map((i) => html`<li>${link(i)}</li>`)}</ul>`)}</nav>
         <div class="foot">${extras}<button type="button" data-signout>${raw(icon('logout', 20))}<span>Sign out</span></button></div>
       </aside>
       <div class="main-col">
@@ -419,7 +419,7 @@ function shell(ctx, active) {
       <nav class="tabbar" aria-label="Portal shortcuts"><a href="#/" class="m-brand">${raw(icon('home', 20))}<span>All</span></a>${tabs.map((i) => link(i, true))}
         <button type="button" id="more" aria-haspopup="dialog">${raw(icon('more', 20))}<span>More</span></button></nav>
       <dialog class="more-sheet" id="more-sheet" aria-label="More pages"><ul>
-        ${groups.map((g) => html`<li class="sheet-group">${g.label}</li>${g.items.map((i) => html`<li>${link(i)}</li>`)}`)}
+        ${groups.map((g) => html`${g.label ? html`<li class="sheet-group">${g.label}</li>` : ''}${g.items.map((i) => html`<li>${link(i)}</li>`)}`)}
         <li>${extras}</li>
         <li><button type="button" class="row" data-signout>${raw(icon('logout', 20))}<span>Sign out</span></button></li>
         <li><button type="button" class="row" data-close-sheet>${raw(icon('close', 20))}<span>Close</span></button></li></ul></dialog>

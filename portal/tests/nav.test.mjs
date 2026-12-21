@@ -43,7 +43,9 @@ test('every page someone could reach before is still reachable after the regroup
       const now = reachable(ctx);
       // 21 December 2026: delivery partners' menu was simplified on purpose (three levels of access).
       const dropped = ['partner_manager', 'hub_worker'].includes(role) ? ['targets', 'risks', 'dbs', 'bid'] : [];
-      for (const key of oldVisible(ctx)) if (!dropped.includes(key) || allowed(key, ctx)) assert.ok(now.has(key), `${role}+${extra.join('+')} in a ${stage} workspace can no longer reach "${key}"`);
+      // Grow4mation's menu has no "My organisation" or "Shared with us" (they are for partners).
+      if (ctx.manages) dropped.push('mine', 'profile', 'shared');
+      for (const key of oldVisible(ctx)) if (!dropped.includes(key) || (allowed(key, ctx) && !ctx.manages)) assert.ok(now.has(key), `${role}+${extra.join('+')} in a ${stage} workspace can no longer reach "${key}"`);
     }
   }
 });
@@ -62,17 +64,21 @@ test('nobody gains a page they could not open before (apart from the new ones)',
   }
 });
 
-test('the sidebar is grouped, and merged pages are tabs', () => {
+test('a short menu for each level; pages that belong together are tabs', () => {
+  const names = (ctx) => sidebar(ctx).flatMap((g) => g.items.map((i) => i.label));
   const lead = ctxFor('lead');
-  assert.deepEqual(sidebar(lead).map((g) => g.label), ['Overview', 'Delivery', 'Partners', 'Risks', 'Bid record', 'Lead workspace']);
-  assert.equal(sidebar(lead)[0].items[0].href, '#/c/c1/master', 'the lead\'s Dashboard is the master view');
-  assert.deepEqual(tabsFor('master', lead).map((t) => t.key), ['master', 'dashboard', 'progress']);
+  assert.deepEqual(names(lead), ['Dashboard', 'Programme', 'Partners', 'Reporting', 'Risks', 'Bid readiness', 'This week', 'Operations', 'Consortium', 'To do'].filter((n) => n !== 'Bid readiness' || allowed('bid', lead)));
+  assert.equal(sidebar(lead)[0].items[0].href, '#/c/c1/master', 'Grow4mation\'s Dashboard opens on the master view');
+  assert.deepEqual(tabsFor('master', lead).map((t) => t.key), ['master', 'dashboard', 'hub', 'progress']);
+  assert.deepEqual(tabsFor('team', lead).map((t) => t.key), ['organisations', 'team', 'agreements', 'signing', 'compliance', 'dbs']);
   const partner = ctxFor('partner_manager', ['org_admin']);
-  assert.deepEqual(sidebar(partner)[0].items.map((i) => i.label), ['Dashboard', 'Summary', 'My organisation']);
-  assert.deepEqual(tabsFor('mine', partner).map((t) => t.key), ['mine', 'profile']);
-  assert.ok(!sidebar(partner).flatMap((g) => g.items).some((i) => ['progress', 'profile', 'master', 'team', 'programme'].includes(i.key)), 'merged pages are not separate sidebar items');
+  assert.deepEqual(names(partner), ['Dashboard', 'My organisation']);
+  assert.deepEqual(tabsFor('mine', partner).map((t) => t.key), ['mine', 'uploads', 'reporting', 'returns', 'targets', 'agreements', 'signing', 'profile', 'dbs']);
+  assert.deepEqual(tabsFor('dashboard', partner).map((t) => t.key), ['dashboard', 'hub', 'programmes', 'progress']);
   const ab = ctxFor('accountable_body');
-  assert.deepEqual(tabsFor('hub', ab).map((t) => t.key), ['hub', 'programme'], 'the programme sits in Summary');
+  assert.deepEqual(names(ab).slice(0, 4), ['Dashboard', 'Partners', 'Risks', 'My organisation']);
+  assert.ok(tabsFor('returns', ab).some((t) => t.key === 'returns'), 'the consortium lead reviews returns under Partners');
+  assert.deepEqual(names(ctxFor('associate')), ['Dashboard']);
   const bid = ctxFor('lead', [], 'bid');
   assert.deepEqual(sidebar(bid)[0].items.map((i) => i.label), ['Overview', 'Summary', 'Requirements', 'Documents', 'Signing', 'Partners', 'Set-up checklist', 'Convert to consortium']);
 });
