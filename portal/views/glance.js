@@ -50,7 +50,7 @@ export default async function glance(ctx, el) {
 
   render(el, html`
     <section class="g-hero">
-      <span class="eyebrow">At a glance</span><h1>${c.name}</h1>
+      <span class="eyebrow">Dashboard</span><h1>${c.name}</h1>
       ${t.months ? html`<div class="g-clock"><strong>${t.month ? `Month ${t.month} of ${t.months}` : `Starts ${fmtDate(t.start)}`}</strong>
         <span class="g-track"><span class="g-fill tone-brand" style="width:${Math.min(100, (100 * (t.month || 0)) / t.months)}%"></span></span>
         <span class="small muted">${fmtDate(t.start)} to ${fmtDate(t.end)}</span></div>` : ''}
