@@ -123,11 +123,13 @@ export function reachable(ctx) {
 
 // Grow4mation staff and consortium leads: the platform Home, with "Start a bid"
 // and "Set up a consortium".
-export const isConvenor = (profile, memberships) => !!profile?.is_platform_admin || (memberships || []).some((m) => m.role === 'lead');
+// Only Grow4mation platform administrators create projects; a project's own
+// Grow4mation team runs that project only.
+export const isConvenor = (profile, memberships) => !!profile?.is_platform_admin;
 
 // Where someone lands: anyone else with exactly one workspace goes straight in.
 export function landing(profile, memberships) {
-  if (isConvenor(profile, memberships)) return null;
+  if (isConvenor(profile, memberships) || (memberships || []).some((m) => m.role === 'lead')) return null;
   const ids = [...new Set((memberships || []).map((m) => m.consortium_id))];
   return ids.length === 1 ? `#/c/${ids[0]}` : null;
 }

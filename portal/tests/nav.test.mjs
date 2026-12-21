@@ -89,7 +89,7 @@ test('a partner never sees Start a bid or Set up a consortium', () => {
   for (const role of ['accountable_body', 'partner_manager', 'hub_worker', 'funder_observer', 'youth_voice', 'associate']) {
     assert.equal(isConvenor({}, [{ consortium_id: 'c1', role }, { consortium_id: 'c2', role }]), false, role);
   }
-  assert.equal(isConvenor({}, [{ consortium_id: 'c1', role: 'lead' }]), true);
+  assert.equal(isConvenor({}, [{ consortium_id: 'c1', role: 'lead' }]), false, 'a project lead does not create projects');
   assert.equal(isConvenor({ is_platform_admin: true }, []), true);
 });
 

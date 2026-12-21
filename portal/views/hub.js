@@ -17,7 +17,7 @@ const NEW_CONTACT = '__new';
 export const profileId = (v) => (v && !v.startsWith('__') ? v : null);
 // What each relationship gives its people, in a line.
 const ACCESS_NOTE = {
-  shvft_team: 'Full Grow4mation access: set-up, settings, targets and every partner.',
+  shvft_team: 'Grow4mation team for this project only: set-up, settings, targets and every partner here. No platform admin.',
   lead_organisation: 'Consortium lead: sees the whole programme, reviews returns, chases partners and manages risks. No set-up.',
   delivery_partner: 'Delivery partner: dashboard, summary, programmes, their weekly figures, reporting and returns.',
   referral_partner: "Referral partner: the published summary and what's shared with them.",
@@ -467,7 +467,7 @@ async function inline(ctx, el) {
             <label class="f">Email<input type="email" name="kc_email" maxlength="200"></label>
             <label class="f">Phone (optional)<input type="tel" name="kc_phone" maxlength="40"></label>
             <p class="small muted">They'll be emailed an invitation to this project only, as part of ${o.name}. ${accessNote(ctx.org(o.id)?.relationship)}</p>
-            ${ctx.org(o.id)?.relationship === 'shvft_team' ? html`<label class="check"><input type="checkbox" name="kc_full"> Yes, give them full Grow4mation access</label>` : ''}
+            ${ctx.org(o.id)?.relationship === 'shvft_team' ? html`<label class="check"><input type="checkbox" name="kc_full"> Yes, put them on the Grow4mation team for this project</label>` : ''}
             <div class="btns"><button type="button" class="btn secondary" data-save-contact>Add and invite</button>
               <button type="button" class="linkbtn small" data-cancel-contact>Cancel</button></div></div></li>`;
       })}</ul>
@@ -555,7 +555,7 @@ async function inline(ctx, el) {
       if (!name) throw new Error('Add their name.');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Add a valid email address.');
       const org = ctx.org(li.dataset.org);
-      if (org?.relationship === 'shvft_team' && !$('[name=kc_full]', box)?.checked) throw new Error("This is Grow4mation's own card. Tick to give them full access, or add them to a partner instead.");
+      if (org?.relationship === 'shvft_team' && !$('[name=kc_full]', box)?.checked) throw new Error("This is Grow4mation's own card. Tick to put them on the Grow4mation team for this project, or add them to a partner instead.");
       must(await db.from('organisations').update({ contact_name: name, contact_email: email, contact_phone: val('kc_phone') || null }).eq('id', li.dataset.org));
       Object.assign(org || {}, { contact_name: name, contact_email: email });
       $(`option[value="${ORG_CONTACT}"]`, sel)?.remove();
