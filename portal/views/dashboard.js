@@ -96,9 +96,10 @@ export default async function dashboard(ctx, el, [tab] = [], opts = {}) {
   const funder = ctx.role === 'funder_observer';
   // Partners get a second tab for their own organisation's targets and tasks.
   const ownTab = !ctx.seesAll && !funder && ctx.orgId && ctx.role !== 'youth_voice';
-  // Partners see delivery data only; the lead, accountable body and funder
-  // also see each organisation's budget on the links panel.
-  const seesMoney = ctx.seesAll || funder;
+  // Money is for Grow4mation and the consortium lead only (21 December 2026):
+  // partners and funders see delivery data, never each organisation's budget.
+  // The database enforces the same (private.sees_money on allocations).
+  const seesMoney = ctx.seesAll;
   const [p, months, alloc, x, layout, sum] = await Promise.all([
     db.rpc('consortium_progress', { p_consortium: c.id }).then(must),
     db.rpc('consortium_months', { p_consortium: c.id }).then(must),
