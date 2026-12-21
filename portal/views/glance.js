@@ -1,7 +1,6 @@
 // At a glance: the whole project on one simple screen, for everyone. Where
 // we are in the programme, four big numbers, the main targets as progress
-// bars, and each partner in one line. Everything else is one click away on
-// the full dashboard. Figures come from consortium_progress() (counts only)
+// bars, and each partner in one line. Figures come from consortium_progress() (counts only)
 // and dashboard_extras().
 import { db, html, render, must, fmtNum, fmtDate, fmtMonth, headline as shortLabel } from '../lib.js';
 import { allowed } from '../nav.js';
@@ -93,7 +92,7 @@ export default async function glance(ctx, el) {
       ${big(main.length ? `${onTrack} of ${main.length}` : '–', 'Targets on track', main.length && !reporting ? 'Reporting starts soon' : main.length ? 'This year' : '')}
     </section>
 
-    <section class="panel g-panel"><header><h2>How we're doing</h2><a class="small" href="#/c/${c.id}/dashboard">See every target</a></header>
+    <section class="panel g-panel"><header><h2>How we're doing</h2>${allowed('targets', ctx) ? html`<a class="small" href="#/c/${c.id}/targets">See every target</a>` : ''}</header>
       ${shown.length ? html`<ul class="g-bars">${shown.map(bar)}</ul>` : html`<p class="empty">The targets appear here once Grow4mation confirms the programme sheet.</p>`}
     </section>
 

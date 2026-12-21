@@ -13,7 +13,6 @@ import compliance from './views/compliance.js';
 import reporting from './views/reporting.js';
 import returns from './views/returns.js';
 import risks from './views/risks.js';
-import dashboard from './views/dashboard.js';
 import team, { adminCall } from './views/team.js';
 import organisations from './views/organisations.js';
 import shared from './views/shared.js';
@@ -73,7 +72,8 @@ const together = (first, second, secondKey) => async (ctx, el, parts = []) => {
 
 // Which page each route shows. Who may open each, and how the sidebar
 // groups them, is in nav.js.
-const VIEWS = { glance, plan, master, programme, mine: myOrg, bid, dashboard, shared, setup, hub, agreements: together(agreements, signing), signing, targets, progress, programmes, uploads, reporting, profile,
+// The old full dashboard is gone; old links to it open the Dashboard.
+const VIEWS = { glance, plan, master, programme, mine: myOrg, bid, dashboard: glance, shared, setup, hub, agreements: together(agreements, signing), signing, targets, progress, programmes, uploads, reporting, profile,
   // Monthly returns hold Reporting (what's missing, uploads to review, the gap matrix) underneath.
   returns: together(returns, reporting, 'reporting'),
   organisations: together(organisations, team), compliance, dbs, risks, team, lw: lead };

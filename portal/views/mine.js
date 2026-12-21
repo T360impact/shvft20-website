@@ -170,7 +170,7 @@ function programmeView(ctx, p, ro) {
       ${statCard({ icon: 'approved', value: (f.approvals || []).length, label: 'Payments waiting', trend: { dir: 'flat', tone: (f.approvals || []).length ? 'amber' : 'green', text: 'to approve or record' } })}
       ${statCard({ icon: 'safeguarding', value: p.risks.awaiting_review, label: 'Risks to review', trend: { dir: 'flat', tone: 'grey', text: `${p.risks.safeguarding_flags} safeguarding flags in 12 months` } })}</div>
     <div class="dgrid">
-      <section class="dcard full"><header class="dcard-head"><h2>Delivery by partner</h2><p>This year's targets linked to each partner, against profile. <a href="#/c/${c.id}/dashboard">Filter by partner, site and year on the dashboard.</a></p></header>
+      <section class="dcard full"><header class="dcard-head"><h2>Delivery by partner</h2><p>This year's targets linked to each partner, against profile. <a href="#/c/${c.id}/targets">See every target on Targets and budget.</a></p></header>
         <div class="table-wrap"><table><thead><tr><th>Partner</th><th class="num">Targets</th><th class="num">On track</th><th class="num">Behind</th><th>Last return</th></tr></thead>
           <tbody>${p.delivery.map((x) => html`<tr><td>${x.name}</td><td class="num">${x.targets}</td><td class="num">${x.on_track}</td><td class="num ${x.behind ? 'warn-text' : ''}">${x.behind}</td>
             <td>${x.return ? html`${statusPill(x.return.status)} ${x.return.rag ? rag(x.return.rag) : ''}` : html`<span class="muted small">None</span>`}</td></tr>`)}</tbody></table></div></section>
@@ -298,7 +298,6 @@ function drive(ctx, el, v, partners, again) {
         <li><a class="lw-row" href="#/c/${c}/returns"><span class="lw-row-main"><strong>Approve or send back returns</strong><span class="muted small">${v.health.to_review} waiting</span></span></a></li>
         <li><a class="lw-row" href="#/c/${c}/targets"><span class="lw-row-main"><strong>Set and version targets</strong><span class="muted small">Changing a target makes a new version partners confirm</span></span></a></li>
         <li><a class="lw-row" href="#/c/${c}/hub"><span class="lw-row-main"><strong>Publish the Summary</strong></span></a></li>
-        <li><a class="lw-row" href="#/c/${c}/dashboard"><span class="lw-row-main"><strong>Publish the Dashboard and set the funder view</strong><span class="muted small">Edit mode on the dashboard chooses what the funder sees</span></span></a></li>
         <li><a class="lw-row" href="#/c/${c}/risks"><span class="lw-row-main"><strong>Review raised risks</strong><span class="muted small">${v.health.risks_to_review} waiting</span></span></a></li>
       </ul></section></div>`);
   $('#issue', el).addEventListener('click', () => {
@@ -443,14 +442,12 @@ function viewAs(ctx, el, partners) {
       render(out, html`<div class="viewas-frame">${programmeView(ctx, p, true)}</div>`);
     } else {
       must(await db.rpc('log_view_as', { p_consortium: ctx.consortium.id, p_kind: 'funder' }));
-      const [fin, layout] = await Promise.all([db.rpc('funder_finance', { p_consortium: ctx.consortium.id }).then(must), db.rpc('dashboard_layout', { p_consortium: ctx.consortium.id }).then(must)]);
       /** @type {any} */
       const settings = (await db.from('workspace_settings').select('funder_can_see_finance, funder_can_see_partner_detail').eq('consortium_id', ctx.consortium.id).maybeSingle()).data || {};
       render(out, html`<div class="viewas-frame"><div class="lead-banner viewas"><span><strong>Viewing as the funder.</strong> Read only.</span></div>
         <section class="panel"><h2>What the funder sees</h2>
-        <p>Dashboard panels: ${(layout?.published?.funder || []).join(', ') || 'the default funder panels'}.</p>
+        <p>The Dashboard: the programme's totals, how the targets are going, and the published summary. No money.</p>
         <p>Partner detail: ${settings.funder_can_see_partner_detail ? 'shown' : 'totals only'}.</p>
-        <p>Finance: ${settings.funder_can_see_finance && fin ? `grant ${money(fin.grant)}, claimed ${money(fin.claimed)}, received ${money(fin.received)}, paid to partners ${money(fin.paid_to_partners)}` : 'not shown'}.</p>
         <p class="small muted">Approved returns only, never a partner's money or members.</p></section></div>`);
     }
     // Nothing in a preview can be changed: every control is inert.
