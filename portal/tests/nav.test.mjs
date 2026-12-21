@@ -51,13 +51,14 @@ test('every page someone could reach before is still reachable after the regroup
 });
 
 test('nobody gains a page they could not open before (apart from the new ones)', () => {
-  const NEW = ['setup', 'programmes'];
+  const NEW = ['setup', 'programmes', 'plan'];
   for (const stage of ['live', 'bid']) {
     for (const [role, extra = [], o = {}] of PEOPLE) {
       const ctx = ctxFor(role, extra, stage, o);
       const before = new Set(oldVisible(ctx));
       // Signing (5 November 2026) is open to everyone: anyone can be asked to sign.
       for (const key of reachable(ctx)) if (key !== 'lw' && key !== 'dbs' && key !== 'signing' && !NEW.includes(key) && !(key === 'organisations' && stage === 'bid')) assert.ok(before.has(key), `${role} in ${stage} newly reaches "${key}"`);
+      if (reachable(ctx).has('plan')) assert.ok(role === 'lead' || o.isAdmin, `${role} must not reach the Programme page`);
       if (reachable(ctx).has('setup')) assert.ok(role === 'lead' || o.isAdmin, `${role} must not reach setup`);
       if (reachable(ctx).has('programmes')) assert.ok(!['funder_observer', 'youth_voice', 'associate'].includes(role), `${role} must not reach programmes`);
     }

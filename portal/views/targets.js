@@ -27,7 +27,7 @@ export default async function targets(ctx, el, [sub, id]) {
 
 // Current (not superseded, not retired) commitments, with the organisations
 // each is linked to, and allocations.
-async function current(ctx, orgId) {
+export async function current(ctx, orgId) {
   let c = db.from('commitments').select('*, commitment_organisations(organisation_id)').eq('consortium_id', ctx.consortium.id)
     .is('superseded_by', null).is('retired_at', null).order('period', { ascending: false }).order('year').order('section').order('label');
   let a = db.from('allocations').select('*').eq('consortium_id', ctx.consortium.id).is('superseded_by', null).is('retired_at', null).order('year').order('budget_line');
@@ -43,7 +43,7 @@ const periodName = (p) => (p === 'lifetime' ? 'Project lifetime' : `Year ${p}`);
 const sectionKey = (r) => `${r.section || 'Other'} ${r.kind === 'outcome' ? 'outcomes' : 'outputs'}`;
 const sectionRank = (k) => (k.startsWith('Targeted') ? 0 : k.startsWith('Universal') ? 1 : 2);
 let paneCount = 0;
-const targetTable = (ctx, rows, showOrg) => {
+export const targetTable = (ctx, rows, showOrg) => {
   if (!rows.length) return html`<p class="empty">No targets yet.</p>`;
   const name = `tp${++paneCount}`;
   const periods = [...new Set(rows.map(periodKey))].sort((a, b) => Number(a === 'lifetime') - Number(b === 'lifetime') || a - b);

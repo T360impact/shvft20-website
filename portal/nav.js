@@ -9,6 +9,8 @@ export const PD_ROLES = ['lead', 'accountable_body', 'partner_manager', 'hub_wor
 // are the same as before the sidebar was grouped; pages that became tabs
 // keep their own routes.
 export const PAGES = {
+  // Programme (21 December 2026): upload the programme sheet, check what was read, see the targets.
+  plan: { label: 'Programme', icon: 'requirements', mod: 'brand', roles: ['lead'] },
   master: { label: 'Master view', icon: 'governance', mod: 'brand', roles: ['lead'] },
   programme: { label: 'The programme', icon: 'finance', mod: 'finance', roles: ['accountable_body'] },
   mine: { label: 'My organisation', icon: 'home', mod: 'brand', roles: ['accountable_body', 'partner_manager', 'hub_worker', 'org_admin', 'finance', 'reporting'] },
@@ -68,7 +70,7 @@ export const level = (ctx) => (ctx.manages ? 'g4m' : ctx.role === 'accountable_b
 const LIVE_MENU = {
   g4m: [
     ['dashboard', 'Dashboard', 'dashboard', [['master', 'Overview'], ['dashboard', 'Consortium dashboard'], ['hub', 'Summary'], ['progress', 'Progress'], ['programme', 'The programme']]],
-    ['programme-setup', 'Programme', 'requirements', [['setup', 'Set-up checklist'], ['targets', 'Targets and budget'], ['programmes', 'Programmes']]],
+    ['programme-setup', 'Programme', 'requirements', [['plan', 'Programme'], ['setup', 'Set-up checklist'], ['targets', 'Targets and budget'], ['programmes', 'Programmes']]],
     ['partners', 'Partners', 'partners', [['organisations', 'Organisations'], ['team', 'People'], ['agreements', 'Agreements'], ['signing', 'Signing'], ['compliance', 'Compliance'], ['dbs', 'DBS checks']]],
     ['reports', 'Reporting', 'spreadsheet', [['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['returns', 'Returns']]],
     ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
