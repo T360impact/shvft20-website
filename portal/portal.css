@@ -1753,3 +1753,7 @@ fieldset.fga-q[disabled] { opacity: .55; }
 .g-state { color: var(--text-2); }
 .g-partners strong { font-size: 17px; }
 .g-foot { font-size: 16px; color: var(--text-2); }
+
+/* A second page shown under the first (Signing under Agreements, Reporting under Monthly returns): a smaller heading. */
+.part-two { margin-top: var(--s7, 40px); padding-top: var(--s5); border-top: 1px solid var(--line, rgba(0,0,0,.08)); }
+.part-two .page-head h1 { font-size: 24px; }

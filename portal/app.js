@@ -62,16 +62,21 @@ const TAB_ORDER = ['dashboard', 'mine', 'partners', 'reports', 'programme-setup'
 
 // Two pages shown as one (21 December 2026): the first page, then the second
 // underneath, each in its own box so either can refresh on its own.
-const together = (first, second) => async (ctx, el, parts = []) => {
-  el.innerHTML = '<div data-part="1"></div><div data-part="2" style="margin-top:32px"></div>';
+// The second page only shows if this person may open it, and a sub-page of
+// the first (one return, say) shows on its own.
+const together = (first, second, secondKey) => async (ctx, el, parts = []) => {
+  if (parts.filter(Boolean).length && secondKey) return first(ctx, el, parts);
+  el.innerHTML = '<div data-part="1"></div><div data-part="2" class="part-two"></div>';
   await first(ctx, el.querySelector('[data-part="1"]'), parts);
-  await second(ctx, el.querySelector('[data-part="2"]'), []);
+  if (!secondKey || allowed(secondKey, ctx)) await second(ctx, el.querySelector('[data-part="2"]'), []);
 };
 
 // Which page each route shows. Who may open each, and how the sidebar
 // groups them, is in nav.js.
 const VIEWS = { glance, plan, master, programme, mine: myOrg, bid, dashboard, shared, setup, hub, agreements: together(agreements, signing), signing, targets, progress, programmes, uploads, reporting, profile,
-  organisations: together(organisations, team), compliance, dbs, returns, risks, team, lw: lead };
+  // Monthly returns hold Reporting (what's missing, uploads to review, the gap matrix) underneath.
+  returns: together(returns, reporting, 'reporting'),
+  organisations: together(organisations, team), compliance, dbs, risks, team, lw: lead };
 
 // A live workspace opens on each person's own tier: the master view for the
 // consortium lead, the programme for the lead organisation, their own

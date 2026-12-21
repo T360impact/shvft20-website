@@ -74,7 +74,7 @@ test('a short menu for each level; pages that belong together are tabs', () => {
   assert.deepEqual(tabsFor('team', lead).map((t) => t.key), ['organisations', 'agreements', 'compliance', 'dbs'], 'People sits with Organisations, Signing with Agreements');
   const partner = ctxFor('partner_manager', ['org_admin']);
   assert.deepEqual(names(partner), ['Dashboard', 'My organisation']);
-  assert.deepEqual(tabsFor('mine', partner).map((t) => t.key), ['mine', 'uploads', 'returns', 'reporting', 'targets', 'agreements', 'profile', 'dbs']);
+  assert.deepEqual(tabsFor('mine', partner).map((t) => t.key), ['mine', 'uploads', 'returns', 'targets', 'agreements', 'profile', 'dbs']);
   assert.deepEqual(tabsFor('glance', partner), [], 'a partner\'s Dashboard is one page, summary included');
   assert.equal(sidebar(partner)[0].items[0].href, '#/c/c1/glance');
   const ab = ctxFor('accountable_body');

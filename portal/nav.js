@@ -74,18 +74,18 @@ const LIVE_MENU = {
     ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['master', 'To do'], ['programme', 'The programme']]],
     ['programme-setup', 'Programme', 'requirements', [['plan', 'Programme'], ['targets', 'Targets and budget']]],
     ['partners', 'Partners', 'partners', [['organisations', 'Organisations and people'], ['agreements', 'Agreements and signing'], ['signing', 'Signing'], ['compliance', 'Compliance'], ['dbs', 'DBS checks']]],
-    ['reports', 'Reporting', 'spreadsheet', [['uploads', 'Weekly figures'], ['returns', 'Monthly returns'], ['reporting', 'Reporting']]],
+    ['reports', 'Reporting', 'spreadsheet', [['uploads', 'Weekly figures'], ['returns', 'Monthly returns']]],
     ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
   ],
   lead: [
     ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['programme', 'The programme'], ['targets', 'Targets and budget']]],
-    ['partners', 'Partners', 'partners', [['returns', 'Monthly returns'], ['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['compliance', 'Compliance'], ['dbs', 'DBS checks'], ['agreements', 'Agreements and signing'], ['signing', 'Signing']]],
+    ['partners', 'Partners', 'partners', [['returns', 'Monthly returns'], ['uploads', 'Weekly figures'], ['compliance', 'Compliance'], ['dbs', 'DBS checks'], ['agreements', 'Agreements and signing'], ['signing', 'Signing']]],
     ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
     ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['profile', 'Profile']]],
   ],
   partner: [
     ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard']]],
-    ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['uploads', 'Weekly figures'], ['returns', 'Monthly return'], ['progress', 'Monthly figures'], ['reporting', 'Reporting'],
+    ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['uploads', 'Weekly figures'], ['returns', 'Monthly return'], ['progress', 'Monthly figures'], ['reporting', 'Reports'],
       ['targets', 'Budget'], ['agreements', 'Agreements and signing'], ['signing', 'Signing'], ['profile', 'Profile'], ['dbs', 'DBS checks']]],
   ],
   observer: [
@@ -96,7 +96,7 @@ const LIVE_MENU = {
   ],
 };
 
-const FALLBACK = { signing: 'agreements', progress: 'returns' };
+const FALLBACK = { signing: 'agreements', progress: 'returns', reporting: 'returns' };
 
 // The menu items this person sees, each with the tabs they may open.
 function menu(ctx) {
@@ -114,7 +114,7 @@ function menu(ctx) {
 // Pages shown on another page (People with Organisations, Signing with
 // Agreements, the summary editor with the Dashboard): opened on their own,
 // they keep that page's place in the menu.
-const HOME_OF = { progress: 'returns', team: 'organisations', signing: 'agreements', hub: 'glance', setup: 'plan', programmes: 'plan', dashboard: 'glance' };
+const HOME_OF = { progress: 'returns', reporting: 'returns', team: 'organisations', signing: 'agreements', hub: 'glance', setup: 'plan', programmes: 'plan', dashboard: 'glance' };
 const inMenu = (ctx, key) => {
   const has = (k) => menu(ctx).find((m) => m.tabs.some(([t]) => t === k));
   return has(key) || (HOME_OF[key] && has(HOME_OF[key]));
@@ -162,7 +162,7 @@ export const LINKS = { compliance: ['profile', 'dbs'], organisations: ['profile'
   // Shown on one page together.
   agreements: ['signing'],
   // The monthly return is where figures go in; Progress (the same figures, by spreadsheet) opens from it.
-  returns: ['progress'] };
+  returns: ['progress', 'reporting'] };
 export function reachable(ctx) {
   const seen = new Set();
   const visit = (k) => {
