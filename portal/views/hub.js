@@ -7,6 +7,7 @@
 import { db, html, raw, render, $, $$, formData, toast, act, must, icon, pill, emptyState, openFile, openDrawer, headline, fmtDate, fmtDateTime, fmtNum, KIND_LABEL, ROLE_LABEL, today } from '../lib.js';
 import { initials, ring } from '../charts.js';
 import { adminCall, SUGGEST, RELATIONSHIP } from './team.js';
+import { editDetailsButton, bindEditDetails } from './details.js';
 
 // Key contact: a person with a portal login at the organisation, or the
 // organisation's own recorded contact for someone who isn't on the portal
@@ -74,8 +75,9 @@ export default async function hub(ctx, el, [sub] = [], opts = {}) {
   const share = s.targeted?.share;
   const min = s.targeted?.minimum;
   const isBid = w.stage !== 'live';
-  const start = sum.start_date || w.start_date;
-  const end = sum.end_date || w.end_date;
+  // The project's own dates win (edited under Edit project details); the summary's are a fallback.
+  const start = w.start_date || sum.start_date;
+  const end = w.end_date || sum.end_date;
   // Outcomes grouped under their themes, in the framework's order.
   const outcomes = [...s.outcomes].sort((a, b) => a.code.localeCompare(b.code));
   const themes = [...new Set(outcomes.map((o) => o.theme || 'Outcomes'))];
@@ -84,10 +86,10 @@ export default async function hub(ctx, el, [sub] = [], opts = {}) {
   render(el, html`<div class="summary-page">
     ${embedded ? (s.editable ? html`<div class="btns" style="justify-content:flex-end;align-items:center;margin-bottom:8px">
         ${s.published ? (s.draft_changed ? pill('amber', `Unpublished changes · version ${s.version} is live`, 'due') : '') : pill('grey', 'Summary not published yet', 'waiting')}
-        <a class="btn secondary small" href="#/c/${c.id}/hub/inline">Edit this page</a>
+        ${editDetailsButton(ctx)}<a class="btn secondary small" href="#/c/${c.id}/hub/inline">Edit this page</a>
         ${s.summary && (!s.published || s.draft_changed) ? html`<button class="btn small" id="publish">${raw(icon('submitted', 16))}Publish</button>` : ''}</div>` : '')
     : html`<div class="page-head"><div><span class="eyebrow">${isBid ? 'Bid summary' : 'Consortium summary'}</span><h1>${w.name}</h1>
-      <p class="meta-line">${[sum.funder_name || w.funder, sum.programme_name || w.programme].filter(Boolean).join(' · ')}</p>
+      <p class="meta-line">${[w.funder || sum.funder_name, w.programme || sum.programme_name].filter(Boolean).join(' · ')}</p>
       <p class="meta-line">${[sum.area_served, sum.age_range ? `Ages ${sum.age_range}` : `Ages ${w.min_age} to ${w.max_age}`, start ? `${fmtDate(start)} to ${fmtDate(end)}` : ''].filter(Boolean).join(' · ')}</p>
       ${sum.purpose ? html`<p class="lead-para">${firstSentence(sum.purpose)}</p>` : ''}</div>
       ${s.editable ? html`<div class="btns" style="align-items:center">
@@ -174,6 +176,7 @@ export default async function hub(ctx, el, [sub] = [], opts = {}) {
       ${pct != null ? html`<dt>Latest result</dt><dd>${fmtNum(o.actual)} of ${fmtNum(o.target)} (${fmtNum(Math.round(pct))}%)
         <span class="slim" style="margin-top:8px"><span style="width:${Math.min(100, pct)}%"></span></span></dd>` : s.editable ? html`<dt>Latest result</dt><dd class="muted">Not yet reported</dd>` : ''}</dl>`);
   }));
+  bindEditDetails(ctx, el);
   $('#publish')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
     const n = must(await db.rpc('publish_summary', { p_consortium: c.id }));
     toast(`Version ${n} published.`);
@@ -444,12 +447,14 @@ async function inline(ctx, el) {
 
     <div class="page-head"><div style="width:100%"><span class="eyebrow">${c.stage !== 'live' ? 'Bid summary' : 'Consortium summary'}</span><h1>${s.workspace.name}</h1>
       <div class="fields" style="margin-top:12px">
-        <label class="f">Funder<input name="funder_name" maxlength="120" value="${sum.funder_name || s.workspace.funder || ''}"></label>
-        <label class="f">Programme<input name="programme_name" maxlength="160" value="${sum.programme_name || s.workspace.programme || ''}"></label>
+        <input type="hidden" name="funder_name" value="${s.workspace.funder || sum.funder_name || ''}">
+        <input type="hidden" name="programme_name" value="${s.workspace.programme || sum.programme_name || ''}">
+        <input type="hidden" name="start_date" value="${s.workspace.start_date || sum.start_date || ''}">
+        <input type="hidden" name="end_date" value="${s.workspace.end_date || sum.end_date || ''}">
+        <p class="small muted" style="grid-column:1/-1">Funder, programme and dates: ${editDetailsButton(ctx)}</p>
         <label class="f">Area served<input name="area_served" maxlength="120" value="${sum.area_served || ''}"></label>
         <label class="f">Ages<input name="age_range" maxlength="40" value="${sum.age_range || ''}" placeholder="e.g. 14 to 24"></label>
-        <label class="f">Starts<input type="date" name="start_date" value="${sum.start_date || s.workspace.start_date || ''}"></label>
-        <label class="f">Ends<input type="date" name="end_date" value="${sum.end_date || s.workspace.end_date || ''}"></label></div></div></div>
+        </div></div></div>
 
     <section class="sec"><div class="sec-head"><h2>About the project</h2></div>
       <div class="two-col"><label class="f">Purpose<span class="hint">Up to 600 characters. The first sentence shows at the top.</span><textarea name="purpose" maxlength="600" rows="6">${sum.purpose || ''}</textarea></label>
@@ -529,6 +534,7 @@ async function inline(ctx, el) {
     </form>`);
 
   const form = $('#inline');
+  bindEditDetails(ctx, el);
   const again = () => inline(ctx, el);
   // Access: saved straight away, and the organisation's people move with it.
   $$('[data-access]', form).forEach((sel) => {

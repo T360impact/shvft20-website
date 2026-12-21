@@ -6,6 +6,7 @@
 import { db, html, render, must, fmtNum, fmtDate, headline as shortLabel } from '../lib.js';
 import { percentOf } from '../calc.js';
 import hub from './hub.js';
+import { bindEditDetails } from './details.js';
 
 const isPct = (k) => k.unit === '%' || k.measure === 'targeted_pct';
 const fromReports = (p) => p.reported?.any && !p.totals.reached && !p.totals.sessions && !p.totals.attendances;
@@ -51,6 +52,7 @@ export default async function glance(ctx, el) {
   render(el, html`
     <section class="g-hero">
       <span class="eyebrow">Dashboard</span><h1>${c.name}</h1>
+      ${c.funder || c.programme ? html`<p class="meta-line" style="margin:-8px 0 12px">${[c.funder, c.programme].filter(Boolean).join(' · ')}</p>` : ''}
       ${t.months ? html`<div class="g-clock"><strong>${t.month ? `Month ${t.month} of ${t.months}` : `Starts ${fmtDate(t.start)}`}</strong>
         <span class="g-track"><span class="g-fill tone-brand" style="width:${Math.min(100, (100 * (t.month || 0)) / t.months)}%"></span></span>
         <span class="small muted">${fmtDate(t.start)} to ${fmtDate(t.end)}</span></div>` : ''}
@@ -73,6 +75,7 @@ export default async function glance(ctx, el) {
   // sits on the same page: no second click. Each partner shows its progress.
   const partnerLine = Object.fromEntries(partners.map((r) => [r.o.id,
     r.live ? `${r.green} of ${r.live} reported target${r.live === 1 ? '' : 's'} on track` : `${r.n} target${r.n === 1 ? '' : 's'} · reporting starts soon`]));
+  bindEditDetails(ctx, el);
   const box = el.querySelector('#g-summary');
   if (box) await hub(ctx, box, [], { embedded: true, partnerLine });
 }
