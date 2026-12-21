@@ -16,9 +16,11 @@ const TONE = { green: 'On track', amber: 'Just under', red: 'Behind' };
 
 export default async function glance(ctx, el) {
   const c = ctx.consortium;
-  const [p, x] = await Promise.all([
+  const [p, x, mc] = await Promise.all([
     db.rpc('consortium_progress', { p_consortium: c.id }).then(must),
     db.rpc('dashboard_extras', { p_consortium: c.id }).then(must),
+    // Last month's additions; the page still works if this isn't available.
+    db.rpc('month_change', { p_consortium: c.id }).then((r) => r.data || null, () => null),
   ]);
   const today = new Date().toISOString().slice(0, 10);
   const all = p.commitments || [];
@@ -39,7 +41,14 @@ export default async function glance(ctx, el) {
     return { o, n: mine.length, live: live.length, green: live.filter((k) => k.rag === 'green').length };
   }).filter((r) => r.n);
 
-  const big = (value, label, sub) => html`<div class="g-big"><span class="g-num">${value}</span><span class="g-lbl">${label}</span>${sub ? html`<span class="g-sub">${sub}</span>` : ''}</div>`;
+  // "+40 in November": from the same source as the total above it.
+  const added = (k) => {
+    if (!mc?.month) return '';
+    const n = Number((fromReports(p) ? mc.reported : mc.weekly)?.[k] || 0);
+    const month = new Date(`${mc.month}T12:00:00`).toLocaleDateString('en-GB', { month: 'long' });
+    return n > 0 ? `+${fmtNum(n)} in ${month}` : `None added in ${month}`;
+  };
+  const big = (value, label, sub) => html`<div class="g-big"><span class="g-num">${value}</span><span class="g-lbl">${label}</span>${sub ? html`<span class="g-sub${String(sub).startsWith('+') ? ' up' : ''}">${sub}</span>` : ''}</div>`;
   const bar = (k) => {
     const s = Math.min(100, Math.round(percentOf(k.actual, k.target) || 0));
     const tone = started(k) ? k.rag || 'grey' : 'grey';
@@ -78,9 +87,9 @@ export default async function glance(ctx, el) {
       <ul>${needs.slice(0, 3).map((n) => html`<li><span class="g-dot tone-${n.tone}"></span><span class="g-need-text">${n.text}</span><a class="btn secondary small" href="${n.href}">${n.btn}</a></li>`)}</ul></section>` : ''}
 
     <section class="g-bigs">
-      ${big(fmtNum(figure(p, 'reached') || 0), 'Young people reached', 'Since the programme began')}
-      ${big(fmtNum(figure(p, 'sessions') || 0), 'Sessions delivered', 'Across every partner')}
-      ${big(fmtNum(figure(p, 'attendances') || 0), 'Attendances', 'Every visit counted once')}
+      ${big(fmtNum(figure(p, 'reached') || 0), 'Young people reached', added('reached') || 'Since the programme began')}
+      ${big(fmtNum(figure(p, 'sessions') || 0), 'Sessions delivered', added('sessions') || 'Across every partner')}
+      ${big(fmtNum(figure(p, 'attendances') || 0), 'Attendances', added('attendances') || 'Every visit counted once')}
       ${big(main.length ? `${onTrack} of ${main.length}` : '–', 'Targets on track', main.length && !reporting ? 'Reporting starts soon' : main.length ? 'This year' : '')}
     </section>
 
