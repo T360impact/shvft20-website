@@ -1,0 +1,15 @@
+# Vercel serves the site as it is: no build. Leave out tooling, tests and
+# the old-domain redirect (that is published separately for shvft20.org).
+.git
+.github
+.claude
+.git-rewrite
+node_modules
+old-domain-redirect
+portal/tests
+package.json
+package-lock.json
+eslint.config.js
+jsconfig.json
+README.md
+CNAME

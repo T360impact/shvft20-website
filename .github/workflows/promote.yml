@@ -1,11 +1,13 @@
-# Put one commit live (www.shvft20.org until www.grow4mation.com points at GitHub Pages), by hand: Actions > Promote to
-# production > Run workflow. Refuses any commit that didn't pass every check
-# and reach staging first.
+# Put one commit live, by hand: Actions > Promote to production > Run
+# workflow. Refuses any commit that didn't pass every check and reach
+# staging first.
 #
-# It publishes the way staging does: the site is pushed to the gh-pages
-# branch, which GitHub Pages serves (Settings, Pages: "Deploy from a branch",
-# gh-pages, / (root)). GitHub's deploy-pages action hung twice on
-# 4 November 2026 without publishing; the branch method hasn't failed.
+# The same build goes to two places:
+#   1. Vercel, project "grow4mation", which serves www.grow4mation.com.
+#      Needs the VERCEL_TOKEN secret (a Vercel token for the t360impact team).
+#   2. The gh-pages branch, which GitHub Pages serves as www.shvft20.org,
+#      so partners on the old address keep working. Drop this step once
+#      shvft20.org redirects to www.grow4mation.com.
 name: Promote to production
 on:
   workflow_dispatch:
@@ -22,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://www.shvft20.org/portal/
+      url: https://www.grow4mation.com/portal/
     steps:
       - name: Which commit
         id: pick
@@ -39,7 +41,7 @@ jobs:
           ref: ${{ steps.pick.outputs.sha }}
       - name: Build the site
         run: mkdir -p /tmp/site && rsync -a --exclude .git --exclude .github --exclude node_modules --exclude CNAME --exclude old-domain-redirect ./ /tmp/site/
-      - name: Publish to the live site
+      - name: Publish to www.shvft20.org (GitHub Pages)
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -47,3 +49,11 @@ jobs:
           publish_dir: /tmp/site
           cname: www.shvft20.org
           full_commit_message: Production build of ${{ github.repository }}@${{ steps.pick.outputs.sha }}
+      - name: Publish to www.grow4mation.com (Vercel)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: team_gOJsbtp7xsqSaatvLrNQzGQe
+          VERCEL_PROJECT_ID: prj_tc7T0RUhImUW3lkUXukZSewKYIeZ
+        run: |
+          [ -n "$VERCEL_TOKEN" ] || { echo "::error::Add the VERCEL_TOKEN secret (Settings, Secrets and variables, Actions)."; exit 1; }
+          npx -y vercel@69.6.1 deploy /tmp/site --prod --yes --token "$VERCEL_TOKEN"
