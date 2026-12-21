@@ -23,6 +23,7 @@ import bid from './views/bid.js';
 import library from './views/library.js';
 import targets from './views/targets.js';
 import plan from './views/plan.js';
+import glance from './views/glance.js';
 import progress from './views/progress.js';
 import lead from './views/lead.js';
 import myOrg, { programme, master } from './views/mine.js';
@@ -61,7 +62,7 @@ const TAB_ORDER = ['dashboard', 'mine', 'partners', 'reports', 'programme-setup'
 
 // Which page each route shows. Who may open each, and how the sidebar
 // groups them, is in nav.js.
-const VIEWS = { plan, master, programme, mine: myOrg, bid, dashboard, shared, setup, hub, agreements, signing, targets, progress, programmes, uploads, reporting, profile,
+const VIEWS = { glance, plan, master, programme, mine: myOrg, bid, dashboard, shared, setup, hub, agreements, signing, targets, progress, programmes, uploads, reporting, profile,
   organisations, compliance, dbs, returns, risks, team, lw: lead };
 
 // A live workspace opens on each person's own tier: the master view for the

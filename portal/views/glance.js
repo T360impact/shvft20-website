@@ -1,0 +1,76 @@
+// At a glance: the whole project on one simple screen, for everyone. Where
+// we are in the programme, four big numbers, the main targets as progress
+// bars, and each partner in one line. Everything else is one click away on
+// the full dashboard. Figures come from consortium_progress() (counts only)
+// and dashboard_extras().
+import { db, html, render, must, fmtNum, fmtDate, headline as shortLabel } from '../lib.js';
+import { percentOf } from '../calc.js';
+
+const isPct = (k) => k.unit === '%' || k.measure === 'targeted_pct';
+const fromReports = (p) => p.reported?.any && !p.totals.reached && !p.totals.sessions && !p.totals.attendances;
+const figure = (p, k) => (fromReports(p) ? p.reported?.[k] : p.totals?.[k]);
+const TONE = { green: 'On track', amber: 'A little behind', red: 'Behind' };
+
+export default async function glance(ctx, el) {
+  const c = ctx.consortium;
+  const [p, x] = await Promise.all([
+    db.rpc('consortium_progress', { p_consortium: c.id }).then(must),
+    db.rpc('dashboard_extras', { p_consortium: c.id }).then(must),
+  ]);
+  const today = new Date().toISOString().slice(0, 10);
+  const all = p.commitments || [];
+  // This year's whole-programme targets; if none, the lifetime ones.
+  const thisYear = all.filter((k) => !k.organisation_id && k.period === 'year' && k.year_start <= today && today < k.year_end);
+  const main = (thisYear.length ? thisYear : all.filter((k) => !k.organisation_id && k.period === 'lifetime')).filter((k) => Number(k.target) > 0);
+  const started = (k) => k.source && Number(k.actual) > 0;
+  const onTrack = main.filter((k) => started(k) && k.rag === 'green').length;
+  const reporting = main.filter(started).length;
+  const shown = [...main].sort((a, b) => Number(started(b)) - Number(started(a)) || Number(a.kind === 'outcome') - Number(b.kind === 'outcome')).slice(0, 6);
+  const t = x.timeline || {};
+  const ret = x.returns || {};
+
+  // Each partner: how many of its own targets are on track.
+  const partners = ctx.orgs.filter((o) => ['delivery_partner', 'lead_organisation'].includes(o.relationship)).map((o) => {
+    const mine = all.filter((k) => k.organisation_id === o.id || (k.links || []).includes(o.id));
+    const live = mine.filter(started);
+    return { o, n: mine.length, live: live.length, green: live.filter((k) => k.rag === 'green').length };
+  }).filter((r) => r.n);
+
+  const big = (value, label, sub) => html`<div class="g-big"><span class="g-num">${value}</span><span class="g-lbl">${label}</span>${sub ? html`<span class="g-sub">${sub}</span>` : ''}</div>`;
+  const bar = (k) => {
+    const s = Math.min(100, Math.round(percentOf(k.actual, k.target) || 0));
+    const tone = started(k) ? k.rag || 'grey' : 'grey';
+    return html`<li class="g-bar">
+      <div class="g-bar-top"><span class="g-bar-name" title="${k.label}">${shortLabel(k.label, 10)}</span>
+        <span class="g-bar-val">${started(k) ? html`<strong>${fmtNum(k.actual)}${isPct(k) ? '%' : ''}</strong> of ${fmtNum(k.target)}${isPct(k) ? '%' : ''}` : html`Target ${fmtNum(k.target)}${isPct(k) ? '%' : ''}`}</span></div>
+      <span class="g-track"><span class="g-fill tone-${tone}" style="width:${s}%"></span></span>
+      <span class="g-state small">${started(k) ? `${s}% · ${TONE[k.rag] || 'Reported'}` : 'Reporting starts soon'}</span></li>`;
+  };
+
+  render(el, html`
+    <section class="g-hero">
+      <span class="eyebrow">At a glance</span><h1>${c.name}</h1>
+      ${t.months ? html`<div class="g-clock"><strong>${t.month ? `Month ${t.month} of ${t.months}` : `Starts ${fmtDate(t.start)}`}</strong>
+        <span class="g-track"><span class="g-fill tone-brand" style="width:${Math.min(100, (100 * (t.month || 0)) / t.months)}%"></span></span>
+        <span class="small muted">${fmtDate(t.start)} to ${fmtDate(t.end)}</span></div>` : ''}
+    </section>
+
+    <section class="g-bigs">
+      ${big(fmtNum(figure(p, 'reached') || 0), 'Young people reached')}
+      ${big(fmtNum(figure(p, 'sessions') || 0), 'Sessions delivered')}
+      ${big(fmtNum(figure(p, 'attendances') || 0), 'Attendances')}
+      ${big(main.length ? `${onTrack} of ${main.length}` : '–', 'Targets on track', main.length && !reporting ? 'Reporting starts soon' : '')}
+    </section>
+
+    <section class="panel g-panel"><header><h2>How we're doing</h2><a class="small" href="#/c/${c.id}/dashboard">See every target</a></header>
+      ${shown.length ? html`<ul class="g-bars">${shown.map(bar)}</ul>` : html`<p class="empty">The targets appear here once Grow4mation confirms the programme sheet.</p>`}
+    </section>
+
+    ${partners.length ? html`<section class="panel g-panel"><h2>Our partners</h2>
+      <ul class="g-partners">${partners.map((r) => html`<li><strong>${r.o.name}</strong>
+        <span class="small muted">${r.live ? `${r.green} of ${r.live} reported target${r.live === 1 ? '' : 's'} on track` : `${r.n} target${r.n === 1 ? '' : 's'} · reporting starts soon`}</span>
+        <span class="g-track"><span class="g-fill tone-green" style="width:${r.live ? (100 * r.green) / r.live : 0}%"></span></span></li>`)}</ul>
+    </section>` : ''}
+
+    ${ret.due ? html`<p class="g-foot">${ret.on_time} of ${ret.due} monthly returns came in on time.</p>` : ''}`);
+}

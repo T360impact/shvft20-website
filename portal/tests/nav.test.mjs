@@ -51,7 +51,7 @@ test('every page someone could reach before is still reachable after the regroup
 });
 
 test('nobody gains a page they could not open before (apart from the new ones)', () => {
-  const NEW = ['setup', 'programmes', 'plan'];
+  const NEW = ['setup', 'programmes', 'plan', 'glance'];
   for (const stage of ['live', 'bid']) {
     for (const [role, extra = [], o = {}] of PEOPLE) {
       const ctx = ctxFor(role, extra, stage, o);
@@ -69,13 +69,14 @@ test('a short menu for each level; pages that belong together are tabs', () => {
   const names = (ctx) => sidebar(ctx).flatMap((g) => g.items.map((i) => i.label));
   const lead = ctxFor('lead');
   assert.deepEqual(names(lead), ['Dashboard', 'Programme', 'Partners', 'Reporting', 'Risks', 'Bid readiness', 'This week', 'Operations', 'Consortium', 'To do'].filter((n) => n !== 'Bid readiness' || allowed('bid', lead)));
-  assert.equal(sidebar(lead)[0].items[0].href, '#/c/c1/master', 'Grow4mation\'s Dashboard opens on the master view');
-  assert.deepEqual(tabsFor('master', lead).map((t) => t.key), ['master', 'dashboard', 'hub', 'progress']);
+  assert.equal(sidebar(lead)[0].items[0].href, '#/c/c1/glance', 'everyone\'s Dashboard opens at a glance');
+  assert.deepEqual(tabsFor('master', lead).map((t) => t.key), ['glance', 'master', 'dashboard', 'hub', 'progress']);
   assert.deepEqual(tabsFor('team', lead).map((t) => t.key), ['organisations', 'team', 'agreements', 'signing', 'compliance', 'dbs']);
   const partner = ctxFor('partner_manager', ['org_admin']);
   assert.deepEqual(names(partner), ['Dashboard', 'My organisation']);
   assert.deepEqual(tabsFor('mine', partner).map((t) => t.key), ['mine', 'uploads', 'reporting', 'returns', 'targets', 'agreements', 'signing', 'profile', 'dbs']);
-  assert.deepEqual(tabsFor('dashboard', partner).map((t) => t.key), ['dashboard', 'hub', 'programmes', 'progress']);
+  assert.deepEqual(tabsFor('dashboard', partner).map((t) => t.key), ['glance', 'dashboard', 'hub', 'programmes', 'progress']);
+  assert.equal(sidebar(partner)[0].items[0].href, '#/c/c1/glance');
   const ab = ctxFor('accountable_body');
   assert.deepEqual(names(ab).slice(0, 4), ['Dashboard', 'Partners', 'Risks', 'My organisation']);
   assert.ok(tabsFor('returns', ab).some((t) => t.key === 'returns'), 'the consortium lead reviews returns under Partners');

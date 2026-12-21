@@ -1727,3 +1727,29 @@ fieldset.fga-q[disabled] { opacity: .55; }
   body.pub { background: #fff !important; }
   .pub-main { max-width: none; padding: 0 !important; }
 }
+
+/* At a glance (21 December 2026): the whole project on one simple screen. Big type, few words. */
+.g-hero { margin-bottom: var(--s5); }
+.g-hero h1 { font-size: clamp(28px, 4vw, 40px); margin: 4px 0 var(--s4); }
+.g-clock { display: grid; gap: 6px; max-width: 560px; font-size: 16px; }
+.g-track { display: block; height: 12px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.g-fill { display: block; height: 100%; border-radius: 999px; background: var(--progress); }
+.g-fill.tone-brand { background: var(--brand); }
+.g-fill.tone-green { background: var(--green); }
+.g-fill.tone-amber { background: var(--amber); }
+.g-fill.tone-red { background: var(--red); }
+.g-fill.tone-grey { background: var(--text-2); opacity: .35; }
+.g-bigs { display: grid; gap: var(--s4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin-bottom: var(--s5); }
+.g-big { display: grid; gap: 4px; background: var(--paper-2); border-radius: var(--radius-card); padding: var(--s5); }
+.g-num { font-size: clamp(36px, 5vw, 52px); font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.g-lbl { font-size: 17px; font-weight: 600; }
+.g-sub { font-size: 14px; color: var(--text-2); }
+.g-panel { margin-bottom: var(--s5); }
+.g-panel header { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); }
+.g-bars, .g-partners { list-style: none; padding: 0; margin: var(--s4) 0 0; display: grid; gap: var(--s5); }
+.g-bar, .g-partners li { display: grid; gap: 6px; }
+.g-bar-top { display: flex; justify-content: space-between; gap: var(--s3); font-size: 17px; flex-wrap: wrap; }
+.g-bar-name { font-weight: 600; }
+.g-state { color: var(--text-2); }
+.g-partners strong { font-size: 17px; }
+.g-foot { font-size: 16px; color: var(--text-2); }

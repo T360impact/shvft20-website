@@ -10,6 +10,8 @@ export const PD_ROLES = ['lead', 'accountable_body', 'partner_manager', 'hub_wor
 // keep their own routes.
 export const PAGES = {
   // Programme (21 December 2026): upload the programme sheet, check what was read, see the targets.
+  // At a glance (21 December 2026): the whole project on one simple screen, for everyone in a live workspace.
+  glance: { label: 'At a glance', icon: 'dashboard', mod: 'brand', roles: ['lead', 'accountable_body', 'partner_manager', 'hub_worker', 'org_admin', 'finance', 'reporting', 'safeguarding', 'funder_observer', 'youth_voice'] },
   plan: { label: 'Programme', icon: 'requirements', mod: 'brand', roles: ['lead'] },
   master: { label: 'Master view', icon: 'governance', mod: 'brand', roles: ['lead'] },
   programme: { label: 'The programme', icon: 'finance', mod: 'finance', roles: ['accountable_body'] },
@@ -69,25 +71,25 @@ export const level = (ctx) => (ctx.manages ? 'g4m' : ctx.role === 'accountable_b
 /** @type {Record<string, [string, string, string, string[][]][]>} */
 const LIVE_MENU = {
   g4m: [
-    ['dashboard', 'Dashboard', 'dashboard', [['master', 'Overview'], ['dashboard', 'Consortium dashboard'], ['hub', 'Summary'], ['progress', 'Progress'], ['programme', 'The programme']]],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'At a glance'], ['master', 'Overview'], ['dashboard', 'Consortium dashboard'], ['hub', 'Summary'], ['progress', 'Progress'], ['programme', 'The programme']]],
     ['programme-setup', 'Programme', 'requirements', [['plan', 'Programme'], ['setup', 'Set-up checklist'], ['targets', 'Targets and budget'], ['programmes', 'Programmes']]],
     ['partners', 'Partners', 'partners', [['organisations', 'Organisations'], ['team', 'People'], ['agreements', 'Agreements'], ['signing', 'Signing'], ['compliance', 'Compliance'], ['dbs', 'DBS checks']]],
     ['reports', 'Reporting', 'spreadsheet', [['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['returns', 'Returns']]],
     ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
   ],
   lead: [
-    ['dashboard', 'Dashboard', 'dashboard', [['dashboard', 'Overview'], ['hub', 'Summary'], ['progress', 'Progress'], ['programme', 'The programme'], ['programmes', 'Programmes'], ['targets', 'Targets and budget']]],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'At a glance'], ['dashboard', 'Full dashboard'], ['hub', 'Summary'], ['progress', 'Progress'], ['programme', 'The programme'], ['programmes', 'Programmes'], ['targets', 'Targets and budget']]],
     ['partners', 'Partners', 'partners', [['returns', 'Returns'], ['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['compliance', 'Compliance'], ['dbs', 'DBS checks'], ['agreements', 'Agreements'], ['signing', 'Signing']]],
     ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
     ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['profile', 'Profile']]],
   ],
   partner: [
-    ['dashboard', 'Dashboard', 'dashboard', [['dashboard', 'Overview'], ['hub', 'Summary'], ['programmes', 'Programmes'], ['progress', 'Progress']]],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'At a glance'], ['dashboard', 'Full dashboard'], ['hub', 'Summary'], ['programmes', 'Programmes'], ['progress', 'Progress']]],
     ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['uploads', 'Weekly figures'], ['reporting', 'Reporting'], ['returns', 'Returns'],
       ['targets', 'Budget'], ['agreements', 'Agreements'], ['signing', 'Signing'], ['profile', 'Profile'], ['dbs', 'DBS checks']]],
   ],
   observer: [
-    ['dashboard', 'Dashboard', 'dashboard', [['dashboard', 'Overview'], ['hub', 'Summary'], ['returns', 'Returns'], ['agreements', 'Agreements'], ['signing', 'Signing']]],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'At a glance'], ['dashboard', 'Full dashboard'], ['hub', 'Summary'], ['returns', 'Returns'], ['agreements', 'Agreements'], ['signing', 'Signing']]],
   ],
   associate: [
     ['shared', 'Dashboard', 'home', [['shared', 'Shared with us'], ['hub', 'Summary'], ['signing', 'Signing'], ['profile', 'Our profile']]],
