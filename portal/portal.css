@@ -1844,3 +1844,11 @@ details.panel > summary, .section-group > summary { font-weight: 600; }
 .g-word.tone-amber { background: var(--amber-tint); color: var(--amber-text); }
 .g-word.tone-red { background: var(--red-tint); color: var(--red-text); }
 .g-state { display: flex; align-items: center; justify-content: space-between; }
+
+/* Calm cards: plain type. One family (Inter), sentence case, weight for importance. */
+h1, .page-head h1, .g-hero h1, .sec-head .display { font-family: var(--font); font-weight: 600; letter-spacing: -.02em; }
+.eyebrow { font: 500 13px/1.2 var(--font); letter-spacing: 0; text-transform: none; }
+.btn { font: 500 14px/1 var(--font); letter-spacing: 0; text-transform: none; }
+.btn.small { font-size: 13px; }
+.stat b, .stat .stat-value b { font-family: var(--font); font-weight: 300; letter-spacing: -.02em; }
+.stat .stat-label, .side-group, .pick-head, .sheet-group { font-family: var(--font); letter-spacing: 0; text-transform: none; font-weight: 500; }

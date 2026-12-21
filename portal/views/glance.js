@@ -67,9 +67,8 @@ export default async function glance(ctx, el) {
 
   render(el, html`
     <section class="g-hero">
-      <span class="eyebrow">Dashboard${t.month && t.months ? ` · Month ${t.month} of ${t.months}` : ''}</span><h1>${c.name}</h1>
+      <span class="eyebrow">${['Dashboard', c.funder, c.programme].filter(Boolean).join(' · ')}</span><h1>${c.name}</h1>
       <p class="g-say"><span class="g-dot tone-${statusTone}"></span><strong>${status}.</strong> ${needLine}.</p>
-      ${c.funder || c.programme ? html`<p class="meta-line" style="margin:-8px 0 12px">${[c.funder, c.programme].filter(Boolean).join(' · ')}</p>` : ''}
       ${t.months ? html`<div class="g-clock"><strong>${t.month ? `Month ${t.month} of ${t.months}` : `Starts ${fmtDate(t.start)}`}</strong>
         <span class="g-track"><span class="g-fill tone-brand" style="width:${Math.min(100, (100 * (t.month || 0)) / t.months)}%"></span></span>
         <span class="small muted">${fmtDate(t.start)} to ${fmtDate(t.end)}</span></div>` : ''}
