@@ -26,7 +26,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha="${{ inputs.sha }}"
-          [ -n "$sha" ] || sha=$(gh api "repos/${{ github.repository }}/commits/main" --jq .sha)
+          sha=$(gh api "repos/${{ github.repository }}/commits/${sha:-main}" --jq .sha)
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           ok=$(gh api "repos/${{ github.repository }}/actions/workflows/deploy.yml/runs?head_sha=$sha&status=success&event=push" --jq '.total_count')
           if [ "$ok" = "0" ]; then echo "::error::$sha hasn't passed its checks and reached staging. Push it to main first."; exit 1; fi
