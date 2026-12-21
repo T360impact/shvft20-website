@@ -166,20 +166,28 @@ function forgotView() {
   });
 }
 
-function setPasswordView(kind) {
+async function setPasswordView(kind) {
+  // With two-step sign-in on, Supabase only lets a password change through
+  // once the code has been checked, so a reset link alone is not enough.
+  const aal = (await db.auth.mfa.getAuthenticatorAssuranceLevel()).data;
+  const factor = aal?.nextLevel === 'aal2' && aal.currentLevel !== 'aal2'
+    ? (await db.auth.mfa.listFactors()).data?.totp.find((f) => f.status === 'verified') : null;
   authCard(html`
     <div><h1>${kind === 'invite' ? 'Welcome to the portal' : 'Choose a new password'}</h1>
     <p class="muted small" style="margin-top:6px">Use at least 12 characters. A short sentence you'll remember works well.</p></div>
     <form class="form" id="setpw">
       <label class="f">New password<input type="password" name="password" minlength="12" autocomplete="new-password" required></label>
       <label class="f">Type it again<input type="password" name="confirm" minlength="12" autocomplete="new-password" required></label>
+      ${factor ? html`<label class="f">Code from your authenticator app<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+      <p class="muted small">Lost your authenticator? Email info@grow4mation.com and we'll reset it.</p>` : ''}
       <button class="btn">Save password</button>
     </form>`);
   $('#setpw').addEventListener('submit', (e) => {
     e.preventDefault();
     act(e.submitter, async () => {
-      const { password, confirm } = formData(e.target);
+      const { password, confirm, code } = formData(e.target);
       if (password !== confirm) throw new Error('The two passwords don\'t match.');
+      if (factor) must(await db.auth.mfa.challengeAndVerify({ factorId: factor.id, code }));
       must(await db.auth.updateUser({ password }));
       toast('Password saved.');
       history.replaceState(null, '', '/portal/');

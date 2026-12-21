@@ -43,6 +43,8 @@ export function errorText(error) {
   const m = error?.message || String(error || 'Something went wrong.');
   if (/duplicate key/i.test(m)) return 'That already exists.';
   if (/row-level security|permission denied/i.test(m)) return 'You don\'t have permission to do that.';
+  if (/AAL2|insufficient_aal/i.test(m) || error?.code === 'insufficient_aal') return 'Enter the 6-digit code from your authenticator app first.';
+  if (/Invalid TOTP|mfa_verification_failed/i.test(m)) return 'That code didn\'t work. Check your authenticator app and try the newest code.';
   if (/JWT|session/i.test(m)) return 'Your sign-in has expired. Please sign in again.';
   return m;
 }
