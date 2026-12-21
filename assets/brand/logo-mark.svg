@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1081 890" role="img" aria-label="Grow4mation">
+  <defs>
+    <linearGradient id="g4m-journey" gradientUnits="userSpaceOnUse" x1="0" y1="445" x2="1081" y2="445">
+      <stop offset="0" stop-color="#1fb57a"/>
+      <stop offset=".52" stop-color="#7b4df5"/>
+      <stop offset="1" stop-color="#f2702e"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#g4m-journey)">
+    <path d="M312 1 642 5 331 644 0 640Z"/>
+    <path d="M589 246 919 250 608 889 277 885Z"/>
+    <path d="M915 397 1080 399 924 719 759 716Z"/>
+  </g>
+</svg>

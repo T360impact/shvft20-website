@@ -38,7 +38,11 @@ p { margin: 0 0 1em; }
 .dark .ph { background: rgba(255, 244, 194, .14); color: #ffe68a; }
 
 /* Wordmark */
-.wordmark { font: 700 1.35rem/1 var(--label); letter-spacing: .02em; text-decoration: none; white-space: nowrap; }
+.wordmark { font: 700 1.35rem/1 var(--label); letter-spacing: .02em; text-decoration: none; white-space: nowrap; display: inline-flex; align-items: center; gap: .4em; }
+.wordmark .wm-mark { width: 1.3em; height: auto; flex: none; }
+/* Phones: a little less space around the logo so the header stays on one line. */
+@media (max-width: 480px) { .site-header .wrap { gap: 12px; } .site-header .wordmark { gap: .3em; } .site-header .wm-mark { width: 1.15em; } }
+@media (max-width: 360px) { .site-header .wordmark { font-size: 1.15rem; } }
 .wordmark .two { background: var(--journey); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* Buttons */
@@ -56,7 +60,7 @@ p { margin: 0 0 1em; }
 /* Header */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 60; background: var(--paper); }
 .site-header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; background: rgba(250, 250, 248, .92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--rule); }
-.site-header .wrap { max-width: 1320px; display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 20px; }
+.site-header .wrap { max-width: 1400px; display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 20px; }
 .nav { margin-left: auto; gap: 20px; }
 .nav a { white-space: nowrap; }
 .nav { display: flex; align-items: center; gap: 26px; }
@@ -71,13 +75,13 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .nav a.header-portal:hover { color: var(--paper); }
 /* The menu says "Partner sign in"; the desktop bar has room for "Sign in" only. */
 .header-portal .portal-short { display: none; }
-@media (min-width: 1200px) { .header-portal .portal-long { display: none; } .header-portal .portal-short { display: inline; } }
+@media (min-width: 1280px) { .header-portal .portal-long { display: none; } .header-portal .portal-short { display: inline; } }
 /* Desktop menu: spaced so every link fits on one line, inside the header's width. */
-@media (min-width: 1200px) and (max-width: 1439px) { .nav { gap: 10px; } .header-cta { padding: 12px 10px; } .nav a.header-portal { margin-right: -4px; padding: 10px 10px; } }
-@media (min-width: 1440px) { .nav { gap: 14px; } .header-cta { padding: 12px 12px; } .nav a.header-portal { margin-right: -8px; padding: 10px 10px; } }
+@media (min-width: 1280px) and (max-width: 1599px) { .nav { gap: 10px; } .header-cta { padding: 12px 10px; } .nav a.header-portal { margin-right: -4px; padding: 10px 10px; } }
+@media (min-width: 1600px) { .nav { gap: 14px; } .header-cta { padding: 12px 12px; } .nav a.header-portal { margin-right: -8px; padding: 10px 10px; } }
 .menu-toggle { display: none; background: none; border: 0; padding: 8px; cursor: pointer; }
 .menu-toggle span { display: block; width: 22px; height: 2px; background: var(--ink); margin: 5px 0; }
-@media (max-width: 1199px) {
+@media (max-width: 1279px) {
   .nav { display: none; position: absolute; top: 68px; left: 0; right: 0; flex-direction: column; align-items: flex-start; gap: 0; background: var(--paper); border-bottom: 1px solid var(--rule); padding: 8px var(--gutter) 20px; }
   .nav.open { display: flex; }
   .nav a { padding: 12px 0; font-size: 1.05rem; width: 100%; }
@@ -465,8 +469,8 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 .read-toggle .aa { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--paper-2); font: 700 .9rem/1 var(--label); }
 .read-toggle[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 .read-toggle[aria-pressed="true"] .aa { background: var(--paper); color: var(--ink); }
-@media (max-width: 1439px) { .read-label { display: none; } .read-toggle { padding: 0 5px; } }
-@media (max-width: 1199px) { .read-toggle { order: 1; margin-left: auto; } .menu-toggle { order: 2; } }
+@media (max-width: 1599px) { .read-label { display: none; } .read-toggle { padding: 0 5px; } }
+@media (max-width: 1279px) { .read-toggle { order: 1; margin-left: auto; } .menu-toggle { order: 2; } }
 
 /* Easy read mode: larger, clearer, calmer */
 html.easy-read { font-size: 112.5%; }
@@ -487,11 +491,13 @@ html.easy-read { font-size: 112.5%; }
 .easy-read p, .easy-read li { max-width: 62ch; }
 .easy-read .dark .lede, .easy-read .dark p, .easy-read .dark li { color: #eef0f4; }
 .easy-read .site-header { background: var(--paper); backdrop-filter: none; }
-/* Easy read's larger text needs more room, so its header switches to the
-   menu button until 1440px and keeps the switch as just "Aa". */
+/* Easy read's larger text needs more room, so its header always uses the
+   menu button and keeps the switch as just "Aa". */
 .easy-read .read-label { display: none; }
 .easy-read .read-toggle { padding: 0 5px; }
-@media (max-width: 1439px) {
+@media (max-width: 480px) { .easy-read .site-header .wordmark { font-size: 1.1rem; } }
+@media (max-width: 360px) { .easy-read .site-header .wordmark { font-size: .9rem; } }
+@media all {
   .easy-read .nav { display: none; position: absolute; top: 68px; left: 0; right: 0; flex-direction: column; align-items: flex-start; gap: 0; background: var(--paper); border-bottom: 1px solid var(--rule); padding: 8px var(--gutter) 20px; }
   .easy-read .nav.open { display: flex; }
   .easy-read .nav a { padding: 12px 0; font-size: 1.05rem; width: 100%; }
