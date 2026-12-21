@@ -31,7 +31,7 @@ const ENTITY = {
 // Extra roles a person can hold on top of their main one.
 export const EXTRA = { org_admin: 'Org admin', finance: 'Finance', operations: 'Operations', reporting: 'Reporting',
   safeguarding: 'Safeguarding contact', bid_contributor: 'Bid contributor', hub_worker: 'Hub worker' };
-export const RELATIONSHIP = { delivery_partner: 'Delivery partner', lead_organisation: 'Lead organisation', referral_partner: 'Referral partner',
+export const RELATIONSHIP = { delivery_partner: 'Delivery partner', lead_organisation: 'Consortium lead', referral_partner: 'Referral partner',
   site_owner: 'Site owner', staffing_provider: 'Staffing provider', youth_voice: 'Youth voice', funder: 'Funder', shvft_team: 'Grow4mation team', other: 'Other' };
 export const ORG_TYPE = { charity: 'Charity', cic: 'CIC', company: 'Company', local_authority: 'Local authority', nhs_body: 'NHS body',
   school_college: 'School or college', statutory_service: 'Statutory service', youth_voice_body: 'Youth voice body', funder: 'Funder', other: 'Other' };

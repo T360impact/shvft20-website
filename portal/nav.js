@@ -17,21 +17,22 @@ export const PAGES = {
   shared: { label: 'Shared with us', icon: 'home', mod: 'brand', roles: ['associate'] },
   setup: { label: 'Set-up checklist', icon: 'requirements', mod: 'brand', roles: ['lead'] },
   hub: { label: 'Summary', icon: 'partners', mod: 'governance', roles: 'all' },
+  // Partners sign their partner agreement here.
   agreements: { label: 'Agreements', icon: 'governance', mod: 'governance', roles: ['lead', 'accountable_body', 'partner_manager', 'funder_observer'] },
   // Electronic signing: everyone, since anyone can be asked to sign or acknowledge a policy. Each sees only what row level security lets them.
   signing: { label: 'Signing', icon: 'submitted', mod: 'governance', roles: 'all' },
-  targets: { label: 'Targets and budget', icon: 'finance', mod: 'finance', roles: ['lead', 'accountable_body', 'partner_manager', 'org_admin', 'finance'] },
+  targets: { label: 'Targets and budget', icon: 'finance', mod: 'finance', roles: ['lead', 'accountable_body', 'org_admin', 'finance'] },
   progress: { label: 'Progress', icon: 'outcomes', mod: 'delivery', roles: ['lead', 'accountable_body', 'partner_manager', 'org_admin', 'reporting'] },
-  programmes: { label: 'Programmes', icon: 'sessions', mod: 'delivery', roles: ['lead'] },
+  programmes: { label: 'Programmes', icon: 'sessions', mod: 'delivery', roles: ['lead', 'accountable_body', 'partner_manager', 'org_admin', 'reporting', 'hub_worker'] },
   uploads: { label: 'Weekly figures', icon: 'spreadsheet', mod: 'delivery', roles: ['lead', 'accountable_body', 'partner_manager', 'org_admin', 'reporting'] },
   reporting: { label: 'Reporting', icon: 'requirements', mod: 'delivery', roles: ['lead', 'accountable_body', 'partner_manager', 'org_admin', 'reporting'] },
   profile: { label: 'Our profile', icon: 'partners', mod: 'governance', roles: ['lead', 'accountable_body', 'partner_manager', 'org_admin', 'finance', 'reporting', 'hub_worker', 'associate'] },
   organisations: { label: 'Organisations', icon: 'partners', mod: 'governance', roles: ['lead'] },
   compliance: { label: 'Compliance', icon: 'compliance', mod: 'compliance', roles: ['lead', 'accountable_body'] },
   // The DBS register: everyone for the lead team, own people for an organisation's admin or safeguarding contact.
-  dbs: { label: 'DBS checks', icon: 'safeguarding', mod: 'compliance', roles: ['lead', 'accountable_body', 'partner_manager', 'org_admin', 'safeguarding'] },
+  dbs: { label: 'DBS checks', icon: 'safeguarding', mod: 'compliance', roles: ['lead', 'accountable_body', 'org_admin', 'safeguarding'] },
   returns: { label: 'Returns', icon: 'returns', mod: 'compliance', roles: ['lead', 'accountable_body', 'partner_manager', 'funder_observer'] },
-  risks: { label: 'Risks', icon: 'safeguarding', mod: 'compliance', roles: ['lead', 'accountable_body', 'partner_manager', 'hub_worker'] },
+  risks: { label: 'Risks', icon: 'safeguarding', mod: 'compliance', roles: ['lead', 'accountable_body'] },
   team: { label: 'People', icon: 'people', mod: 'governance', roles: ['lead'] },
   // The lead team's private area: its own sidebar group.
   lw: { label: 'Lead Workspace', icon: 'governance', mod: 'brand', roles: 'lw' },

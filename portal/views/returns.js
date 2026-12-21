@@ -40,7 +40,7 @@ export default async function returns(ctx, el, [returnId]) {
     <div class="page-head"><div><span class="eyebrow m-compliance">${raw(icon('returns', 16))}Returns</span><h1>Monthly returns</h1>
       <p>${ctx.role === 'funder_observer' ? 'Returns the consortium lead has approved.' : 'One return per partner a month, with numbers taken from your confirmed weekly uploads.'}</p></div>
       ${ctx.seesAll || ctx.role === 'funder_observer' ? html`<div class="btns"><button class="btn secondary" id="export">${raw(icon('download', 18))}Export</button></div>` : ''}</div>
-    ${ctx.manages && queue.length ? html`<section class="panel m-compliance" style="margin-bottom:24px"><h2>${raw(icon('submitted', 20))}Waiting for your review (${queue.length})</h2>${table(queue, true)}</section>` : ''}
+    ${ctx.seesAll && queue.length ? html`<section class="panel m-compliance" style="margin-bottom:24px"><h2>${raw(icon('submitted', 20))}Waiting for your review (${queue.length})</h2>${table(queue, true)}</section>` : ''}
     ${canDraft ? html`<section class="panel m-compliance" style="margin-bottom:24px"><header><h2>${raw(icon('returns', 20))}${ctx.orgName}'s returns</h2></header>
       <form class="form" id="start" style="margin-top:12px"><div class="fields">
         <label class="f">Month<input type="month" name="month" value="${lastMonth()}" required></label></div>
@@ -161,7 +161,7 @@ async function detail(ctx, el, id) {
         <dt>Submitted</dt><dd>${fmtDateTime(r.submitted_at) || '–'}</dd>
         ${r.reviewed_at ? html`<dt>Reviewed</dt><dd>${fmtDateTime(r.reviewed_at)}${r.review_note ? html`<br><span class="muted">${r.review_note}</span>` : ''}</dd>` : ''}
       </dl></section>`}
-    ${ctx.manages && r.status === 'submitted' ? html`<section class="panel m-compliance"><h2>${raw(icon('approved', 20))}Review</h2>
+    ${ctx.seesAll && r.status === 'submitted' ? html`<section class="panel m-compliance"><h2>${raw(icon('approved', 20))}Review</h2>
       <p class="helper">Amber means a conversation; a second amber or any red opens an improvement plan.</p>
       <form class="form" id="review" style="margin-top:12px">
         <fieldset><legend>Rating</legend><div class="checks">

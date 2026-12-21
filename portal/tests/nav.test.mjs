@@ -41,7 +41,9 @@ test('every page someone could reach before is still reachable after the regroup
     for (const [role, extra = [], o = {}] of PEOPLE) {
       const ctx = ctxFor(role, extra, stage, o);
       const now = reachable(ctx);
-      for (const key of oldVisible(ctx)) assert.ok(now.has(key), `${role}+${extra.join('+')} in a ${stage} workspace can no longer reach "${key}"`);
+      // 21 December 2026: delivery partners' menu was simplified on purpose (three levels of access).
+      const dropped = ['partner_manager', 'hub_worker'].includes(role) ? ['targets', 'risks', 'dbs', 'bid'] : [];
+      for (const key of oldVisible(ctx)) if (!dropped.includes(key) || allowed(key, ctx)) assert.ok(now.has(key), `${role}+${extra.join('+')} in a ${stage} workspace can no longer reach "${key}"`);
     }
   }
 });
@@ -54,7 +56,8 @@ test('nobody gains a page they could not open before (apart from the new ones)',
       const before = new Set(oldVisible(ctx));
       // Signing (5 November 2026) is open to everyone: anyone can be asked to sign.
       for (const key of reachable(ctx)) if (key !== 'lw' && key !== 'dbs' && key !== 'signing' && !NEW.includes(key) && !(key === 'organisations' && stage === 'bid')) assert.ok(before.has(key), `${role} in ${stage} newly reaches "${key}"`);
-      for (const key of NEW) if (reachable(ctx).has(key)) assert.ok(role === 'lead' || o.isAdmin, `${role} must not reach ${key}`);
+      if (reachable(ctx).has('setup')) assert.ok(role === 'lead' || o.isAdmin, `${role} must not reach setup`);
+      if (reachable(ctx).has('programmes')) assert.ok(!['funder_observer', 'youth_voice', 'associate'].includes(role), `${role} must not reach programmes`);
     }
   }
 });
@@ -95,10 +98,21 @@ test('pages that became tabs keep their own routes', () => {
   assert.ok(allowed('progress', ctxFor('partner_manager')) && allowed('team', ctxFor('lead')));
 });
 
-test('the DBS register: the lead team and organisation admins in a live workspace, never funders, youth voice, hub workers or associates', () => {
-  const yes = [['lead'], ['accountable_body'], ['partner_manager'], ['hub_worker', ['org_admin']], ['hub_worker', ['safeguarding']], ['platform_admin', [], { isAdmin: true, orgId: null }]];
-  const no = [['hub_worker'], ['hub_worker', ['reporting']], ['funder_observer'], ['youth_voice'], ['associate'], ['associate', ['org_admin']]];
+test('the DBS register: the lead team and organisation admins in a live workspace, never funders, youth voice, hub workers, associates or a plain partner manager', () => {
+  const yes = [['lead'], ['accountable_body'], ['partner_manager', ['safeguarding']], ['hub_worker', ['org_admin']], ['hub_worker', ['safeguarding']], ['platform_admin', [], { isAdmin: true, orgId: null }]];
+  const no = [['partner_manager'], ['partner_manager', ['reporting']], ['hub_worker'], ['hub_worker', ['reporting']], ['funder_observer'], ['youth_voice'], ['associate'], ['associate', ['org_admin']]];
   for (const [role, extra = [], o = {}] of yes) assert.ok(reachable(ctxFor(role, extra, 'live', o)).has('dbs'), `${role}+${extra.join('+')} should reach the DBS register`);
   for (const [role, extra = [], o = {}] of no) assert.ok(!allowed('dbs', ctxFor(role, extra, 'live', o)), `${role}+${extra.join('+')} must not open the DBS register`);
   assert.ok(!allowed('dbs', ctxFor('lead', [], 'bid')), 'a bid workspace has no DBS register');
+});
+
+test('three levels: Grow4mation sets up, the consortium lead oversees, a delivery partner gets a simple menu', () => {
+  const partner = reachable(ctxFor('partner_manager', ['reporting'], 'live'));
+  for (const k of ['dashboard', 'hub', 'mine', 'programmes', 'uploads', 'reporting', 'returns', 'signing']) assert.ok(partner.has(k), `a delivery partner should reach ${k}`);
+  for (const k of ['setup', 'organisations', 'team', 'compliance', 'risks', 'targets', 'dbs', 'master']) assert.ok(!partner.has(k), `a delivery partner must not reach ${k}`);
+  const lead = reachable(ctxFor('accountable_body', [], 'live'));
+  for (const k of ['dashboard', 'hub', 'programmes', 'uploads', 'reporting', 'returns', 'risks', 'compliance', 'agreements']) assert.ok(lead.has(k), `the consortium lead should reach ${k}`);
+  for (const k of ['setup', 'organisations', 'team']) assert.ok(!lead.has(k), `the consortium lead must not reach ${k}`);
+  for (const k of ['setup', 'organisations', 'team', 'programmes']) assert.ok(allowed(k, ctxFor('lead', [], 'live')), `Grow4mation should reach ${k}`);
+  assert.ok(allowed('targets', ctxFor('partner_manager', ['finance'], 'live')), 'a partner\'s finance person sees their budget');
 });

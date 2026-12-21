@@ -6,7 +6,7 @@
 // sites, key dates, outcomes and details.
 import { db, html, raw, render, $, $$, formData, toast, act, must, icon, pill, emptyState, openFile, openDrawer, headline, fmtDate, fmtDateTime, fmtNum, KIND_LABEL, ROLE_LABEL, today } from '../lib.js';
 import { initials, ring } from '../charts.js';
-import { adminCall, SUGGEST } from './team.js';
+import { adminCall, SUGGEST, RELATIONSHIP } from './team.js';
 
 // Key contact: a person with a portal login at the organisation, or the
 // organisation's own recorded contact for someone who isn't on the portal
@@ -15,6 +15,24 @@ import { adminCall, SUGGEST } from './team.js';
 const ORG_CONTACT = '__org';
 const NEW_CONTACT = '__new';
 export const profileId = (v) => (v && !v.startsWith('__') ? v : null);
+// What each relationship gives its people, in a line.
+const ACCESS_NOTE = {
+  shvft_team: 'Full Grow4mation access: set-up, settings, targets and every partner.',
+  lead_organisation: 'Consortium lead: sees the whole programme, reviews returns, chases partners and manages risks. No set-up.',
+  delivery_partner: 'Delivery partner: dashboard, summary, programmes, their weekly figures, reporting and returns.',
+  referral_partner: "Referral partner: the published summary and what's shared with them.",
+  youth_voice: "Youth voice: the published summary and the dashboard's totals.",
+  funder: 'Funder: what you publish to the funder.',
+};
+const accessNote = (rel) => ACCESS_NOTE[rel] || 'Access follows the roles you give each person.';
+// Access: what the organisation's people can do here. Changing it changes their access straight away.
+const accessPicker = (org) => {
+  const rel = org?.relationship || 'other';
+  const locked = rel === 'shvft_team';
+  return html`<label class="f">Access<select name="relationship" data-access ${locked ? 'disabled' : ''}>
+      ${Object.entries(RELATIONSHIP).filter(([k]) => k !== 'shvft_team' || locked).map(([k, v]) => html`<option value="${k}" ${k === rel ? 'selected' : ''}>${v}</option>`)}</select></label>
+    <p class="small muted" data-access-note>${accessNote(rel)}</p>`;
+};
 const keyContactOption = (org, selected) => (org?.contact_name
   ? html`<option value="${ORG_CONTACT}" ${selected ? 'selected' : ''}>${org.contact_name} · not on the portal yet</option>` : '');
 
@@ -436,6 +454,7 @@ async function inline(ctx, el) {
         return html`<li class="ed-card org-role" data-org="${o.id}"><div class="ed-card-head"><strong>${o.name}</strong><span>${moveBtns()}
             ${theirs.length ? '' : html`<button type="button" class="linkbtn small" data-remove-org="${o.id}">Remove</button>`}</span></div>
           <label class="f">Role<input name="role_title" maxlength="80" value="${r?.role_title || o.default_role}"></label>
+          ${accessPicker(ctx.org(o.id))}
           <div><p class="f-label">Responsibilities</p>${listEditor(`resp-${o.id}`, r?.responsibilities || [], { limit: 5, add: 'Add a responsibility' })}</div>
           <label class="f">Key contact<select name="key_contact" data-key-contact><option value="">None</option>
             ${theirs.map((m) => html`<option value="${m.user_id}" ${r?.key_contact_profile_id === m.user_id ? 'selected' : ''}>${nameOf(m.user_id)} · ${ROLE_LABEL[m.role] || m.role}</option>`)}
@@ -445,7 +464,8 @@ async function inline(ctx, el) {
             <label class="f">Name<input name="kc_name" maxlength="120"></label>
             <label class="f">Email<input type="email" name="kc_email" maxlength="200"></label>
             <label class="f">Phone (optional)<input type="tel" name="kc_phone" maxlength="40"></label>
-            <p class="small muted">They'll be emailed an invitation to this project only, as part of ${o.name}.</p>
+            <p class="small muted">They'll be emailed an invitation to this project only, as part of ${o.name}. ${accessNote(ctx.org(o.id)?.relationship)}</p>
+            ${ctx.org(o.id)?.relationship === 'shvft_team' ? html`<label class="check"><input type="checkbox" name="kc_full"> Yes, give them full Grow4mation access</label>` : ''}
             <div class="btns"><button type="button" class="btn secondary" data-save-contact>Add and invite</button>
               <button type="button" class="linkbtn small" data-cancel-contact>Cancel</button></div></div></li>`;
       })}</ul>
@@ -502,6 +522,18 @@ async function inline(ctx, el) {
 
   const form = $('#inline');
   const again = () => inline(ctx, el);
+  // Access: saved straight away, and the organisation's people move with it.
+  $$('[data-access]', form).forEach((sel) => {
+    const org = ctx.org(sel.closest('li').dataset.org);
+    sel.addEventListener('change', () => act(null, async () => {
+      const prev = org.relationship;
+      const { error } = await db.rpc('set_relationship', { p_org: org.id, p_relationship: sel.value });
+      if (error) { sel.value = prev; throw error; }
+      org.relationship = sel.value;
+      $('[data-access-note]', sel.closest('li')).textContent = accessNote(sel.value);
+      toast(`${org.name} is now ${RELATIONSHIP[sel.value].toLowerCase()}. Its people's access has changed to match.`);
+    }));
+  });
   // "+ Add a key contact": one step records them on the organisation and
   // invites them to this project only, with the roles its relationship suggests.
   $$('[data-key-contact]', form).forEach((sel) => {
@@ -521,6 +553,7 @@ async function inline(ctx, el) {
       if (!name) throw new Error('Add their name.');
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Add a valid email address.');
       const org = ctx.org(li.dataset.org);
+      if (org?.relationship === 'shvft_team' && !$('[name=kc_full]', box)?.checked) throw new Error("This is Grow4mation's own card. Tick to give them full access, or add them to a partner instead.");
       must(await db.from('organisations').update({ contact_name: name, contact_email: email, contact_phone: val('kc_phone') || null }).eq('id', li.dataset.org));
       Object.assign(org || {}, { contact_name: name, contact_email: email });
       $(`option[value="${ORG_CONTACT}"]`, sel)?.remove();

@@ -15,8 +15,8 @@ export const db = createClient(SUPABASE_URL, SUPABASE_KEY, {
 
 export const ROLE_LABEL = {
   platform_admin: 'Platform administrator',
-  lead: 'Consortium lead (Grow4mation)',
-  accountable_body: 'Lead organisation (accountable body)',
+  lead: 'Grow4mation (programme manager)',
+  accountable_body: 'Consortium lead',
   partner_manager: 'Delivery partner manager',
   hub_worker: 'Hub or session worker',
   funder_observer: 'Funder observer',
