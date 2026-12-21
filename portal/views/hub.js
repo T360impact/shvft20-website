@@ -445,8 +445,8 @@ async function inline(ctx, el) {
             <label class="f">Name<input name="kc_name" maxlength="120"></label>
             <label class="f">Email<input type="email" name="kc_email" maxlength="200"></label>
             <label class="f">Phone (optional)<input type="tel" name="kc_phone" maxlength="40"></label>
-            <label class="check"><input type="checkbox" name="kc_invite" checked> Email them an invitation to the portal for ${o.name}</label>
-            <div class="btns"><button type="button" class="btn secondary" data-save-contact>Save key contact</button>
+            <p class="small muted">They'll be emailed an invitation to this project only, as part of ${o.name}.</p>
+            <div class="btns"><button type="button" class="btn secondary" data-save-contact>Add and invite</button>
               <button type="button" class="linkbtn small" data-cancel-contact>Cancel</button></div></div></li>`;
       })}</ul>
       <details class="add" style="margin-top:16px"><summary>${raw(icon('add', 18))}Add a partner</summary>
@@ -502,8 +502,8 @@ async function inline(ctx, el) {
 
   const form = $('#inline');
   const again = () => inline(ctx, el);
-  // "+ Add a key contact": record them on the organisation and, if ticked,
-  // invite them to the portal with the roles its relationship suggests.
+  // "+ Add a key contact": one step records them on the organisation and
+  // invites them to this project only, with the roles its relationship suggests.
   $$('[data-key-contact]', form).forEach((sel) => {
     let before = sel.value === NEW_CONTACT ? '' : sel.value;
     sel.addEventListener('change', () => {
@@ -529,11 +529,11 @@ async function inline(ctx, el) {
       before = ORG_CONTACT;
       box.hidden = true;
       let note = `${name} is the key contact for ${org?.name || 'this organisation'}.`;
-      if ($('[name=kc_invite]', box).checked) {
+      {
         const inv = must(await db.rpc('create_invitation', { p_consortium: c.id, p_organisation: li.dataset.org, p_email: email, p_full_name: name,
           p_roles: SUGGEST[org?.relationship]?.tick || ['partner_manager'], p_job_title: null, p_message: null }));
         const res = await adminCall({ action: 'send_invite', consortium_id: c.id, invitation_id: inv.id, token: inv.token });
-        note += res.sent ? ' Invitation emailed.' : ' The invitation wasn\'t emailed; resend it from Organisations and people.';
+        note += res.sent ? ' Invitation to this project emailed.' : ' The invitation wasn\'t emailed; resend it from Organisations and people.';
       }
       toast(note);
     }));
