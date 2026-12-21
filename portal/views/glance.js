@@ -3,7 +3,8 @@
 // bars, and each partner in one line. Everything else is one click away on
 // the full dashboard. Figures come from consortium_progress() (counts only)
 // and dashboard_extras().
-import { db, html, render, must, fmtNum, fmtDate, headline as shortLabel } from '../lib.js';
+import { db, html, render, must, fmtNum, fmtDate, fmtMonth, headline as shortLabel } from '../lib.js';
+import { allowed } from '../nav.js';
 import { percentOf } from '../calc.js';
 import hub from './hub.js';
 import { bindEditDetails } from './details.js';
@@ -11,7 +12,7 @@ import { bindEditDetails } from './details.js';
 const isPct = (k) => k.unit === '%' || k.measure === 'targeted_pct';
 const fromReports = (p) => p.reported?.any && !p.totals.reached && !p.totals.sessions && !p.totals.attendances;
 const figure = (p, k) => (fromReports(p) ? p.reported?.[k] : p.totals?.[k]);
-const TONE = { green: 'On track', amber: 'A little behind', red: 'Behind' };
+const TONE = { green: 'On track', amber: 'Just under', red: 'Behind' };
 
 export default async function glance(ctx, el) {
   const c = ctx.consortium;
@@ -46,23 +47,42 @@ export default async function glance(ctx, el) {
       <div class="g-bar-top"><span class="g-bar-name" title="${k.label}">${shortLabel(k.label, 10)}</span>
         <span class="g-bar-val">${started(k) ? html`<strong>${fmtNum(k.actual)}${isPct(k) ? '%' : ''}</strong> of ${fmtNum(k.target)}${isPct(k) ? '%' : ''}` : html`Target ${fmtNum(k.target)}${isPct(k) ? '%' : ''}`}</span></div>
       <span class="g-track"><span class="g-fill tone-${tone}" style="width:${s}%"></span></span>
-      <span class="g-state small">${started(k) ? `${s}% · ${TONE[k.rag] || 'Reported'}` : 'Reporting starts soon'}</span></li>`;
+      <span class="g-state small">${started(k) ? `${s}% of target` : 'Reporting starts soon'}<span class="g-word tone-${tone}">${started(k) ? TONE[k.rag] || 'Reported' : 'Not started'}</span></span></li>`;
   };
+
+  // Needs you: what someone has to act on, most urgent first, each with one button.
+  const go = (k) => `#/c/${c.id}/${k}`;
+  const needs = [
+    ...(x.returns_due || []).filter((r) => r.overdue).map((r) => ({ tone: 'red', text: `${r.organisation}: ${fmtMonth(r.period)} return is late`, btn: 'Open', href: go('returns') })),
+    ...(ret.awaiting_review ? [{ tone: 'blue', text: `${ret.awaiting_review} monthly return${ret.awaiting_review === 1 ? ' is' : 's are'} waiting for your review`, btn: 'Review', href: go('returns') }] : []),
+    ...(x.risk_actions?.overdue ? [{ tone: 'red', text: `${x.risk_actions.overdue} risk action${x.risk_actions.overdue === 1 ? ' is' : 's are'} overdue`, btn: 'Open', href: go('risks') }] : []),
+    ...(x.returns_due || []).filter((r) => !r.overdue).map((r) => ({ tone: 'amber', text: `${r.organisation}: ${fmtMonth(r.period)} return due ${fmtDate(r.due_on)}`, btn: 'Open', href: go('returns') })),
+    ...(x.compliance || []).map((d) => ({ tone: 'amber', text: `${d.organisation}: ${d.title} expires ${fmtDate(d.expires_on)}`, btn: 'Open', href: go('compliance') })),
+  ];
+  const moreHref = allowed('master', ctx) ? go('master') : go('returns');
+  const share = reporting ? onTrack / reporting : null;
+  const status = share === null ? 'Getting started' : share >= 0.75 ? 'On track' : share >= 0.5 ? 'Mostly on track' : 'Behind on some targets';
+  const statusTone = share === null ? 'grey' : share >= 0.75 ? 'green' : share >= 0.5 ? 'amber' : 'red';
+  const needLine = needs.length ? `${needs.length} thing${needs.length === 1 ? ' needs' : 's need'} you` : 'Nothing needs you today';
 
   render(el, html`
     <section class="g-hero">
-      <span class="eyebrow">Dashboard</span><h1>${c.name}</h1>
+      <span class="eyebrow">Dashboard${t.month && t.months ? ` · Month ${t.month} of ${t.months}` : ''}</span><h1>${c.name}</h1>
+      <p class="g-say"><span class="g-dot tone-${statusTone}"></span><strong>${status}.</strong> ${needLine}.</p>
       ${c.funder || c.programme ? html`<p class="meta-line" style="margin:-8px 0 12px">${[c.funder, c.programme].filter(Boolean).join(' · ')}</p>` : ''}
       ${t.months ? html`<div class="g-clock"><strong>${t.month ? `Month ${t.month} of ${t.months}` : `Starts ${fmtDate(t.start)}`}</strong>
         <span class="g-track"><span class="g-fill tone-brand" style="width:${Math.min(100, (100 * (t.month || 0)) / t.months)}%"></span></span>
         <span class="small muted">${fmtDate(t.start)} to ${fmtDate(t.end)}</span></div>` : ''}
     </section>
 
+    ${needs.length ? html`<section class="panel g-needs"><header><h2>Needs you</h2>${needs.length > 3 ? html`<a class="small" href="${moreHref}">See all ${needs.length}</a>` : ''}</header>
+      <ul>${needs.slice(0, 3).map((n) => html`<li><span class="g-dot tone-${n.tone}"></span><span class="g-need-text">${n.text}</span><a class="btn secondary small" href="${n.href}">${n.btn}</a></li>`)}</ul></section>` : ''}
+
     <section class="g-bigs">
-      ${big(fmtNum(figure(p, 'reached') || 0), 'Young people reached')}
-      ${big(fmtNum(figure(p, 'sessions') || 0), 'Sessions delivered')}
-      ${big(fmtNum(figure(p, 'attendances') || 0), 'Attendances')}
-      ${big(main.length ? `${onTrack} of ${main.length}` : '–', 'Targets on track', main.length && !reporting ? 'Reporting starts soon' : '')}
+      ${big(fmtNum(figure(p, 'reached') || 0), 'Young people reached', 'Since the programme began')}
+      ${big(fmtNum(figure(p, 'sessions') || 0), 'Sessions delivered', 'Across every partner')}
+      ${big(fmtNum(figure(p, 'attendances') || 0), 'Attendances', 'Every visit counted once')}
+      ${big(main.length ? `${onTrack} of ${main.length}` : '–', 'Targets on track', main.length && !reporting ? 'Reporting starts soon' : main.length ? 'This year' : '')}
     </section>
 
     <section class="panel g-panel"><header><h2>How we're doing</h2><a class="small" href="#/c/${c.id}/dashboard">See every target</a></header>

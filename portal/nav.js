@@ -99,7 +99,7 @@ const LIVE_MENU = {
 const FALLBACK = { signing: 'agreements', progress: 'returns', reporting: 'returns' };
 
 // The menu items this person sees, each with the tabs they may open.
-function menu(ctx) {
+export function menu(ctx) {
   // A bid workspace: only Partners has tabs (its organisations and people).
   /** @type {[string, string, string, string[][]][]} */
   const items = ctx.consortium.stage === 'live' ? LIVE_MENU[level(ctx)] : [['organisations', 'Partners', 'partners', [['organisations', 'Organisations'], ['team', 'People']]]];

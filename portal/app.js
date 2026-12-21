@@ -2,7 +2,7 @@
 // router. Each screen lives in views/ and receives a context describing the
 // consortium and the signed-in person's role in it.
 import { db, html, render, raw, $, $$, formData, toast, errorText, act, must, icon, pill, statusPill } from './lib.js';
-import { PD_ROLES, PAGES, allowed, sidebar, tabsFor, parentOf, landing, isConvenor as convenorOf } from './nav.js';
+import { PD_ROLES, PAGES, allowed, sidebar, menu, tabsFor, parentOf, landing, isConvenor as convenorOf } from './nav.js';
 import homePage from './views/home.js';
 import hub from './views/hub.js';
 import agreements from './views/agreements.js';
@@ -404,7 +404,7 @@ function shell(ctx, active) {
   const current = parentOf(active, ctx);
   const lwSub = active === 'lw' ? `lw/${location.hash.split('/')[4] || 'week'}` : '';
   const isOn = (i) => i.key === current || i.key === lwSub;
-  const link = (i, short) => html`<a href="${i.href}" class="m-${i.mod}" ${raw(isOn(i) ? 'aria-current="page"' : '')}>${raw(icon(i.icon, 20))}<span>${short ? i.label.split(' ')[0] : i.label}</span></a>`;
+  const link = (i, short) => html`<a href="${i.href}" class="m-${i.mod}" data-menu="${i.key}" ${raw(isOn(i) ? 'aria-current="page"' : '')}>${raw(icon(i.icon, 20))}<span>${short ? i.label.split(' ')[0] : i.label}</span></a>`;
   const mine = [...new Map(state.memberships.map((m) => [m.consortium_id, m])).values()];
   const switcher = mine.length > 1 || !mine.some((m) => m.consortium_id === c.id) ? html`<label class="ws-switch"><span class="sr-only">Switch workspace</span>
     <select id="ws-switch">${[...(mine.some((m) => m.consortium_id === c.id) ? [] : [{ consortium_id: c.id, consortia: { name: c.name } }]), ...mine].map((m) => html`<option value="${m.consortium_id}" ${m.consortium_id === c.id ? 'selected' : ''}>${m.consortia?.name}</option>`)}</select></label>` : '';
@@ -452,10 +452,31 @@ function shell(ctx, active) {
   sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.closest('a, [data-close-sheet]')) sheet.close(); });
   // Pages shown together (the Dashboard's tiers, Summary and the programme, ...) get tabs.
   const main = $('#main');
+  menuCounts(ctx);
   const tabsHere = tabsFor(active, ctx);
   if (!tabsHere.length) return main;
   render(main, html`<nav class="page-tabs" aria-label="${PAGES[current]?.label || ''}">${tabsHere.map((t) => html`<a href="${t.href}" ${raw(t.key === active ? 'aria-current="page"' : '')}>${t.label}</a>`)}</nav><div id="tab-body"></div>`);
   return $('#tab-body');
+}
+
+// A small count beside the menu item that holds Monthly returns: returns
+// waiting for review (Grow4mation and the consortium lead) or this
+// organisation's late ones (partners). Fetched at most once a minute.
+const counts = { id: null, at: 0, n: 0 };
+async function menuCounts(ctx) {
+  if (!allowed('returns', ctx) || ctx.role === 'funder_observer') return;
+  const c = ctx.consortium;
+  if (counts.id !== c.id || Date.now() - counts.at > 60000) {
+    const { data: x } = await db.rpc('dashboard_extras', { p_consortium: c.id });
+    if (!x) return;
+    counts.id = c.id; counts.at = Date.now();
+    counts.n = ctx.seesAll ? Number(x.returns?.awaiting_review || 0) : (x.returns_due || []).filter((r) => r.overdue).length;
+  }
+  const owner = menu(ctx).find((m) => m.tabs.some(([k]) => k === 'returns'));
+  const a = owner && document.querySelector(`.side [data-menu="${owner.key}"]`);
+  if (!a || !counts.n) return;
+  a.querySelector('.count')?.remove();
+  a.insertAdjacentHTML('beforeend', `<span class="count" title="${ctx.seesAll ? 'Returns to review' : 'Late returns'}">${counts.n}</span>`);
 }
 
 async function home() {

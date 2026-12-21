@@ -1759,3 +1759,88 @@ fieldset.fga-q[disabled] { opacity: .55; }
 .part-two .page-head h1 { font-size: 24px; }
 
 .linkbtn.danger-link { color: var(--red, #b42318); }
+
+/* ==================================================================
+   Calm cards (Dec 2026). One card style on every page: white cards on a
+   soft page, no borders or coloured stripes, generous space, light
+   table heads, colour only where it means something (status). Same
+   content as before; this layer only changes how it looks.
+   ================================================================== */
+:root {
+  --calm-page: #f3f3f0;
+  --calm-card: #ffffff;
+  --calm-line: #ecece8;
+  --calm-radius: 20px;
+  --calm-shadow: 0 1px 2px rgba(17, 26, 44, .04), 0 4px 16px rgba(17, 26, 44, .04);
+}
+:root[data-theme="dark"] { --calm-page: #0f1522; --calm-card: #161e2e; --calm-line: #222b3d; --calm-shadow: none; }
+
+body, .main, main { background: var(--calm-page); }
+
+/* Every card */
+.panel, .dcard, .stat, .theme-panel, .clock, .ed-card {
+  background: var(--calm-card); border: 0; border-radius: var(--calm-radius);
+  box-shadow: var(--calm-shadow); padding: 28px;
+}
+.panel[class*="m-"] { border-top: 0; }
+.dcard.bare { background: none; box-shadow: none; padding: 0; }
+.dcard.lead-only { border: 1px dashed var(--calm-line); box-shadow: none; }
+.panel > h2, .panel header h2, .dcard-head h2 { font-size: 17px; font-weight: 600; letter-spacing: -.005em; }
+.panel > h2 .icon, .panel header h2 .icon { color: var(--text-2); }
+.panel + .panel, .grid2 + .panel, .panel + .grid2, .grid2 + .grid2 { margin-top: 20px; }
+/* Cards inside cards stay flat. */
+.panel .panel, .dcard .panel, .panel .dcard { box-shadow: none; background: var(--surface-muted); border-radius: 14px; }
+
+/* Page heads: big, light, quiet eyebrow */
+.page-head h1, .g-hero h1 { font-size: 34px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
+.eyebrow { color: var(--text-2); font-weight: 500; letter-spacing: .01em; }
+.eyebrow .icon { display: none; }
+
+/* Tables: light heads, hairlines, roomy rows */
+table:not(.matrix) thead th { background: none; color: var(--text-2); font-weight: 500; font-size: 12px; padding: 10px 12px; border-bottom: 1px solid var(--calm-line); border-radius: 0; }
+table:not(.matrix) thead th:first-child, table:not(.matrix) thead th:last-child { border-radius: 0; }
+td { border-color: var(--calm-line); }
+tbody td { padding-top: 14px; padding-bottom: 14px; }
+
+/* Controls: softer, rounder */
+.btn { border-radius: 12px; }
+.btn.small { border-radius: 10px; }
+.btn.secondary { background: var(--surface-muted); border-color: transparent; }
+.btn.secondary:hover { background: var(--brand-tint); border-color: transparent; }
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { border-radius: 12px; }
+.pill, .rag { font-weight: 500; }
+
+/* Section groups and folds */
+details.panel > summary, .section-group > summary { font-weight: 600; }
+
+/* Menu: the current page is a white rounded pill, no stripe */
+.side { background: var(--calm-page); border-right: 0; }
+.side nav a { border-radius: 12px; }
+.side nav a[aria-current="page"] { background: var(--calm-card); box-shadow: var(--calm-shadow); font-weight: 600; }
+.side nav a .icon { color: var(--text-2); }
+.side nav a[aria-current="page"] .icon { color: var(--text); }
+.side nav a .count { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--text); color: var(--calm-card); font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+
+/* Tabs along the top of a page: a quiet segmented row */
+.page-tabs { gap: 4px; border-bottom: 0; background: var(--calm-line); padding: 4px; border-radius: 14px; width: fit-content; max-width: 100%; overflow-x: auto; margin-bottom: 28px; }
+.page-tabs a { border: 0; border-radius: 10px; padding: 8px 14px; white-space: nowrap; }
+.page-tabs a[aria-current="page"] { background: var(--calm-card); box-shadow: var(--calm-shadow); }
+
+/* Dashboard */
+.g-say { display: flex; align-items: center; gap: 10px; font-size: 18px; margin: 8px 0 20px; color: var(--text-2); }
+.g-say strong { color: var(--text); }
+.g-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--grey); }
+.g-dot.tone-green { background: var(--green); } .g-dot.tone-amber { background: var(--amber); }
+.g-dot.tone-red { background: var(--red); } .g-dot.tone-blue { background: var(--blue); }
+.g-needs ul { list-style: none; margin: 0; padding: 0; }
+.g-needs li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--calm-line); }
+.g-needs li:first-child { border-top: 0; }
+.g-needs .g-need-text { flex: 1; }
+.g-needs + .g-bigs { margin-top: 20px; }
+.g-big { background: var(--calm-card); border: 0; border-radius: var(--calm-radius); box-shadow: var(--calm-shadow); }
+.g-num { font-weight: 300; letter-spacing: -.03em; }
+.g-word { margin-left: 8px; padding: 1px 10px; border-radius: 999px; font-weight: 500; background: var(--grey-tint); color: var(--grey-text); }
+.g-word.tone-green { background: var(--green-tint); color: var(--green-text); }
+.g-word.tone-amber { background: var(--amber-tint); color: var(--amber-text); }
+.g-word.tone-red { background: var(--red-tint); color: var(--red-text); }
+.g-state { display: flex; align-items: center; justify-content: space-between; }
