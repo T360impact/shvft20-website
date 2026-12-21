@@ -87,7 +87,7 @@ enquiry?.addEventListener('submit', async e => {
     msg.textContent = 'Thank you. Your enquiry has been sent and we will be in touch soon.';
     msg.classList.add('ok');
   } catch {
-    msg.textContent = 'Sorry, that did not send. Please email us at hello@grow4mation.com.';
+    msg.textContent = 'Sorry, that did not send. Please email us at info@grow4mation.com.';
     msg.classList.add('err');
   } finally {
     button.disabled = false;
