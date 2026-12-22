@@ -5,6 +5,7 @@
 // On the staging branch the portal and funding gap tool use the staging
 // Supabase project, and search engines are turned away.
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
 import process from 'node:process';
 
@@ -40,6 +41,19 @@ export const ENVIRONMENT = 'staging';
     writeFileSync(file, s);
   }
 }
+
+// The portal's version: a fingerprint of its files, so it only changes when the
+// portal does. An open tab compares its own with version.json (portal/version.js).
+/** @param {string} dir @returns {string[]} */
+const files = (dir) => readdirSync(dir).sort().flatMap((n) => (statSync(join(dir, n)).isDirectory() ? files(join(dir, n)) : [join(dir, n)]));
+const hash = createHash('sha256');
+for (const f of files(join(OUT, 'portal'))) hash.update(relative(OUT, f)).update('\0').update(readFileSync(f)).update('\0');
+const version = hash.digest('hex').slice(0, 16);
+const page = join(OUT, 'portal/index.html');
+const stamped = readFileSync(page, 'utf8').replace('<meta name="portal-version" content="">', `<meta name="portal-version" content="${version}">`);
+if (!stamped.includes(version)) throw new Error('build: portal/index.html has no portal-version to fill in');
+writeFileSync(page, stamped);
+writeFileSync(join(OUT, 'portal/version.json'), `${JSON.stringify({ version })}\n`);
 
 if (!existsSync(join(OUT, 'index.html'))) throw new Error('build: dist/index.html is missing');
 console.log(`Built dist/ for ${STAGING ? 'staging' : 'production'}.`);

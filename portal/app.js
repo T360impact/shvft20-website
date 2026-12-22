@@ -34,6 +34,7 @@ import programmes from './views/programmes.js';
 import setup from './views/setup.js';
 import wizard from './views/wizard.js';
 import dbs, { dbsBanner, myDbsCard } from './views/dbs.js';
+import { watchVersion } from './version.js';
 import { unreadCount, openNotifications, notifIcon } from './views/notifications.js';
 
 const app = $('#app');
@@ -588,6 +589,7 @@ async function route() {
 }
 
 window.addEventListener('hashchange', route);
+watchVersion();
 // Signed out elsewhere (another tab, or the session expired).
 db.auth.onAuthStateChange((event) => {
   if (event === 'SIGNED_OUT' && state.ready) {

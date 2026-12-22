@@ -467,6 +467,10 @@ code.secret { display: block; font-size: 13px; word-break: break-all; background
 .toast { position: fixed; left: 50%; bottom: calc(var(--s5) + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 140%); background: var(--text); color: var(--surface); padding: var(--s3) var(--s4); border-radius: var(--radius-card); max-width: min(92vw, 520px); box-shadow: var(--shadow-card); transition: transform .2s; z-index: 80; font-size: 14px; }
 .toast:not(.show) { visibility: hidden; transition: transform .2s, visibility 0s .2s; }
 .toast.show { transform: translate(-50%, 0); }
+/* "There's a new version": at the top, clear of the toast and the phone's tab bar. */
+.new-version { position: fixed; top: calc(var(--s4) + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 80; width: max-content; max-width: min(92vw, 600px); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); padding: var(--s4); background: var(--surface); color: var(--text); border: 1px solid var(--card-line); border-radius: var(--radius-card); box-shadow: 0 12px 40px rgb(17 26 44 / .18); }
+.new-version p { margin: 0; display: grid; gap: 2px; font-size: 14px; }
+.new-version .btns { flex-wrap: nowrap; }
 .toast.error { background: var(--red); color: var(--on-status); }
 @media (max-width: 899px) { .toast { bottom: calc(var(--tabbar-h) + var(--s3) + env(safe-area-inset-bottom, 0px)); } }
 .link-box { display: grid; gap: var(--s2); background: var(--blue-tint); color: var(--blue-text); border-radius: var(--radius-card); padding: var(--s3) var(--s4); }
