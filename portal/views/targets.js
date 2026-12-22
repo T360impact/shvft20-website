@@ -5,6 +5,7 @@
 // document version shows what changed before anything is replaced.
 import { db, html, render, $, $$, formData, toast, act, must, fmtDate, fmtDateTime, fmtMoney, fmtNum, statusPill, uploadFile, MEASURE_LABEL, pill, segControl, bindSegments, sectionGroup, toneBar } from '../lib.js';
 import { loadBudget, budgetView } from './budget.js';
+import { readingPanel, watchReading, loadConfirming, queriesPanel, bindQueries, partnerConfirm, myQueries, bindPartnerConfirm } from './confirming.js';
 
 const PROGRAMME_DOCS = {
   application_form: 'Application form', submitted_bid: 'Submitted bid', budget: 'Budget', delivery_model: 'Delivery model (e.g. Annex A)',
@@ -71,60 +72,61 @@ export const targetTable = (ctx, rows, showOrg) => {
 // ------------------------------------------------------------------ partner
 
 async function partnerHome(ctx, el) {
-  const [[commit, alloc], links, budget] = await Promise.all([
+  const canConfirm = ctx.role === 'partner_manager' || ctx.extraRoles.includes('org_admin');
+  const [[commit, alloc], links, budget, flags] = await Promise.all([
     current(ctx, ctx.orgId),
     db.from('commitment_organisations').select('commitments(*, commitment_organisations(organisation_id))').eq('organisation_id', ctx.orgId).then(must),
     loadBudget(ctx, ctx.orgId),
+    // The consortium lead answers every partner's flags; a partner sees its own.
+    ctx.seesAll ? loadConfirming(ctx).then((x) => x.queries)
+      : canConfirm ? db.from('target_queries').select('*').eq('organisation_id', ctx.orgId).order('created_at', { ascending: false }).limit(10).then((r) => r.data || []) : [],
   ]);
   const linked = links.map((l) => l.commitments).filter((x) => x && !x.superseded_by && !x.retired_at);
   const waiting = [...commit, ...alloc].filter((r) => !r.confirmed_by_partner_at).length;
-  const canConfirm = ctx.role === 'partner_manager' || ctx.extraRoles.includes('org_admin');
   render(el, html`
     <div class="page-head"><div><span class="eyebrow">Targets and budget</span><h1>${ctx.orgName}'s commitments</h1>
       <p class="muted">What ${ctx.orgName} is committed to deliver, and its budget, as agreed with the consortium lead.</p></div></div>
+    ${ctx.seesAll ? queriesPanel(ctx, flags) : ''}
+    ${waiting && canConfirm ? partnerConfirm(ctx, waiting) : ''}
+    ${ctx.seesAll ? '' : myQueries(flags)}
     ${linked.length ? html`<section class="panel" style="margin-bottom:20px"><h2>Outputs and outcomes ${ctx.orgName} is linked to</h2>
       <p class="muted small">Consortium targets the programme documents connect to ${ctx.orgName}, for example as the organisation that delivers them or holds the evidence.</p>
       ${targetTable(ctx, linked, false)}</section>` : ''}
     ${commit.length + alloc.length === 0 ? html`<div class="panel"><p>The lead hasn't allocated targets or budget of ${ctx.orgName}'s own yet.</p></div>` : html`
-      ${waiting ? html`<div class="banner warn" style="margin-bottom:20px"><strong>${waiting} item${waiting === 1 ? '' : 's'} to confirm.</strong>
-        ${canConfirm ? 'Check the figures below. If anything is wrong, tell the lead before confirming.' : 'Your organisation admin confirms these.'}</div>`
+      ${waiting ? (canConfirm ? '' : html`<div class="banner warn" style="margin-bottom:20px"><strong>${waiting} item${waiting === 1 ? '' : 's'} to confirm.</strong> Your organisation admin confirms these.</div>`)
       : html`<div class="banner info" style="margin-bottom:20px">Everything here is confirmed.</div>`}
       <section class="panel"><h2>Targets</h2>${targetTable(ctx, commit, false)}</section>
       <section class="panel" style="margin-top:20px"><h2>Budget</h2>${budgetView(ctx, budget)}
-        ${!alloc.length && !canConfirm && !ctx.extraRoles.includes('finance') ? html`<p class="small muted">Budgets are visible to your organisation's admin and finance roles.</p>` : ''}</section>
-      ${waiting && canConfirm ? html`<section class="panel" style="margin-top:20px"><h2>Confirm</h2>
-        <form class="form" id="confirm">
-          <label class="check"><input type="checkbox" required> I've checked these targets and budget and confirm them on behalf of ${ctx.orgName}.</label>
-          <div class="btns"><button class="btn">Confirm targets and budget</button></div></form></section>` : ''}`}`);
+        ${!alloc.length && !canConfirm && !ctx.extraRoles.includes('finance') ? html`<p class="small muted">Budgets are visible to your organisation's admin and finance roles.</p>` : ''}</section>`}`);
   bindSegments(el);
-  $('#confirm')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    act(e.submitter, async () => {
-      const n = must(await db.rpc('confirm_partner_allocation', { p_consortium: ctx.consortium.id }));
-      toast(`${n} item${n === 1 ? '' : 's'} confirmed.`); partnerHome(ctx, el);
-    });
-  });
+  const again = () => partnerHome(ctx, el);
+  bindPartnerConfirm(ctx, el, again);
+  bindQueries(el, again);
 }
 
 // --------------------------------------------------------------------- lead
 
 async function leadHome(ctx, el) {
   const c = ctx.consortium;
-  const [docs, runs, confirmations, [commit], budget] = await Promise.all([
+  const [docs, runs, confirmations, [commit], budget, { queries }] = await Promise.all([
     db.from('documents').select('*').eq('consortium_id', c.id).in('kind', Object.keys(PROGRAMME_DOCS)).order('created_at', { ascending: false }).then(must),
     db.from('extraction_runs').select('*').eq('consortium_id', c.id).order('created_at', { ascending: false }).limit(20).then(must),
     db.rpc('partner_confirmations', { p_consortium: c.id }).then(must),
     current(ctx, null),
     loadBudget(ctx, null),
+    loadConfirming(ctx),
   ]);
   // Latest version of each document: one nothing else replaces.
   const replaced = new Set(docs.map((d) => d.previous_id).filter(Boolean));
   const latest = docs.filter((d) => !replaced.has(d.id));
-  const running = runs.some((r) => r.status === 'running');
+  const reading = runs.filter((r) => r.status === 'running' && Date.now() - +new Date(r.created_at) < 600000);
+  const running = reading.length > 0;
 
   render(el, html`
     <div class="page-head"><div><span class="eyebrow">Targets and budget</span><h1>From documents to commitments</h1>
       <p class="muted">Upload the programme's documents, let the portal read every target and budget line from them, check each one against its source, then confirm. Partners confirm their own figures after that.</p></div></div>
+    ${running ? readingPanel(reading.length === 1 ? 'Reading your documents…' : `Reading ${reading.length} sets of documents…`, reading[reading.length - 1].created_at) : ''}
+    ${queriesPanel(ctx, queries)}
 
     <div class="grid2">
       <section class="panel"><h2>Programme documents</h2>
@@ -152,7 +154,6 @@ async function leadHome(ctx, el) {
             <td>${r.source_document_ids.length}</td>
             <td>${statusPill(r.status)}${r.error ? html`<br><span class="small warn-text">${r.error}</span>` : ''}</td></tr>`)}</tbody></table></div>`
         : html`<p class="empty">Nothing read yet.</p>`}
-        ${running ? html`<p class="small muted" style="margin-top:10px">Reading usually takes one to three minutes. This page updates by itself.</p>` : ''}
       </section>
     </div>
 
@@ -181,7 +182,8 @@ async function leadHome(ctx, el) {
       await ctx.reload();
     });
   });
-  if (running) setTimeout(() => { if (location.hash.endsWith('/targets')) again(); }, 6000);
+  bindQueries(el, again);
+  watchReading(reading.map((r) => r.id), el, again);
 
   $$('[data-new-version]').forEach((b) => b.addEventListener('click', () => {
     const d = latest.find((x) => x.id === b.dataset.newVersion);
@@ -217,7 +219,7 @@ async function leadHome(ctx, el) {
         try { message = (await error.context.json()).error || message; } catch { /* keep the generic message */ }
         throw new Error(message);
       }
-      toast('Reading the documents. This usually takes one to three minutes.');
+      toast('Reading the documents now.');
       again();
       return data;
     });
@@ -235,10 +237,13 @@ async function review(ctx, el, runId) {
     db.from('documents').select('id, title, storage_path, file_name').in('id', run.source_document_ids).then(must),
   ]);
   const open = run.status === 'needs_review';
+  const home = `#/c/${c.id}/${c.stage === 'live' ? 'plan' : 'targets'}`;
   el.style.maxWidth = '1600px'; // the review table needs the room
   const partners = ctx.orgs.filter((o) => ['delivery_partner', 'accountable_body', 'lead'].includes(o.kind));
   const who = (i) => (i.is_consortium_total ? TOTAL : i.is_central ? CENTRAL : i.organisation_id || '');
   const years = [1, 2, 3, 4, 5];
+  // A line the sheet gives no year for has to be given one, never guessed.
+  const noYear = (i) => (i.period !== 'lifetime' && !i.year ? html`<option value="" selected>Choose a year</option>` : '');
   // Targets grouped as the documents group them (section, then output or
   // outcome); budget lines grouped by organisation.
   const groupOf = (i) => (i.item_type === 'budget_line'
@@ -272,9 +277,9 @@ async function review(ctx, el, runId) {
       ${i.evidence ? html`<details><summary class="small">Evidence</summary><p class="small muted">${i.evidence}</p></details>` : ''}</td>
     <td class="nowrap"><input type="number" name="value" step="any" value="${i.value ?? ''}" ${dis} aria-label="Figure">${i.unit === '%' ? ' %' : ''}</td>
     <td>${i.item_type === 'target'
-      ? html`<select name="period" ${dis} aria-label="Period"><option value="lifetime" ${i.period === 'lifetime' ? 'selected' : ''}>Project lifetime</option>
+      ? html`<select name="period" ${dis} aria-label="Period">${noYear(i)}<option value="lifetime" ${i.period === 'lifetime' ? 'selected' : ''}>Project lifetime</option>
           ${years.map((y) => html`<option value="${y}" ${i.period === 'year' && i.year === y ? 'selected' : ''}>Year ${y}</option>`)}</select>`
-      : html`<select name="period" ${dis} aria-label="Year">${years.map((y) => html`<option value="${y}" ${i.year === y ? 'selected' : ''}>Year ${y}</option>`)}</select>`}</td>
+      : html`<select name="period" ${dis} aria-label="Year">${noYear(i)}${years.map((y) => html`<option value="${y}" ${i.year === y ? 'selected' : ''}>Year ${y}</option>`)}</select>`}</td>
     <td>${i.item_type === 'target'
       ? html`<select name="measure" ${dis} aria-label="Tracked as">${Object.entries(MEASURE_LABEL).map(([k, v]) => html`<option value="${k}" ${i.measure === k ? 'selected' : ''}>${k === 'other' ? 'Not tracked automatically' : v}</option>`)}</select>`
       : html`<span class="small muted">–</span>`}</td>
@@ -300,7 +305,7 @@ async function review(ctx, el, runId) {
   };
 
   render(el, html`
-    <p class="small" style="margin-bottom:10px"><a href="#/c/${c.id}/targets">← Targets and budget</a></p>
+    <p class="small" style="margin-bottom:10px"><a href="${home}">← ${c.stage === 'live' ? 'Programme' : 'Targets and budget'}</a></p>
     <div class="page-head"><div><span class="eyebrow">Review · ${fmtDateTime(run.created_at)}</span><h1>Check what was read</h1>
       <p class="muted">Every line is the document's own wording and figure, with a link to where it came from. Accept what's right, correct anything that isn't (it's then marked as edited), and reject what doesn't belong. Organisations are linked only where the document names them; tick others yourself if you know them. Confirm unlocks when every check passes.</p>
       <p style="margin-top:8px">${statusPill(run.status)}</p></div></div>
@@ -387,11 +392,12 @@ async function review(ctx, el, runId) {
     const get = (n) => tr.querySelector(`[name=${n}]`)?.value ?? '';
     const w = get('who');
     const per = get('period');
+    if (status !== 'rejected' && !per) throw new Error('Choose a year for this line first.');
     const patch = {
       label: get('label').trim() || null,
       value: get('value') === '' ? null : Number(get('value')),
       period: it.item_type === 'target' && per === 'lifetime' ? 'lifetime' : 'year',
-      year: per === 'lifetime' ? null : Number(per),
+      year: per === 'lifetime' || !per ? null : Number(per),
       is_consortium_total: w === TOTAL, is_central: w === CENTRAL,
       organisation_id: w && w !== TOTAL && w !== CENTRAL ? w : null,
     };
@@ -453,16 +459,19 @@ async function review(ctx, el, runId) {
     await refresh();
   }));
   $('#accept-all')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
+    let skipped = 0;
     for (const tr of $$('.item-row')) {
       const it = items.find((x) => x.id === tr.dataset.id);
-      if (it.review_status === 'proposed') await save(tr, 'accepted');
+      if (it.review_status !== 'proposed') continue;
+      if (!tr.querySelector('[name=period]').value) skipped += 1; else await save(tr, 'accepted');
     }
     await refresh();
+    if (skipped) toast(`${skipped} line${skipped === 1 ? ' has' : 's have'} no year in the sheet. Choose one, then accept.`, 'error');
   }));
   $('#confirm')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
     if ($('.item-row.is-unsaved')) throw new Error('One line has a change that isn\'t saved. Click Save change on it first.');
     const res = must(await db.rpc('confirm_extraction', { p_run: runId }));
-    toast(`Confirmed: ${res.added} added, ${res.changed} changed, ${res.removed} removed.${res.partners_to_reconfirm.length ? ` ${res.partners_to_reconfirm.length} partner${res.partners_to_reconfirm.length === 1 ? '' : 's'} will confirm again.` : ''}`);
-    location.hash = `#/c/${c.id}/targets`;
+    toast(`Confirmed: ${res.added} added, ${res.changed} changed, ${res.removed} removed.${res.partners_to_reconfirm.length ? ` ${res.partners_to_reconfirm.map((x) => ctx.org(x)?.name).filter(Boolean).join(' and ')} will be asked to confirm.` : ''}`);
+    location.hash = home;
   }));
 }

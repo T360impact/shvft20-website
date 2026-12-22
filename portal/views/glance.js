@@ -15,11 +15,15 @@ const TONE = { green: 'On track', amber: 'Just under', red: 'Behind' };
 
 export default async function glance(ctx, el) {
   const c = ctx.consortium;
-  const [p, x, mc] = await Promise.all([
+  const mayConfirm = !ctx.seesAll && (ctx.role === 'partner_manager' || ctx.extraRoles.includes('org_admin'));
+  const [p, x, mc, flags, mineLeft] = await Promise.all([
     db.rpc('consortium_progress', { p_consortium: c.id }).then(must),
     db.rpc('dashboard_extras', { p_consortium: c.id }).then(must),
     // Last month's additions; the page still works if this isn't available.
     db.rpc('month_change', { p_consortium: c.id }).then((r) => r.data || null, () => null),
+    ctx.seesAll ? db.from('target_queries').select('organisation_id').eq('consortium_id', c.id).is('resolved_at', null).then((r) => r.data || [], () => []) : [],
+    // A partner's own targets still to confirm.
+    mayConfirm ? db.from('commitments').select('id').eq('organisation_id', ctx.orgId).is('superseded_by', null).is('retired_at', null).is('confirmed_by_partner_at', null).then((r) => (r.data || []).length, () => 0) : 0,
   ]);
   const today = new Date().toISOString().slice(0, 10);
   const all = p.commitments || [];
@@ -60,7 +64,11 @@ export default async function glance(ctx, el) {
 
   // Needs you: what someone has to act on, most urgent first, each with one button.
   const go = (k) => `#/c/${c.id}/${k}`;
+  const waitingSheets = Number(x.health?.extraction_to_review || 0);
   const needs = [
+    ...(mineLeft ? [{ tone: 'amber', text: `Please check and confirm your ${mineLeft} target${mineLeft === 1 ? '' : 's'}`, btn: 'Check them', href: go('targets') }] : []),
+    ...[...new Set(flags.map((f) => f.organisation_id))].map((o) => ({ tone: 'red', text: `${ctx.org(o)?.name || 'A partner'} says something isn't right with its targets`, btn: 'Open', href: go('targets') })),
+    ...(waitingSheets && allowed('plan', ctx) ? [{ tone: 'blue', text: `${waitingSheets} targets sheet${waitingSheets === 1 ? ' is' : 's are'} waiting for you to check`, btn: 'Check', href: go('plan') }] : []),
     ...(x.returns_due || []).filter((r) => r.overdue).map((r) => ({ tone: 'red', text: `${r.organisation}: ${fmtMonth(r.period)} return is late`, btn: 'Open', href: go('returns') })),
     ...(ret.awaiting_review ? [{ tone: 'blue', text: `${ret.awaiting_review} monthly return${ret.awaiting_review === 1 ? ' is' : 's are'} waiting for your review`, btn: 'Review', href: go('returns') }] : []),
     ...(x.risk_actions?.overdue ? [{ tone: 'red', text: `${x.risk_actions.overdue} risk action${x.risk_actions.overdue === 1 ? ' is' : 's are'} overdue`, btn: 'Open', href: go('risks') }] : []),
