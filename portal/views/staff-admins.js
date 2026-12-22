@@ -77,6 +77,7 @@ export default async function staffAdmins(el) {
   $$('[data-resend]', el).forEach((b) => b.addEventListener('click', () => act(b, async () => {
     const x = invitations.find((i) => i.id === b.dataset.resend);
     const inv = must(await db.rpc('resend_admin_invitation', { p_invitation: x.id }));
+    toast(`Earlier links for ${x.full_name} have stopped working. Ask them to use the newest one.`);
     try { lastResult = await deliver(inv, x.full_name); } catch (err) {
       lastResult = linkBox(adminInviteLink(inv.token), x.full_name, `The email couldn't be sent (${err.message}). Send this yourself.`);
     }

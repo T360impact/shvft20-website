@@ -123,7 +123,7 @@ function signInView(message) {
 async function inviteView(token) {
   const { data: inv } = await db.rpc('invitation_info', { p_token: token });
   const done = (msg) => { clearInvite(); history.replaceState(null, '', '/portal/'); signInView(msg); };
-  if (!inv) return done('That invitation link isn\'t valid. Ask the consortium lead for a new one.');
+  if (!inv) return done('This invitation link has stopped working. If you were sent more than one invitation email, open the newest one and use the link in that. If that doesn\'t work, ask the consortium lead for a new one.');
   if (inv.status !== 'pending') return done(inv.status === 'expired' ? 'That invitation has expired. Ask the consortium lead to resend it.'
     : inv.status === 'accepted' ? 'That invitation has been accepted. Sign in to continue.' : 'That invitation was cancelled. Ask the consortium lead for a new one.');
   authCard(html`
@@ -144,7 +144,7 @@ async function inviteView(token) {
 async function adminInviteView(token) {
   const { data: inv } = await db.rpc('admin_invitation_info', { p_token: token });
   const done = (msg) => { clearInvite(); history.replaceState(null, '', '/portal/'); signInView(msg); };
-  if (!inv) return done('That invitation link isn\'t valid. Ask a Grow4mation owner for a new one.');
+  if (!inv) return done('This invitation link has stopped working. If you were sent more than one invitation email, open the newest one and use the link in that. If that doesn\'t work, ask a Grow4mation owner for a new one.');
   if (inv.status !== 'pending') return done(inv.status === 'expired' ? 'That invitation has expired. Ask a Grow4mation owner to resend it.'
     : inv.status === 'accepted' ? 'That invitation has been accepted. Sign in to continue.' : 'That invitation was cancelled. Ask a Grow4mation owner for a new one.');
   authCard(html`

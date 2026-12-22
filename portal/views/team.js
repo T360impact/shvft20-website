@@ -150,6 +150,7 @@ export default async function team(ctx, el, parts = []) {
   $$('[data-resend]').forEach((b) => b.addEventListener('click', () => act(b, async () => {
     const x = invites.find((i) => i.id === b.dataset.resend);
     const inv = must(await db.rpc('resend_invitation', { p_invitation: x.id }));
+    toast(`Earlier links for ${x.full_name} have stopped working. Ask them to use the newest one.`);
     lastResult = await deliver(inv, x.full_name); team(ctx, el);
   })));
   $$('[data-cancel]').forEach((b) => b.addEventListener('click', () => act(b, async () => {
