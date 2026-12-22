@@ -253,12 +253,24 @@ async function review(ctx, el, runId) {
   const ordered = [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
   const dis = open ? '' : 'disabled';
 
-  const row = (i) => html`<tr class="item-row ${i.review_status === 'rejected' ? 'rejected' : ''}" data-id="${i.id}">
-    <td>${statusPill(i.review_status)}${i.needs_check ? html`<br><span class="warn-text">Check: ${i.check_reason}</span>` : ''}</td>
-    <td><textarea name="label" rows="2" ${dis} aria-label="Wording">${i.label || i.budget_line_name || ''}</textarea>
-      ${i.priority ? html`<br><span class="small muted">${i.priority}</span>` : ''}
+  // Where a line came from: the place and the quote. The document's name
+  // shows too when more than one was read; the full reference is the tooltip.
+  const source = (i) => {
+    const ref = i.source_reference || '';
+    const m = /^(.*), ([^,]+): "([\s\S]*)"$/.exec(ref);
+    const text = m ? `${docs.length > 1 ? `${m[1]}, ` : ''}${m[2]}` : ref;
+    return html`<p class="rv-src small muted" title="${ref}">Source: ${i.source_document_id
+      ? html`<button type="button" class="linkbtn small" data-doc="${i.source_document_id}" data-page="${i.source_page || ''}">${text}</button>` : text}${m ? html` <span class="rv-quote">“${m[3]}”</span>` : ''}</p>`;
+  };
+  // Green once accepted (or accepted with a correction), so what's left stands out.
+  const rowState = (st) => (['accepted', 'edited'].includes(st) ? 'is-done' : st === 'rejected' ? 'is-rejected' : 'is-waiting');
+  const row = (i) => html`<tr class="item-row ${rowState(i.review_status)}" data-id="${i.id}">
+    <td class="rv-main"><textarea name="label" rows="2" ${dis} aria-label="Wording">${i.label || i.budget_line_name || ''}</textarea>
+      ${i.needs_check ? html`<p class="small warn-text">Check: ${i.check_reason}</p>` : ''}
+      ${i.priority ? html`<p class="small muted">${i.priority}</p>` : ''}
+      ${source(i)}
       ${i.evidence ? html`<details><summary class="small">Evidence</summary><p class="small muted">${i.evidence}</p></details>` : ''}</td>
-    <td><input type="number" name="value" step="any" value="${i.value ?? ''}" ${dis} aria-label="Figure">${i.unit === '%' ? ' %' : ''}</td>
+    <td class="nowrap"><input type="number" name="value" step="any" value="${i.value ?? ''}" ${dis} aria-label="Figure">${i.unit === '%' ? ' %' : ''}</td>
     <td>${i.item_type === 'target'
       ? html`<select name="period" ${dis} aria-label="Period"><option value="lifetime" ${i.period === 'lifetime' ? 'selected' : ''}>Project lifetime</option>
           ${years.map((y) => html`<option value="${y}" ${i.period === 'year' && i.year === y ? 'selected' : ''}>Year ${y}</option>`)}</select>`
@@ -270,14 +282,22 @@ async function review(ctx, el, runId) {
       <option value="">Not allocated${i.proposed_org_name ? ` (document says ${i.proposed_org_name})` : ''}</option>
       ${i.item_type === 'target' ? html`<option value="${TOTAL}" ${who(i) === TOTAL ? 'selected' : ''}>Whole consortium</option>`
         : html`<option value="${CENTRAL}" ${who(i) === CENTRAL ? 'selected' : ''}>Central costs</option>`}
-      ${partners.map((o) => html`<option value="${o.id}" ${who(i) === o.id ? 'selected' : ''}>${o.name}</option>`)}</select></td>
-    <td>${i.item_type === 'target' ? html`<details class="links"><summary class="small">${i.linked_org_ids.length ? i.linked_org_ids.map((x) => ctx.org(x)?.name).filter(Boolean).join(', ') : 'None'}</summary>
+      ${partners.map((o) => html`<option value="${o.id}" ${who(i) === o.id ? 'selected' : ''}>${o.name}</option>`)}</select>
+      ${i.item_type === 'target' ? html`<details class="links small"><summary>Also linked: <span data-linked>${i.linked_org_ids.length ? i.linked_org_ids.map((x) => ctx.org(x)?.name).filter(Boolean).join(', ') : 'None'}</span></summary>
         ${i.named_organisations.length ? html`<p class="small muted">Document names: ${i.named_organisations.join(', ')}</p>` : html`<p class="small muted">The document names no organisation for this line.</p>`}
         ${partners.map((o) => html`<label class="check small"><input type="checkbox" name="link" value="${o.id}" ${i.linked_org_ids.includes(o.id) ? 'checked' : ''} ${dis}> ${o.name}</label><br>`)}
-      </details>` : html`<span class="small muted">–</span>`}</td>
-    <td class="ref">${i.source_document_id ? html`<button type="button" class="linkbtn small" data-doc="${i.source_document_id}" data-page="${i.source_page || ''}">${i.source_reference}</button>` : i.source_reference}</td>
-    <td class="nowrap">${open ? html`<button type="button" class="btn small" data-act="accept">Accept</button> <button type="button" class="btn small secondary" data-act="reject">Reject</button>` : ''}</td>
+      </details>` : ''}</td>
+    <td class="rv-act"><span class="rv-status">${statusPill(i.review_status)}</span>${open ? html`<span class="rv-btns"><button type="button" class="btn small" data-act="accept">Accept</button><button type="button" class="btn small secondary" data-act="reject">Reject</button></span>` : ''}</td>
   </tr>`;
+  const groupMeta = (rows) => {
+    const n = (...st) => rows.filter((r) => st.includes(r.review_status)).length;
+    return [`${rows.length} line${rows.length === 1 ? '' : 's'}`, `${n('accepted', 'edited')} accepted`, n('rejected') ? `${n('rejected')} rejected` : '',
+      n('proposed') ? `${n('proposed')} left to review` : 'All reviewed ✓', rows.some((r) => r.needs_check && r.review_status === 'proposed') ? `${rows.filter((r) => r.needs_check && r.review_status === 'proposed').length} to check` : ''].filter(Boolean).join(' · ');
+  };
+  const groupBar = (rows) => {
+    const n = (...st) => rows.filter((r) => st.includes(r.review_status)).length;
+    return toneBar([['green', n('accepted', 'edited'), 'accepted'], ['red', n('rejected'), 'rejected'], ['none', n('proposed'), 'to review']]);
+  };
 
   render(el, html`
     <p class="small" style="margin-bottom:10px"><a href="#/c/${c.id}/targets">← Targets and budget</a></p>
@@ -292,17 +312,17 @@ async function review(ctx, el, runId) {
       </section>
       <section class="panel"><h2>What confirming will change</h2><div id="diff"><p class="muted">Working it out…</p></div></section>
     </div>
-    ${open ? html`<div class="btns" style="margin:20px 0"><button class="btn" id="confirm" disabled>Confirm and create commitments</button>
-      <button class="btn secondary" id="accept-all" type="button">Accept everything not yet reviewed</button></div>` : ''}
+    ${items.length ? html`<section class="panel rv-bar" aria-live="polite"><div class="rv-count" id="rv-count"></div>
+      ${open ? html`<div class="btns"><button class="btn secondary" id="next-left" type="button">Show me the next one</button>
+        <button class="btn secondary" id="accept-all" type="button">Accept everything not yet reviewed</button>
+        <button class="btn" id="confirm" disabled>Confirm and create commitments</button></div>` : ''}</section>` : ''}
     <section class="panel" style="margin-top:20px"><h2>${items.length} line${items.length === 1 ? '' : 's'}</h2>
       ${items.length ? html`<p class="muted small" style="margin-bottom:12px">Grouped as the documents group them. Sections with lines still to review start open.</p>
-        ${ordered.map(([key, rows]) => {
-          const n = (st) => rows.filter((r) => r.review_status === st).length;
-          return sectionGroup({ title: key.split('|')[1], open: n('proposed') > 0,
-            meta: `${rows.length} line${rows.length === 1 ? '' : 's'} · ${n('accepted') + n('edited')} accepted${n('rejected') ? ` · ${n('rejected')} rejected` : ''}${rows.some((r) => r.needs_check) ? ` · ${rows.filter((r) => r.needs_check).length} to check` : ''}`,
-            aside: toneBar([['green', n('accepted') + n('edited'), 'accepted'], ['red', n('rejected'), 'rejected'], ['none', n('proposed'), 'to review']]),
-            body: html`<div class="table-wrap"><table>
-              <thead><tr><th>Status</th><th>Wording in the document</th><th>Figure</th><th>Period</th><th>Tracked as</th><th>Belongs to</th><th>Linked organisations</th><th>Source</th><th></th></tr></thead>
+        ${ordered.map(([key, rows], gi) => {
+          return sectionGroup({ title: key.split('|')[1], open: rows.some((r) => r.review_status === 'proposed'),
+            meta: html`<span data-gmeta="${gi}">${groupMeta(rows)}</span>`, aside: html`<span data-gbar="${gi}">${groupBar(rows)}</span>`,
+            body: html`<div class="table-wrap"><table class="rv-table">
+              <thead><tr><th>Wording in the document</th><th>Figure</th><th>Period</th><th>Tracked as</th><th>Belongs to</th><th>Status</th></tr></thead>
               <tbody>${rows.map(row)}</tbody></table></div>` });
         })}` : html`<p class="empty">No figures were found in these documents.</p>`}
     </section>`);
@@ -319,7 +339,25 @@ async function review(ctx, el, runId) {
     });
   }));
 
+  // The running count, each section's line and its bar, after every decision.
+  function progress() {
+    const n = (...st) => items.filter((x) => st.includes(x.review_status)).length;
+    const left = n('proposed');
+    const box = $('#rv-count');
+    if (box) render(box, html`<strong>${left ? `${left} left to review` : 'All reviewed ✓'}</strong>
+      <span class="small muted">${n('accepted', 'edited')} of ${items.length} accepted${n('rejected') ? ` · ${n('rejected')} rejected` : ''}</span>${groupBar(items)}`);
+    box?.closest('.rv-bar').classList.toggle('is-done', !left);
+    ordered.forEach(([, rows], gi) => {
+      const meta = $(`[data-gmeta="${gi}"]`); const bar = $(`[data-gbar="${gi}"]`);
+      if (meta) meta.textContent = groupMeta(rows);
+      if (bar) render(bar, groupBar(rows));
+    });
+    for (const id of ['#next-left', '#accept-all']) { const b = $(id); if (b) b.hidden = !left; }
+  }
+  progress();
+
   async function refresh() {
+    progress();
     const res = must(await db.rpc('intake_review', { p_run: runId }));
     render($('#checks'), html`<ul class="checklist">${res.checks.map((k) => html`<li class="${k.ok ? 'ok' : 'bad'}"><span class="mark">${k.ok ? '✓' : '✗'}</span>
       <span><strong>${k.label}</strong>${k.key === 'budget' && k.difference != null ? html` <span class="small muted">(difference ${fmtMoney(k.difference)})</span>` : ''}
@@ -366,13 +404,39 @@ async function review(ctx, el, runId) {
     patch.review_status = status === 'rejected' ? 'rejected' : changed ? 'edited' : status;
     must(await db.from('extracted_items').update(patch).eq('id', id));
     Object.assign(it, patch);
-    const pill = tr.querySelector('td:first-child .pill');
-    pill.className = `pill pill-${patch.review_status}`;
-    pill.textContent = { accepted: 'Accepted', edited: 'Edited', rejected: 'Rejected', proposed: 'To review' }[patch.review_status];
-    tr.classList.toggle('rejected', patch.review_status === 'rejected');
-    const summary = tr.querySelector('details.links summary');
-    if (summary) summary.textContent = patch.linked_org_ids.map((x) => ctx.org(x)?.name).filter(Boolean).join(', ') || 'None';
+    render(tr.querySelector('.rv-status'), statusPill(patch.review_status));
+    tr.classList.remove('is-done', 'is-rejected', 'is-waiting', 'is-unsaved');
+    tr.classList.add(rowState(patch.review_status));
+    paintButtons(tr, patch.review_status);
+    const linked = tr.querySelector('[data-linked]');
+    if (linked) linked.textContent = patch.linked_org_ids.map((x) => ctx.org(x)?.name).filter(Boolean).join(', ') || 'None';
   }
+  // Once a line is decided, only the other choice stays; changing its wording
+  // or figure afterwards brings back a button to save the change.
+  function paintButtons(tr, st, unsaved = false) {
+    const yes = tr.querySelector('[data-act="accept"]'); const no = tr.querySelector('[data-act="reject"]');
+    yes.hidden = rowState(st) === 'is-done' && !unsaved;
+    yes.textContent = unsaved ? 'Save change' : 'Accept';
+    no.hidden = st === 'rejected';
+  }
+  $$('.item-row').forEach((tr) => {
+    const it = items.find((x) => x.id === tr.dataset.id);
+    paintButtons(tr, it.review_status);
+    tr.querySelectorAll('[name=label], [name=value], [name=period], [name=measure]').forEach((f) => f.addEventListener('input', () => {
+      if (rowState(it.review_status) !== 'is-done') return;
+      tr.classList.remove('is-done'); tr.classList.add('is-unsaved');
+      render(tr.querySelector('.rv-status'), pill('amber', 'Change not saved'));
+      paintButtons(tr, it.review_status, true);
+    }));
+  });
+  $('#next-left')?.addEventListener('click', () => {
+    const tr = $$('.item-row.is-waiting')[0];
+    if (!tr) return;
+    const group = tr.closest('details.tgroup');
+    if (group) group.open = true;
+    tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    tr.classList.add('is-next'); setTimeout(() => tr.classList.remove('is-next'), 1600);
+  });
   $$('[data-act]').forEach((b) => b.addEventListener('click', () => act(b, async () => {
     await save(b.closest('tr'), b.dataset.act === 'accept' ? 'accepted' : 'rejected');
     await refresh();
@@ -396,6 +460,7 @@ async function review(ctx, el, runId) {
     await refresh();
   }));
   $('#confirm')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
+    if ($('.item-row.is-unsaved')) throw new Error('One line has a change that isn\'t saved. Click Save change on it first.');
     const res = must(await db.rpc('confirm_extraction', { p_run: runId }));
     toast(`Confirmed: ${res.added} added, ${res.changed} changed, ${res.removed} removed.${res.partners_to_reconfirm.length ? ` ${res.partners_to_reconfirm.length} partner${res.partners_to_reconfirm.length === 1 ? '' : 's'} will confirm again.` : ''}`);
     location.hash = `#/c/${c.id}/targets`;

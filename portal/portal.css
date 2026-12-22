@@ -1857,3 +1857,33 @@ h1, .page-head h1, .g-hero h1, .sec-head .display { font-family: var(--font); fo
 .side nav a[aria-current="page"], .side nav a[aria-current="page"] .icon { color: var(--text); }
 .page-tabs a[aria-current="page"] { color: var(--text); }
 .g-sub.up { color: var(--green-text); font-weight: 500; }
+
+/* Checking what was read from a targets sheet: accepted lines turn green, so
+   what's left stands out. Everything about a line fits without scrolling sideways. */
+.rv-bar { position: sticky; top: 12px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 20px; padding: 16px 20px; }
+.rv-bar.is-done { background: var(--green-tint); }
+.rv-count { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.rv-count strong { font-size: 17px; font-weight: 600; }
+.rv-bar.is-done .rv-count strong { color: var(--green-text); }
+.rv-table .item-row td { vertical-align: top; }
+.rv-table .item-row textarea { min-width: 200px; width: 100%; }
+.rv-table .item-row input[type=number] { width: 92px; }
+.rv-table .item-row select { min-width: 0; width: 100%; max-width: 190px; }
+.rv-table .item-row select[name=period] { min-width: 96px; }
+.rv-table .item-row select[name=measure], .rv-table .item-row select[name=who] { min-width: 140px; }
+.rv-table .item-row details.links { min-width: 0; max-width: 190px; margin-top: 8px; color: var(--text-2); }
+.rv-table .rv-main { width: 36%; }
+.rv-table .rv-main p { margin-top: 4px; }
+.rv-src .linkbtn { text-align: left; font-weight: 500; }
+.rv-quote { overflow-wrap: anywhere; }
+.rv-act { min-width: 150px; }
+.rv-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.item-row td { transition: background .2s; }
+.item-row.is-done td { background: var(--green-tint); }
+.item-row.is-done td:first-child { box-shadow: inset 4px 0 0 var(--green); }
+.item-row.is-done .pill { background: var(--green); color: var(--on-amber); }
+.item-row.is-done .btn.secondary { background: var(--calm-card); }
+.item-row.is-rejected { opacity: .55; }
+.item-row.is-unsaved td { background: var(--amber-tint); }
+.item-row.is-next td { background: var(--blue-tint); }
+@media (max-width: 760px) { .rv-bar { position: static; } }
