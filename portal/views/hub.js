@@ -4,7 +4,7 @@
 // edits a draft and publishes it; everyone else sees the published version.
 // The lead's edit view also keeps the workspace's records: organisations,
 // sites, key dates, outcomes and details.
-import { db, html, raw, render, $, $$, formData, toast, act, must, icon, pill, emptyState, openFile, openDrawer, headline, fmtDate, fmtDateTime, fmtNum, KIND_LABEL, ROLE_LABEL, today } from '../lib.js';
+import { db, html, raw, render, $, $$, formData, toast, act, must, icon, pill, emptyState, openFile, openDrawer, headline, fmtDate, fmtDateTime, fmtNum, KIND_LABEL, ROLE_LABEL, today, isUs } from '../lib.js';
 import { initials, ring } from '../charts.js';
 import { adminCall, SUGGEST, RELATIONSHIP } from './team.js';
 import { editDetailsButton, bindEditDetails } from './details.js';
@@ -29,13 +29,14 @@ const accessNote = (rel) => ACCESS_NOTE[rel] || 'Access follows the roles you gi
 // Access: what the organisation's people can do here. Changing it changes their access straight away.
 const accessPicker = (org) => {
   const rel = org?.relationship || 'other';
-  const locked = rel === 'shvft_team';
+  // Grow4mation's own team stays as it is; anyone else put there by mistake can be moved.
+  const locked = rel === 'shvft_team' && /^grow4mation$/i.test((org?.name || '').trim());
   return html`<label class="f">Access<select name="relationship" data-access ${locked ? 'disabled' : ''}>
-      ${Object.entries(RELATIONSHIP).filter(([k]) => k !== 'shvft_team' || locked).map(([k, v]) => html`<option value="${k}" ${k === rel ? 'selected' : ''}>${v}</option>`)}</select></label>
+      ${Object.entries(RELATIONSHIP).filter(([k]) => k !== 'shvft_team' || rel === 'shvft_team').map(([k, v]) => html`<option value="${k}" ${k === rel ? 'selected' : ''}>${v}</option>`)}</select></label>
     <p class="small muted" data-access-note>${accessNote(rel)}</p>`;
 };
 // Grow4mation runs the platform, so it is never shown as a partner.
-const notUs = (ctx) => (o) => (ctx.org(o.id) || o).relationship !== 'shvft_team';
+const notUs = (ctx) => (o) => !isUs(ctx, ctx.org(o.id) || o);
 const keyContactOption = (org, selected) => (org?.contact_name
   ? html`<option value="${ORG_CONTACT}" ${selected ? 'selected' : ''}>${org.contact_name} · not on the portal yet</option>` : '');
 
@@ -53,6 +54,8 @@ const METHOD_GUESS = { Survey: 'survey', 'Session data': 'session_data', Form: '
 // An outline icon for a theme, from its name; a neutral one otherwise.
 const themeIcon = (t) => (/safe|belong|access|space/i.test(t) ? 'compliance' : /skill|progress|work|employ|train|educat/i.test(t) ? 'outcomes'
   : /well|health|relation|mental|emotion/i.test(t) ? 'surveys' : 'targets');
+// Each theme keeps its own colour wherever it shows.
+const themeHue = (t) => (/well|health|relation|mental|emotion/i.test(t) ? 'hue-green' : /safe|belong|access|space/i.test(t) ? 'hue-violet' : /skill|progress|work|employ|train|educat/i.test(t) ? 'hue-orange' : 'hue-blue');
 const DOC_KIND = { delivery_model: 'Delivery model', monitoring_framework: 'Outcome framework', consortium_agreement: 'Consortium agreement', policy: 'Policy', other: 'Document' };
 
 /** @param {any} ctx @param {HTMLElement} el @param {string[]} [parts] */
@@ -103,16 +106,16 @@ export default async function hub(ctx, el, [sub] = [], opts = {}) {
       <div class="two-col"><div><p class="muted" style="margin-bottom:8px">Purpose</p><p>${sum.purpose}</p></div>
         ${sum.aims?.length ? html`<div><p class="muted" style="margin-bottom:8px">Aims</p><ul class="plain">${sum.aims.map((a) => html`<li>${a}</li>`)}</ul></div>` : ''}</div></section>` : ''}
 
-    <section class="sec"><div class="sec-head"><h2>Partners</h2><p>Who is in the partnership and what each organisation does.</p></div>
+    ${embedded && !(sum.organisations || []).some((r) => r.responsibilities?.length) ? '' : html`<section class="sec"><div class="sec-head"><h2>${embedded ? 'Who does what' : 'Partners'}</h2><p>Who is in the partnership and what each organisation does.</p></div>
       <ul class="people">${orgs.map((o) => {
         const r = roleOf(o);
         return html`<li><span class="avatar-sm" aria-hidden="true">${initials(o.name)}</span><div style="min-width:0">
-          <strong>${o.name}</strong><span class="muted small">${r?.role_title || o.default_role}</span>
+          <strong>${ctx.seesAll && !isBid ? html`<a href="#/c/${c.id}/partner/${o.id}">${o.name}</a>` : o.name}</strong><span class="muted small">${r?.role_title || o.default_role}</span>
           ${opts.partnerLine?.[o.id] ? html`<span class="small" style="display:block;margin-top:4px">${opts.partnerLine[o.id]}</span>` : ''}
           ${r?.responsibilities?.length ? html`<ul class="plain small" style="margin-top:6px">${r.responsibilities.map((x) => html`<li>${x}</li>`)}</ul>` : ''}
           ${o.contact ? html`<p class="small muted" style="margin-top:4px">${o.contact.name}, ${(ROLE_LABEL[o.contact.role] || o.contact.role).toLowerCase()}</p>`
             : ctx.org(o.id)?.contact_name ? html`<p class="small muted" style="margin-top:4px">${ctx.org(o.id).contact_name}, key contact</p>` : ''}</div></li>`;
-      })}</ul></section>
+      })}</ul></section>`}
 
     <section class="sec bare"><div class="sec-head"><span class="eyebrow">Outcomes</span><h2 class="display">What we are measuring</h2>
       <p>${outcomes.length ? `${outcomes.length} outcome${outcomes.length === 1 ? '' : 's'} across ${themes.length} theme${themes.length === 1 ? '' : 's'}` : 'No outcome framework agreed yet.'}</p>
@@ -124,9 +127,9 @@ export default async function hub(ctx, el, [sub] = [], opts = {}) {
         const measured = list.filter((o) => o.reported && o.target);
         const avg = measured.length ? measured.reduce((n, o) => n + Math.min(100, (100 * o.actual) / o.target), 0) / measured.length : null;
         const methods = [...new Set(list.map((o) => o.method).filter(Boolean))];
-        return html`<article class="theme-panel">
+        return html`<article class="theme-panel ${themeHue(t)}">
           <header><span class="theme-icon">${raw(icon(themeIcon(t), 20))}</span><div><h3>${t}</h3><span class="count">${list.length} outcome${list.length === 1 ? '' : 's'}</span></div></header>
-          <div class="theme-progress">${ring(avg ?? 0, { size: 64, stroke: 7, color: 'var(--progress)', track: 'var(--track)', value: avg == null ? '–' : `${Math.round(avg)}%`, label: `${t} progress` })}
+          <div class="theme-progress">${ring(avg ?? 0, { size: 64, stroke: 7, color: 'var(--hue)', track: 'var(--hue-tint)', value: avg == null ? '–' : `${Math.round(avg)}%`, label: `${t} progress` })}
             <p>${avg == null ? 'Measurement begins with the first survey' : `Average progress across ${measured.length} of ${list.length} outcome${list.length === 1 ? '' : 's'} with results`}</p></div>
           <ul class="outcome-list">${list.map((o) => {
             const pct = o.reported && o.target ? Math.min(100, (100 * o.actual) / o.target) : 0;
@@ -484,7 +487,7 @@ async function inline(ctx, el) {
       })}</ul>
       <details class="add" style="margin-top:16px"><summary>${raw(icon('add', 18))}Add a partner</summary>
         <div class="fields" id="new-org"><label class="f">Name<input name="new_org_name"></label>
-          <label class="f">Kind<select name="new_org_kind">${Object.entries(KIND_LABEL).map(([k, v]) => html`<option value="${k}" ${k === 'delivery_partner' ? 'selected' : ''}>${v}</option>`)}</select></label>
+          <label class="f">Kind<select name="new_org_kind">${Object.entries(RELATIONSHIP).filter(([k]) => k !== 'shvft_team').map(([k, v]) => html`<option value="${k}" ${k === 'delivery_partner' ? 'selected' : ''}>${v}</option>`)}</select></label>
           <button type="button" class="btn secondary" id="add-org">Add partner</button></div></details></section>
 
     <section class="sec"><div class="sec-head"><h2>Programmes</h2></div>
@@ -651,7 +654,7 @@ async function inline(ctx, el) {
   $('#add-org').addEventListener('click', (e) => act(e.currentTarget, async () => {
     const name = form.elements.new_org_name.value.trim();
     if (!name) throw new Error('Give the partner a name.');
-    must(await db.from('organisations').insert({ consortium_id: c.id, name, kind: form.elements.new_org_kind.value }));
+    must(await db.from('organisations').insert({ consortium_id: c.id, name, relationship: form.elements.new_org_kind.value }));
     toast(`${name} added.`); await ctx.reload();
   }));
   $$('[data-remove-org]', form).forEach((b) => b.addEventListener('click', () => act(b, async () => {

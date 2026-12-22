@@ -21,6 +21,10 @@ import fga from './views/fga.js';
 import bid from './views/bid.js';
 import library from './views/library.js';
 import targets from './views/targets.js';
+import partner from './views/partner.js';
+import results from './views/results.js';
+import budget from './views/budget.js';
+import consortiumDocs from './views/consortium-docs.js';
 import plan from './views/plan.js';
 import glance from './views/glance.js';
 import progress from './views/progress.js';
@@ -73,7 +77,7 @@ const together = (first, second, secondKey) => async (ctx, el, parts = []) => {
 // Which page each route shows. Who may open each, and how the sidebar
 // groups them, is in nav.js.
 // The old full dashboard is gone; old links to it open the Dashboard.
-const VIEWS = { glance, plan, master, programme, mine: myOrg, bid, dashboard: glance, shared, setup, hub, agreements: together(agreements, signing), signing, targets, progress, programmes, uploads, reporting, profile,
+const VIEWS = { glance, partner, results, budget, documents: consortiumDocs, plan, master, programme, mine: myOrg, bid, dashboard: glance, shared, setup, hub, agreements: together(agreements, signing), signing, targets, progress, programmes, uploads, reporting, profile,
   // Monthly returns hold Reporting (what's missing, uploads to review, the gap matrix) underneath.
   returns: together(returns, reporting, 'reporting'),
   organisations: together(organisations, team), compliance, dbs, risks, team, lw: lead };

@@ -3,7 +3,7 @@
 // cost categories in the same order and the document's commentary on each,
 // then the funding breakdown with its limits. Used on the Targets and budget
 // pages; what each person sees is limited by the database.
-import { db, html, must, fmtMoney, fmtNum, fmtDateTime, pill, sectionGroup } from '../lib.js';
+import { db, html, render, must, act, toast, fmtMoney, fmtNum, fmtDateTime, pill, sectionGroup } from '../lib.js';
 import { sumAmounts, percentOf, withinLimit } from '../calc.js';
 
 const WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
@@ -114,4 +114,17 @@ export function budgetView(ctx, b, opts = {}) {
     ${central.length ? sectionGroup({ title: 'Central costs', meta: fmtMoney(sum(central)), body: costTable(c, years, categories, central, () => null) }) : ''}
     ${opts.project ? fundingTable(c, years, elements, amounts) : ''}
     <p class="small muted" style="margin-top:12px">Open a cost category to read what it covers, as the budget document describes it.</p>`;
+}
+
+// The budget on its own page: the whole project's for Grow4mation and the
+// consortium lead, their own for a partner's admin and finance people.
+export default async function budget(ctx, el) {
+  const c = ctx.consortium;
+  const b = await loadBudget(ctx, ctx.seesAll ? null : ctx.orgId);
+  render(el, html`<div class="page-head"><div><span class="eyebrow">Money</span><h1>Budget</h1><p class="muted">${ctx.seesAll ? 'The whole project. Partners see only their own.' : `What ${ctx.orgName} has been allocated.`}</p></div></div>
+    <section class="panel">${ctx.manages ? html`<form id="grant" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:16px"><label class="f">Grant value (£)<input type="number" name="grant_value" min="0" step="1" value="${c.grant_value ?? ''}" style="width:160px"></label>
+      <button class="btn secondary small">Save</button></form>` : ''}${ctx.seesAll ? budgetView(ctx, b, { project: true }) : b.alloc.length ? budgetView(ctx, b) : html`<p class="empty">No budget has been allocated to ${ctx.orgName} yet.</p>`}</section>`);
+  el.querySelector('#grant')?.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => {
+    const v = e.target.elements.grant_value.value;
+    must(await db.from('consortia').update({ grant_value: v === '' ? null : Number(v) }).eq('id', c.id)); toast('Grant value saved.'); await ctx.reload(); }); });
 }

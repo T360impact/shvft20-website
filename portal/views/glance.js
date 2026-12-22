@@ -2,47 +2,38 @@
 // we are in the programme, four big numbers, the main targets as progress
 // bars, and each partner in one line. Figures come from consortium_progress() (counts only)
 // and dashboard_extras().
-import { db, html, render, must, fmtNum, fmtDate, fmtMonth, headline as shortLabel } from '../lib.js';
+import { db, html, render, must, fmtNum, fmtDate, fmtMonth, isUs } from '../lib.js';
 import { allowed } from '../nav.js';
-import { percentOf } from '../calc.js';
 import hub from './hub.js';
 import { bindEditDetails } from './details.js';
+import { targetBar, started, stateBar, periodNow, inPeriod } from './bars.js';
+import { loadLines, partnerRows } from './partner.js';
 
-const isPct = (k) => k.unit === '%' || k.measure === 'targeted_pct';
 const fromReports = (p) => p.reported?.any && !p.totals.reached && !p.totals.sessions && !p.totals.attendances;
 const figure = (p, k) => (fromReports(p) ? p.reported?.[k] : p.totals?.[k]);
-const TONE = { green: 'On track', amber: 'Just under', red: 'Behind' };
 
 export default async function glance(ctx, el) {
   const c = ctx.consortium;
   const mayConfirm = !ctx.seesAll && (ctx.role === 'partner_manager' || ctx.extraRoles.includes('org_admin'));
-  const [p, x, mc, flags, mineLeft] = await Promise.all([
+  const [p, x, mc, mineLeft] = await Promise.all([
     db.rpc('consortium_progress', { p_consortium: c.id }).then(must),
     db.rpc('dashboard_extras', { p_consortium: c.id }).then(must),
     // Last month's additions; the page still works if this isn't available.
     db.rpc('month_change', { p_consortium: c.id }).then((r) => r.data || null, () => null),
-    ctx.seesAll ? db.from('target_queries').select('organisation_id').eq('consortium_id', c.id).is('resolved_at', null).then((r) => r.data || [], () => []) : [],
     // A partner's own targets still to confirm.
     mayConfirm ? db.from('commitments').select('id').eq('organisation_id', ctx.orgId).is('superseded_by', null).is('retired_at', null).is('confirmed_by_partner_at', null).then((r) => (r.data || []).length, () => 0) : 0,
   ]);
-  const today = new Date().toISOString().slice(0, 10);
   const all = p.commitments || [];
-  // This year's whole-programme targets; if none, the lifetime ones.
-  const thisYear = all.filter((k) => !k.organisation_id && k.period === 'year' && k.year_start <= today && today < k.year_end);
-  const main = (thisYear.length ? thisYear : all.filter((k) => !k.organisation_id && k.period === 'lifetime')).filter((k) => Number(k.target) > 0);
-  const started = (k) => k.source && Number(k.actual) > 0;
+  const { lines, queries: flags, waiting } = await loadLines(ctx, all);
+  // This year's targets (year 1 before it starts): the consortium's own, or every partner's if it has none.
+  const now = inPeriod(all, periodNow(all)).filter((k) => Number(k.target) > 0);
+  const whole = now.filter((k) => !k.organisation_id);
+  const main = whole.length ? whole : now;
   const onTrack = main.filter((k) => started(k) && k.rag === 'green').length;
   const reporting = main.filter(started).length;
-  const shown = [...main].sort((a, b) => Number(started(b)) - Number(started(a)) || Number(a.kind === 'outcome') - Number(b.kind === 'outcome')).slice(0, 6);
+  const shown = [...whole].sort((a, b) => Number(started(b)) - Number(started(a)) || Number(a.kind === 'outcome') - Number(b.kind === 'outcome')).slice(0, 6);
   const t = x.timeline || {};
   const ret = x.returns || {};
-
-  // Each partner: how many of its own targets are on track.
-  const partners = ctx.orgs.filter((o) => ['delivery_partner', 'lead_organisation'].includes(o.relationship)).map((o) => {
-    const mine = all.filter((k) => k.organisation_id === o.id || (k.links || []).includes(o.id));
-    const live = mine.filter(started);
-    return { o, n: mine.length, live: live.length, green: live.filter((k) => k.rag === 'green').length };
-  }).filter((r) => r.n);
 
   // "+40 in November": from the same source as the total above it.
   const added = (k) => {
@@ -52,23 +43,15 @@ export default async function glance(ctx, el) {
     return n > 0 ? `+${fmtNum(n)} in ${month}` : `None added in ${month}`;
   };
   const big = (value, label, sub) => html`<div class="g-big"><span class="g-num">${value}</span><span class="g-lbl">${label}</span>${sub ? html`<span class="g-sub${String(sub).startsWith('+') ? ' up' : ''}">${sub}</span>` : ''}</div>`;
-  const bar = (k) => {
-    const s = Math.min(100, Math.round(percentOf(k.actual, k.target) || 0));
-    const tone = started(k) ? k.rag || 'grey' : 'grey';
-    return html`<li class="g-bar">
-      <div class="g-bar-top"><span class="g-bar-name" title="${k.label}">${shortLabel(k.label, 10)}</span>
-        <span class="g-bar-val">${started(k) ? html`<strong>${fmtNum(k.actual)}${isPct(k) ? '%' : ''}</strong> of ${fmtNum(k.target)}${isPct(k) ? '%' : ''}` : html`Target ${fmtNum(k.target)}${isPct(k) ? '%' : ''}`}</span></div>
-      <span class="g-track"><span class="g-fill tone-${tone}" style="width:${s}%"></span></span>
-      <span class="g-state small">${started(k) ? `${s}% of target` : 'Reporting starts soon'}<span class="g-word tone-${tone}">${started(k) ? TONE[k.rag] || 'Reported' : 'Not started'}</span></span></li>`;
-  };
-
   // Needs you: what someone has to act on, most urgent first, each with one button.
   const go = (k) => `#/c/${c.id}/${k}`;
-  const waitingSheets = Number(x.health?.extraction_to_review || 0);
+  const nameOf = (w) => (w.orgs.length === 1 && ctx.org(w.orgs[0])?.name) || 'The whole programme';
   const needs = [
-    ...(mineLeft ? [{ tone: 'amber', text: `Please check and confirm your ${mineLeft} target${mineLeft === 1 ? '' : 's'}`, btn: 'Check them', href: go('targets') }] : []),
-    ...[...new Set(flags.map((f) => f.organisation_id))].map((o) => ({ tone: 'red', text: `${ctx.org(o)?.name || 'A partner'} says something isn't right with its targets`, btn: 'Open', href: go('targets') })),
-    ...(waitingSheets && allowed('plan', ctx) ? [{ tone: 'blue', text: `${waitingSheets} targets sheet${waitingSheets === 1 ? ' is' : 's are'} waiting for you to check`, btn: 'Check', href: go('plan') }] : []),
+    ...(mineLeft ? [{ tone: 'amber', text: `Please check and confirm your ${mineLeft} target${mineLeft === 1 ? '' : 's'}`, btn: 'Check them', href: go('partner') }] : []),
+    ...[...new Set(flags.map((f) => f.organisation_id))].map((o) => ({ tone: 'red', text: `${ctx.org(o)?.name || 'A partner'} says something isn't right with its targets`, btn: 'Open', href: go(`partner/${o}`) })),
+    ...(ctx.manages ? ctx.orgs.filter((o) => o.relationship === 'shvft_team' && !o.removed_at && !isUs(ctx, o)).map((o) => ({ tone: 'red', text: `${o.name} has Grow4mation's access by mistake`, btn: 'Fix', href: go(`partner/${o.id}`) })) : []),
+    ...waiting.map((w) => (w.left ? { tone: 'blue', text: `${nameOf(w)}: ${w.left} of ${w.total} lines to check`, btn: 'Check them', href: go(`targets/run/${w.id}`) }
+      : { tone: 'amber', text: `${nameOf(w)}: all ${w.total} lines accepted, but not sent yet`, btn: 'Send', href: w.orgs.length === 1 && w.orgs[0] ? go(`partner/${w.orgs[0]}`) : go('plan') })),
     ...(x.returns_due || []).filter((r) => r.overdue).map((r) => ({ tone: 'red', text: `${r.organisation}: ${fmtMonth(r.period)} return is late`, btn: 'Open', href: go('returns') })),
     ...(ret.awaiting_review ? [{ tone: 'blue', text: `${ret.awaiting_review} monthly return${ret.awaiting_review === 1 ? ' is' : 's are'} waiting for your review`, btn: 'Review', href: go('returns') }] : []),
     ...(x.risk_actions?.overdue ? [{ tone: 'red', text: `${x.risk_actions.overdue} risk action${x.risk_actions.overdue === 1 ? ' is' : 's are'} overdue`, btn: 'Open', href: go('risks') }] : []),
@@ -100,17 +83,19 @@ export default async function glance(ctx, el) {
       ${big(main.length ? `${onTrack} of ${main.length}` : '–', 'Targets on track', main.length && !reporting ? 'Reporting starts soon' : main.length ? 'This year' : '')}
     </section>
 
-    <section class="panel g-panel"><header><h2>How we're doing</h2>${allowed('targets', ctx) ? html`<a class="small" href="#/c/${c.id}/targets">See every target</a>` : ''}</header>
-      ${shown.length ? html`<ul class="g-bars">${shown.map(bar)}</ul>` : html`<p class="empty">The targets appear here once Grow4mation confirms the programme sheet.</p>`}
+    <section class="panel g-panel"><header><h2>How we're doing</h2>${allowed('results', ctx) ? html`<a class="small" href="#/c/${c.id}/results">See the detail</a>` : ''}</header>
+      ${shown.length ? html`<ul class="g-bars">${shown.map((k) => targetBar(k))}</ul>` : now.length ? html`<p class="small muted">${now.length} partner target${now.length === 1 ? '' : 's'} this year.${reporting ? '' : ' The bars fill in as partners send their figures.'}</p>` : html`<p class="empty">Targets appear here once a partner's sheet is confirmed.</p>`}
     </section>
 
+    <section class="panel g-panel"><header><h2>Partners</h2>${ctx.seesAll ? html`<span class="small muted">Click one to see everything about it</span>` : ''}</header>
+      ${ctx.seesAll ? partnerRows(ctx, lines, (l) => (l.n ? stateBar(inPeriod(l.own, periodNow(all))) : '')) : html`<ul class="pl">${ctx.orgs.filter((o) => lines[o.id]).map((o) => html`<li><span class="pl-main"><strong>${o.name}</strong></span>${o.id === ctx.orgId && allowed('partner', ctx) ? html`<a class="btn secondary small" href="${go('partner')}">Open our page</a>` : ''}</li>`)}</ul>`}</section>
+
     ${ret.due ? html`<p class="g-foot">${ret.on_time} of ${ret.due} monthly returns came in on time.</p>` : ''}
-    <div id="g-summary"></div>`);
+    <div id="g-summary"></div>
+    ${ctx.seesAll ? html`<p class="g-more small">${allowed('master', ctx) ? html`<a href="${go('master')}">Everything to do</a>` : ''}${allowed('programme', ctx) ? html`<a href="${go('programme')}">Delivery and money by partner</a>` : ''}</p>` : ''}`);
   // The summary (what the partnership is for, who does what, what we measure)
-  // sits on the same page: no second click. Each partner shows its progress.
-  const partnerLine = Object.fromEntries(partners.map((r) => [r.o.id,
-    r.live ? `${r.green} of ${r.live} reported target${r.live === 1 ? '' : 's'} on track` : `${r.n} target${r.n === 1 ? '' : 's'} · reporting starts soon`]));
+  // sits on the same page: no second click.
   bindEditDetails(ctx, el);
   const box = el.querySelector('#g-summary');
-  if (box) await hub(ctx, box, [], { embedded: true, partnerLine });
+  if (box) await hub(ctx, box, [], { embedded: true });
 }

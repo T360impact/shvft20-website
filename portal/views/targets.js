@@ -3,9 +3,11 @@
 // its source, and confirms once the figures reconcile. Each partner's org
 // admin then confirms their own targets and budget. Re-running on a new
 // document version shows what changed before anything is replaced.
-import { db, html, render, $, $$, formData, toast, act, must, fmtDate, fmtDateTime, fmtMoney, fmtNum, statusPill, uploadFile, MEASURE_LABEL, pill, segControl, bindSegments, sectionGroup, toneBar } from '../lib.js';
+import { db, html, render, $, $$, formData, toast, act, must, fmtDate, fmtDateTime, fmtMoney, fmtNum, statusPill, uploadFile, MEASURE_LABEL, pill, segControl, bindSegments, sectionGroup, toneBar, headline } from '../lib.js';
 import { loadBudget, budgetView } from './budget.js';
-import { readingPanel, watchReading, loadConfirming, queriesPanel, bindQueries, partnerConfirm, myQueries, bindPartnerConfirm } from './confirming.js';
+import { readingPanel, watchReading, loadConfirming, queriesPanel, bindQueries, partnerConfirm, myQueries, bindPartnerConfirm, sendSheet } from './confirming.js';
+import partnerPage, { loadLines, partnerRows } from './partner.js';
+import { periodNow, inPeriod } from './bars.js';
 
 const PROGRAMME_DOCS = {
   application_form: 'Application form', submitted_bid: 'Submitted bid', budget: 'Budget', delivery_model: 'Delivery model (e.g. Annex A)',
@@ -23,7 +25,24 @@ const context = (r) => [KIND[r.kind], r.section, r.priority].filter(Boolean).joi
 
 export default async function targets(ctx, el, [sub, id]) {
   if (sub === 'run' && id && ctx.manages) return review(ctx, el, id);
+  // A live project: every organisation and its targets, one line each. A bid
+  // still works from its documents.
+  if (ctx.consortium.stage === 'live') return ctx.seesAll ? byOrganisation(ctx, el) : partnerPage(ctx, el, []);
   return ctx.manages ? leadHome(ctx, el) : partnerHome(ctx, el);
+}
+
+async function byOrganisation(ctx, el) {
+  const c = ctx.consortium;
+  const all = (must(await db.rpc('consortium_progress', { p_consortium: c.id })).commitments || []).filter((k) => Number(k.target) > 0);
+  const { lines } = await loadLines(ctx, all);
+  const whole = all.filter((k) => !k.organisation_id);
+  const period = periodNow(all);
+  // The figures that say most about an organisation's year, in its own words.
+  const main = (rows) => [...inPeriod(rows, period)].filter((k) => k.kind !== 'outcome').sort((a, b) => Number(b.target) - Number(a.target)).slice(0, 2);
+  const figures = (rows) => (rows.length ? html`<span class="t-figs">${main(rows).map((k) => html`<span><b>${fmtNum(k.target)}${k.unit === '%' ? '%' : ''}</b><span class="small muted">${headline(k.label, 6)}</span></span>`)}</span>` : '');
+  render(el, html`<div class="page-head"><div><span class="eyebrow">Programme</span><h1>Targets</h1><p class="muted">Each organisation and its main targets for ${period === 'lifetime' ? 'the whole programme' : `year ${period}`}. Click one for the detail.</p></div></div>
+    <section class="panel t-list">${Object.keys(lines).length ? partnerRows(ctx, lines, (l) => figures(l.own)) : html`<p class="empty">No partners yet.</p>`}</section>
+    ${whole.length ? html`<section class="panel t-list" style="margin-top:20px"><ul class="p-list"><li><a href="#/c/${c.id}/results"><span class="pl-main"><strong>Whole consortium</strong><span class="small">${whole.length} shared target${whole.length === 1 ? '' : 's'}</span></span>${figures(whole)}<span class="p-go" aria-hidden="true">›</span></a></li></ul></section>` : ''}`);
 }
 
 // Current (not superseded, not retired) commitments, with the organisations
@@ -237,7 +256,10 @@ async function review(ctx, el, runId) {
     db.from('documents').select('id, title, storage_path, file_name').in('id', run.source_document_ids).then(must),
   ]);
   const open = run.status === 'needs_review';
-  const home = `#/c/${c.id}/${c.stage === 'live' ? 'plan' : 'targets'}`;
+  // One partner's sheet goes back to that partner's page.
+  const orgs = [...new Set(items.map((i) => i.organisation_id).filter(Boolean))];
+  const solo = c.stage === 'live' && orgs.length === 1 && !items.some((i) => i.is_consortium_total) ? ctx.org(orgs[0]) : null;
+  const home = `#/c/${c.id}/${solo ? `partner/${solo.id}` : c.stage === 'live' ? 'plan' : 'targets'}`;
   el.style.maxWidth = '1600px'; // the review table needs the room
   const partners = ctx.orgs.filter((o) => ['delivery_partner', 'accountable_body', 'lead'].includes(o.kind));
   const who = (i) => (i.is_consortium_total ? TOTAL : i.is_central ? CENTRAL : i.organisation_id || '');
@@ -305,7 +327,7 @@ async function review(ctx, el, runId) {
   };
 
   render(el, html`
-    <p class="small" style="margin-bottom:10px"><a href="${home}">← ${c.stage === 'live' ? 'Programme' : 'Targets and budget'}</a></p>
+    <p class="small" style="margin-bottom:10px"><a href="${home}">← ${solo ? solo.name : c.stage === 'live' ? 'Programme' : 'Targets and budget'}</a></p>
     <div class="page-head"><div><span class="eyebrow">Review · ${fmtDateTime(run.created_at)}</span><h1>Check what was read</h1>
       <p class="muted">Every line is the document's own wording and figure, with a link to where it came from. Accept what's right, correct anything that isn't (it's then marked as edited), and reject what doesn't belong. Organisations are linked only where the document names them; tick others yourself if you know them. Confirm unlocks when every check passes.</p>
       <p style="margin-top:8px">${statusPill(run.status)}</p></div></div>
@@ -320,7 +342,7 @@ async function review(ctx, el, runId) {
     ${items.length ? html`<section class="panel rv-bar" aria-live="polite"><div class="rv-count" id="rv-count"></div>
       ${open ? html`<div class="btns"><button class="btn secondary" id="next-left" type="button">Show me the next one</button>
         <button class="btn secondary" id="accept-all" type="button">Accept everything not yet reviewed</button>
-        <button class="btn" id="confirm" disabled>Confirm and create commitments</button></div>` : ''}</section>` : ''}
+        <button class="btn" id="confirm" disabled>${solo ? `Send to ${solo.name}` : 'Confirm and make live'}</button></div>` : ''}</section>` : ''}
     <section class="panel" style="margin-top:20px"><h2>${items.length} line${items.length === 1 ? '' : 's'}</h2>
       ${items.length ? html`<p class="muted small" style="margin-bottom:12px">Grouped as the documents group them. Sections with lines still to review start open.</p>
         ${ordered.map(([key, rows], gi) => {
@@ -350,7 +372,8 @@ async function review(ctx, el, runId) {
     const left = n('proposed');
     const box = $('#rv-count');
     if (box) render(box, html`<strong>${left ? `${left} left to review` : 'All reviewed ✓'}</strong>
-      <span class="small muted">${n('accepted', 'edited')} of ${items.length} accepted${n('rejected') ? ` · ${n('rejected')} rejected` : ''}</span>${groupBar(items)}`);
+      <span class="small muted">${n('accepted', 'edited')} of ${items.length} accepted${n('rejected') ? ` · ${n('rejected')} rejected` : ''}</span>${groupBar(items)}
+      ${!left && open ? html`<span class="rv-last"><strong>One step left:</strong> these aren't live until you press ${solo ? `Send to ${solo.name}` : 'Confirm and make live'}.</span>` : ''}`);
     box?.closest('.rv-bar').classList.toggle('is-done', !left);
     ordered.forEach(([, rows], gi) => {
       const meta = $(`[data-gmeta="${gi}"]`); const bar = $(`[data-gbar="${gi}"]`);
@@ -470,8 +493,7 @@ async function review(ctx, el, runId) {
   }));
   $('#confirm')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
     if ($('.item-row.is-unsaved')) throw new Error('One line has a change that isn\'t saved. Click Save change on it first.');
-    const res = must(await db.rpc('confirm_extraction', { p_run: runId }));
-    toast(`Confirmed: ${res.added} added, ${res.changed} changed, ${res.removed} removed.${res.partners_to_reconfirm.length ? ` ${res.partners_to_reconfirm.map((x) => ctx.org(x)?.name).filter(Boolean).join(' and ')} will be asked to confirm.` : ''}`);
+    await sendSheet(ctx, runId, [...new Set(items.filter((i) => i.review_status !== 'rejected').map((i) => i.organisation_id).filter(Boolean))]);
     location.hash = home;
   }));
 }

@@ -19,9 +19,10 @@ import meetings from './lw/meetings.js';
 import todo from './lw/todo.js';
 import plans from './lw/plan.js';
 import team from './lw/team.js';
+import consortiumDocs from './consortium-docs.js';
 
 const OPS = [['tasks', 'Tasks'], ['checklists', 'Checklists'], ['rota', 'Rota'], ['people', 'People'], ['delivery', 'Delivery']];
-const CON = [['tasks', 'Tasks'], ['agreements', 'Agreements'], ['governance', 'Governance'], ['partners', 'Partners'], ['outputs', 'Outputs'],
+const CON = [['documents', 'Documents'], ['tasks', 'Tasks'], ['agreements', 'Agreements'], ['governance', 'Governance'], ['partners', 'Partners'], ['outputs', 'Outputs'],
   ['assurance', 'Assurance'], ['referrals', 'Referrals'], ['money', 'Money'], ['milestones', 'Milestones']];
 
 export default async function lead(ctx, el, [area = 'week', sub, id] = []) {
@@ -46,10 +47,10 @@ export default async function lead(ctx, el, [area = 'week', sub, id] = []) {
     return delivery(ctx, body, rerun);
   }
   if (area === 'consortium') {
-    const items = CON.filter(([k]) => (isSenior(ctx) || !['partners', 'money'].includes(k)) && (isWide(ctx) || ['tasks', 'outputs', 'milestones'].includes(k)));
-    const s = items.some(([k]) => k === sub) ? sub : 'tasks';
+    const items = CON.filter(([k]) => (k !== 'documents' || ctx.seesAll) && (isSenior(ctx) || !['partners', 'money'].includes(k)) && (isWide(ctx) || ['documents', 'tasks', 'outputs', 'milestones'].includes(k)));
+    const s = items.some(([k]) => k === sub) ? sub : items[0][0];
     const body = page('Consortium', 'Agreements, governance, partners and the funder', subNav(`${b}/consortium`, items, s));
-    const views = { tasks: (x) => trackerTasks(ctx, x, 'consortium', rerun), agreements, assurance, governance, partners, outputs, referrals, money, milestones };
+    const views = { documents: consortiumDocs, tasks: (x) => trackerTasks(ctx, x, 'consortium', rerun), agreements, assurance, governance, partners, outputs, referrals, money, milestones };
     return s === 'tasks' ? views.tasks(body) : views[s](ctx, body);
   }
   if (area === 'todo') return todo(ctx, page('To do', 'Ad hoc work, yours and the team\'s'), rerun);

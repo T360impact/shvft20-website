@@ -24,9 +24,11 @@ export const ROLE_LABEL = {
   associate: 'Associate (referral partner, site owner or staffing provider)',
 };
 
+/** Grow4mation itself, which runs the platform and is never shown as a partner. */
+export const isUs = (ctx, o) => o.relationship === 'shvft_team' && (o.id === ctx.orgId || /^grow4mation$/i.test((o.name || '').trim()));
 export const KIND_LABEL = {
-  lead: 'Consortium lead',
-  accountable_body: 'Accountable body',
+  lead: 'Grow4mation team',
+  accountable_body: 'Consortium lead',
   delivery_partner: 'Delivery partner',
   funder: 'Funder',
   youth_voice: 'Youth voice',

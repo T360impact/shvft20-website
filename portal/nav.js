@@ -12,6 +12,11 @@ export const PAGES = {
   // Programme (21 December 2026): upload the programme sheet, check what was read, see the targets.
   // At a glance (21 December 2026): the whole project on one simple screen, for everyone in a live workspace.
   glance: { label: 'At a glance', icon: 'dashboard', mod: 'brand', roles: ['lead', 'accountable_body', 'partner_manager', 'hub_worker', 'org_admin', 'finance', 'reporting', 'safeguarding', 'funder_observer', 'youth_voice'] },
+  // 22 December 2026: one page per partner; the consortium's own documents; where we are; the budget on its own.
+  partner: { label: 'Partners', icon: 'partners', mod: 'governance', roles: ['lead', 'accountable_body', 'partner_manager', 'hub_worker', 'org_admin', 'finance', 'reporting'] },
+  results: { label: 'Progress', icon: 'outcomes', mod: 'delivery', roles: ['lead', 'accountable_body', 'partner_manager', 'hub_worker', 'org_admin', 'reporting', 'funder_observer'] },
+  documents: { label: 'Consortium documents', icon: 'governance', mod: 'governance', roles: ['lead', 'accountable_body'] },
+  budget: { label: 'Budget', icon: 'finance', mod: 'finance', roles: ['lead', 'accountable_body', 'org_admin', 'finance'] },
   plan: { label: 'Programme', icon: 'requirements', mod: 'brand', roles: ['lead'] },
   master: { label: 'Master view', icon: 'governance', mod: 'brand', roles: ['lead'] },
   programme: { label: 'The programme', icon: 'finance', mod: 'finance', roles: ['accountable_body'] },
@@ -25,7 +30,7 @@ export const PAGES = {
   agreements: { label: 'Agreements', icon: 'governance', mod: 'governance', roles: ['lead', 'accountable_body', 'partner_manager', 'funder_observer'] },
   // Electronic signing: everyone, since anyone can be asked to sign or acknowledge a policy. Each sees only what row level security lets them.
   signing: { label: 'Signing', icon: 'submitted', mod: 'governance', roles: 'all' },
-  targets: { label: 'Targets and budget', icon: 'finance', mod: 'finance', roles: ['lead', 'accountable_body', 'org_admin', 'finance'] },
+  targets: { label: 'Targets', icon: 'finance', mod: 'finance', roles: ['lead', 'accountable_body', 'org_admin', 'finance'] },
   progress: { label: 'Progress', icon: 'outcomes', mod: 'delivery', roles: ['lead', 'accountable_body', 'partner_manager', 'org_admin', 'reporting'] },
   programmes: { label: 'Programmes', icon: 'sessions', mod: 'delivery', roles: ['lead', 'accountable_body', 'partner_manager', 'org_admin', 'reporting', 'hub_worker'] },
   uploads: { label: 'Weekly figures', icon: 'spreadsheet', mod: 'delivery', roles: ['lead', 'accountable_body', 'partner_manager', 'org_admin', 'reporting'] },
@@ -52,6 +57,7 @@ export function allowed(key, ctx) {
   if (key === 'lw') return !!(ctx.lw?.roles?.length || ctx.staffSelf);
   // My organisation needs an organisation to show.
   if ((key === 'mine' || key === 'profile') && !ctx.orgId && !ctx.isAdmin) return false;
+  if (key === 'partner' && !ctx.orgId && !ctx.seesAll) return false;
   const stage = ctx.consortium.stage;
   if (stage !== 'live' && !BID_PAGES.includes(key)) return false;
   if (stage === 'live' && key === 'bid' && !(ctx.seesAll && ctx.consortium.bid_deadline)) return false;
@@ -71,25 +77,27 @@ export const level = (ctx) => (ctx.manages ? 'g4m' : ctx.role === 'accountable_b
 /** @type {Record<string, [string, string, string, string[][]][]>} */
 const LIVE_MENU = {
   g4m: [
-    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['master', 'To do'], ['programme', 'The programme']]],
-    ['programme-setup', 'Programme', 'requirements', [['plan', 'Programme'], ['targets', 'Targets and budget']]],
-    ['partners', 'Partners', 'partners', [['organisations', 'Organisations and people'], ['agreements', 'Agreements and signing'], ['signing', 'Signing'], ['compliance', 'Compliance'], ['dbs', 'DBS checks']]],
-    ['reports', 'Reporting', 'spreadsheet', [['uploads', 'Weekly figures'], ['returns', 'Monthly returns']]],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard']]],
+    ['programme-setup', 'Programme', 'requirements', [['plan', 'Upload and check'], ['targets', 'Targets']]],
+    ['partners', 'Partners', 'partners', [['partner', 'Partners'], ['organisations', 'Organisations and people'], ['agreements', 'Agreements and signing'], ['signing', 'Signing'], ['compliance', 'Compliance'], ['dbs', 'DBS checks']]],
+    ['reports', 'Reporting', 'spreadsheet', [['results', 'Progress'], ['uploads', 'Weekly figures'], ['returns', 'Monthly returns'], ['budget', 'Budget']]],
     ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
   ],
   lead: [
-    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['programme', 'The programme'], ['targets', 'Targets and budget']]],
-    ['partners', 'Partners', 'partners', [['returns', 'Monthly returns'], ['uploads', 'Weekly figures'], ['compliance', 'Compliance'], ['dbs', 'DBS checks'], ['agreements', 'Agreements and signing'], ['signing', 'Signing']]],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard']]],
+    ['partners', 'Partners', 'partners', [['partner', 'Partners'], ['targets', 'Targets'], ['documents', 'Consortium documents'], ['agreements', 'Agreements and signing'], ['signing', 'Signing'], ['compliance', 'Compliance'], ['dbs', 'DBS checks']]],
+    ['reports', 'Reporting', 'spreadsheet', [['results', 'Progress'], ['returns', 'Monthly returns'], ['uploads', 'Weekly figures'], ['budget', 'Budget']]],
     ['risks', 'Risks', 'safeguarding', [['risks', 'Risks']]],
     ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['profile', 'Profile']]],
   ],
   partner: [
     ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard']]],
-    ['mine', 'My organisation', 'home', [['mine', 'Overview'], ['uploads', 'Weekly figures'], ['returns', 'Monthly return'], ['progress', 'Monthly figures'], ['reporting', 'Reports'],
-      ['targets', 'Budget'], ['agreements', 'Agreements and signing'], ['signing', 'Signing'], ['profile', 'Profile'], ['dbs', 'DBS checks']]],
+    ['mine', 'My organisation', 'home', [['partner', 'Our page'], ['returns', 'Monthly return'], ['uploads', 'Weekly figures'], ['progress', 'Monthly figures'], ['reporting', 'Reports'],
+      ['mine', 'To do'], ['budget', 'Budget'], ['agreements', 'Agreements and signing'], ['signing', 'Signing'], ['profile', 'Profile'], ['dbs', 'DBS checks']]],
+    ['reports', 'Reporting', 'spreadsheet', [['results', 'Progress']]],
   ],
   observer: [
-    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['returns', 'Returns'], ['agreements', 'Agreements and signing'], ['signing', 'Signing']]],
+    ['dashboard', 'Dashboard', 'dashboard', [['glance', 'Dashboard'], ['results', 'Progress'], ['returns', 'Returns'], ['agreements', 'Agreements and signing'], ['signing', 'Signing']]],
   ],
   associate: [
     ['shared', 'Dashboard', 'home', [['shared', 'Shared with us'], ['hub', 'Summary'], ['signing', 'Signing'], ['profile', 'Our profile']]],
@@ -114,7 +122,7 @@ export function menu(ctx) {
 // Pages shown on another page (People with Organisations, Signing with
 // Agreements, the summary editor with the Dashboard): opened on their own,
 // they keep that page's place in the menu.
-const HOME_OF = { progress: 'returns', reporting: 'returns', team: 'organisations', signing: 'agreements', hub: 'glance', setup: 'plan', programmes: 'plan', dashboard: 'glance' };
+const HOME_OF = { progress: 'returns', reporting: 'returns', team: 'organisations', signing: 'agreements', hub: 'glance', setup: 'plan', programmes: 'plan', dashboard: 'glance', master: 'glance', programme: 'glance', documents: 'partner', targets: 'partner' };
 const inMenu = (ctx, key) => {
   const has = (k) => menu(ctx).find((m) => m.tabs.some(([t]) => t === k));
   return has(key) || (HOME_OF[key] && has(HOME_OF[key]));
@@ -158,7 +166,8 @@ export function sidebar(ctx) {
 // click or two away.
 export const LINKS = { compliance: ['profile', 'dbs'], organisations: ['profile', 'team'], shared: ['profile', 'hub'],
   // The Dashboard holds the summary and links to every target; the Programme page links to the weekly-figure settings.
-  glance: ['hub', 'dashboard'], plan: ['programmes', 'setup'],
+  glance: ['hub', 'dashboard', 'master', 'programme', 'results'],
+  partner: ['profile', 'targets', 'documents'], plan: ['programmes', 'setup'],
   // Shown on one page together.
   agreements: ['signing'],
   // The monthly return is where figures go in; Progress (the same figures, by spreadsheet) opens from it.

@@ -106,3 +106,22 @@ export function nextAgreementDate(a) {
 /** Whether a signer's turn has come: everyone with a lower order number has signed.
  * @param {{ sign_order: number }} r @param {Array<{ sign_order: number, status: string }>} all */
 export const signerTurn = (r, all) => all.every((o) => o.sign_order >= r.sign_order || o.status === 'signed');
+
+// Sheets that have been read but aren't live yet. When the same sheet was
+// read more than once, only the reading someone got furthest with counts
+// (the newest if none was started), and none once a later one is confirmed.
+export function waitingRuns(runs, items) {
+  const key = (r) => [...r.source_document_ids].sort().join();
+  const best = new Map();
+  for (const r of runs.filter((x) => x.status === 'needs_review')) {
+    if (runs.some((x) => x.status === 'confirmed' && key(x) === key(r) && x.created_at >= r.created_at)) continue;
+    const own = items.filter((i) => i.extraction_run_id === r.id);
+    const left = own.filter((i) => i.review_status === 'proposed').length;
+    const kept = own.filter((i) => i.review_status !== 'rejected');
+    const w = { ...r, total: own.length, left, done: own.length - left, targets: kept.filter((i) => i.item_type === 'target').length,
+      orgs: [...new Set(kept.map((i) => i.organisation_id || ''))] };
+    const was = best.get(key(r));
+    if (!was || w.done > was.done || (w.done === was.done && w.created_at > was.created_at)) best.set(key(r), w);
+  }
+  return [...best.values()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+}

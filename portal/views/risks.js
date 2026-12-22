@@ -320,7 +320,15 @@ function actionRow(ctx, members, personName) {
     <button type="button" class="linkbtn small" data-act-rm>Remove this action</button></li>`;
 }
 
-function riskForm(ctx, { admin, settings: s, cats, all, members = [], personName = () => '' }, risk, done) {
+/** Add a risk from a partner's page: it belongs to that partner. */
+export async function openRiskForm(ctx, reg, done, orgId) {
+  const members = must(await db.from('memberships').select('user_id, organisation_id, role').eq('consortium_id', ctx.consortium.id).eq('active', true));
+  const people = members.length ? must(await db.from('profiles').select('id, full_name, email').in('id', members.map((m) => m.user_id))) : [];
+  riskForm(ctx, { admin: reg.editable, settings: reg.settings, cats: reg.categories, all: reg.risks, members, orgId,
+    personName: (id) => { const p = people.find((x) => x.id === id); return p?.full_name || p?.email || ''; } }, null, done);
+}
+
+function riskForm(ctx, { admin, settings: s, cats, all, members = [], personName = () => '', orgId = null }, risk, done) {
   const m = s.scale_max;
   const opts = (v) => Array.from({ length: m }, (_, i) => html`<option value="${i + 1}" ${v === i + 1 ? 'selected' : ''}>${i + 1}</option>`);
   const d = openDrawer(risk ? `Edit ${risk.ref}` : 'Add a risk', html`<form class="form" id="risk-form">
@@ -387,7 +395,7 @@ function riskForm(ctx, { admin, settings: s, cats, all, members = [], personName
         if (row.residual_likelihood == null) { delete row.residual_likelihood; delete row.residual_severity; }
         must(await db.from('risks').update(row).eq('id', risk.id));
       } else {
-        const made = must(await db.from('risks').insert({ ...row, consortium_id: ctx.consortium.id }).select('id').single());
+        const made = must(await db.from('risks').insert({ ...row, ...(orgId ? { owner_organisation_id: orgId } : {}), consortium_id: ctx.consortium.id }).select('id').single());
         const toAdd = acts.filter((a) => a.description);
         if (toAdd.length) must(await db.from('risk_actions').insert(toAdd.map((a, i) => ({ risk_id: made.id, consortium_id: ctx.consortium.id, position: i + 1, ...a }))));
       }

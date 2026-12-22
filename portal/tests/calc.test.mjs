@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { daysUntil, dueState, countdownTone, sumAmounts, percentOf, meetsMinimum, withinLimit, scoreBand, checkUpload, UPLOAD_RULES,
-  mergeTemplate, unfilledFields, filterAgreements, nextAgreementDate, signerTurn } from '../calc.js';
+  mergeTemplate, unfilledFields, filterAgreements, nextAgreementDate, signerTurn, waitingRuns } from '../calc.js';
 
 test('days until a date, counted in whole days from today', () => {
   assert.equal(daysUntil('2026-11-10', '2026-11-04'), 6);
@@ -115,4 +115,12 @@ test('agreements: the next review or expiry date, and whose turn it is to sign',
   const all = [{ sign_order: 1, status: 'signed' }, { sign_order: 2, status: 'sent' }, { sign_order: 2, status: 'sent' }, { sign_order: 3, status: 'waiting' }];
   assert.equal(signerTurn(all[1], all), true);
   assert.equal(signerTurn(all[3], all), false);
+});
+
+test('waitingRuns: one reading per sheet, the one furthest along, gone once a later one is confirmed', () => {
+  const run = (id, status, at, doc) => ({ id, status, created_at: at, source_document_ids: [doc] });
+  const line = (r, review_status, organisation_id = 'o1') => ({ extraction_run_id: r, review_status, organisation_id, item_type: 'target' });
+  const runs = [run('a1', 'needs_review', '2026-01-02', 'A'), run('a2', 'needs_review', '2026-01-01', 'A'), run('b1', 'needs_review', '2026-01-01', 'B'), run('b2', 'confirmed', '2026-01-03', 'B'), run('c1', 'running', '2026-01-04', 'C')];
+  const out = waitingRuns(runs, [line('a1', 'proposed'), line('a2', 'accepted'), line('a2', 'rejected', 'o2'), line('b1', 'accepted')]);
+  assert.deepEqual(out.map((w) => [w.id, w.total, w.left, w.targets, w.orgs]), [['a2', 2, 0, 1, ['o1']]]);
 });

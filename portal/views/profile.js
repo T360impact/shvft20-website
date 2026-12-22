@@ -38,17 +38,6 @@ export default async function profile(ctx, el, [orgId]) {
     return;
   }
   const groups = GROUPS.map(([g, label]) => [label, p.documents.filter((x) => x.group === g)]).filter(([, xs]) => xs.length);
-  const docRow = (x) => {
-    const cur = x.current;
-    const st = cur ? cur.status : 'missing';
-    return html`<li class="lw-row static"><span class="lw-row-main"><strong>${x.label}</strong>
-      <span class="muted small">${cur ? `${cur.title} · version ${cur.version}${cur.issue_date ? ` · issued ${fmtDate(cur.issue_date)}` : ''}${cur.expires_on ? ` · expires ${fmtDate(cur.expires_on)}` : ''}${x.history ? ` · ${x.history} earlier` : ''}` : (x.expires ? 'Needs an expiry date when uploaded' : '')}</span>
-      ${cur?.review_comment && st === 'needs_changes' ? html`<span class="small warn-text">${cur.review_comment}</span>` : ''}</span>
-      <span class="lw-row-tags">${x.required ? pill('grey', 'Required here') : ''}${docPill(st)}
-        ${cur ? html`<button type="button" class="btn secondary small" data-open="${cur.path}">Open</button>` : ''}
-        ${p.can_edit ? html`<button type="button" class="btn secondary small" data-upload="${x.type}">${cur ? 'New version' : 'Upload'}</button>` : ''}
-        ${p.can_review && cur && ['uploaded', 'under_review'].includes(st) ? html`<button type="button" class="btn small" data-approve="${cur.id}">Approve</button><button type="button" class="btn secondary small" data-return="${cur.id}">Return</button>` : ''}</span></li>`;
-  };
   const ct = p.contacts || {};
   // The first person from a newly added organisation lands here.
   const welcome = ctx.onboarding && org === ctx.orgId ? html`<div class="banner info" id="welcome"><span><strong>Welcome to ${c.name}.</strong>
@@ -60,7 +49,7 @@ export default async function profile(ctx, el, [orgId]) {
       <section class="dcard full"><header class="dcard-head"><h2>Documents</h2><p>Uploaded once, used in every workspace and bid. An approved, in-date document shows as already provided wherever it's needed.</p></header>
         ${groups.map(([label, xs], i) => sectionGroup({ title: label, meta: `${xs.filter((x) => x.current?.status === 'approved').length} of ${xs.length} approved`, open: i === 0,
           aside: xs.some((x) => x.required && (!x.current || ['expired', 'needs_changes'].includes(x.current.status))) ? pill('amber', 'Action needed') : '',
-          body: html`<ul class="lw-list">${xs.map(docRow)}</ul>` }))}</section>
+          body: html`<ul class="lw-list">${xs.map((x) => docRow(x, p))}</ul>` }))}</section>
       <section class="dcard full"><header class="dcard-head"><h2>Profile</h2><p>${p.can_edit ? 'Shared with every workspace you join. Never add bank or card details.' : 'Kept by the organisation.'}</p></header>
         <form class="form" id="pf">
           <div class="fields"><label class="f">Legal name<input name="legal_name" value="${p.legal_name || ''}" maxlength="200"></label><label class="f">Trading name<input name="trading_name" value="${p.trading_name || ''}" maxlength="200"></label></div>
@@ -98,6 +87,24 @@ export default async function profile(ctx, el, [orgId]) {
     must(await db.rpc('finish_onboarding', { p_consortium: c.id })); ctx.onboarding = false; $('#welcome', el)?.remove();
     toast('You can come back to the profile any time from the menu.');
   }));
+  bindDocs(el, p, again);
+}
+
+/** One document a partner provides: what it is, where it's up to, its buttons. */
+export const docRow = (x, p) => {
+  const cur = x.current;
+  const st = cur ? cur.status : 'missing';
+  return html`<li class="lw-row static doc-${['approved', 'already_provided'].includes(st) ? 'ok' : ['uploaded', 'under_review'].includes(st) ? 'sent' : 'todo'}"><span class="lw-row-main"><strong>${x.label}</strong>
+    <span class="muted small">${cur ? `${cur.title} · version ${cur.version}${cur.issue_date ? ` · issued ${fmtDate(cur.issue_date)}` : ''}${cur.expires_on ? ` · expires ${fmtDate(cur.expires_on)}` : ''}${x.history ? ` · ${x.history} earlier` : ''}` : (x.expires ? 'Needs an expiry date when uploaded' : '')}</span>
+    ${cur?.review_comment && st === 'needs_changes' ? html`<span class="small warn-text">${cur.review_comment}</span>` : ''}</span>
+    <span class="lw-row-tags">${x.required ? pill('grey', 'Required here') : ''}${docPill(st)}
+      ${cur ? html`<button type="button" class="btn secondary small" data-open="${cur.path}">Open</button>` : ''}
+      ${p.can_upload ?? p.can_edit ? html`<button type="button" class="btn secondary small" data-upload="${x.type}">${cur ? 'New version' : 'Upload'}</button>` : ''}
+      ${p.can_review && cur && ['uploaded', 'under_review'].includes(st) ? html`<button type="button" class="btn small" data-approve="${cur.id}">Approve</button><button type="button" class="btn secondary small" data-return="${cur.id}">Return</button>` : ''}</span></li>`;
+};
+
+/** Open, upload, approve and return, for the rows above. */
+export function bindDocs(el, p, again) {
   $$('[data-open]', el).forEach((b) => b.addEventListener('click', () => openFile(b, 'library', b.dataset.open)));
   $$('[data-upload]', el).forEach((b) => b.addEventListener('click', () => {
     const t = p.documents.find((x) => x.type === b.dataset.upload);
