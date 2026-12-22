@@ -6,6 +6,7 @@
 import { db, html, render, $, $$, toast, act, must, fmtNum, fmtMonth, fmtDateTime, today, uploadFile, openFile, sectionGroup, statCard, live, liveMark } from '../lib.js';
 import { chart, donut, hbars, lineChart } from '../charts.js';
 import { periodText, figureText } from './targets.js';
+import { clearNames } from '../calc.js';
 
 // SheetJS, loaded only when someone downloads or uploads a spreadsheet.
 const XLSX_URL = '/portal/vendor/xlsx-0.20.3.mjs';
@@ -54,7 +55,7 @@ export default async function progress(ctx, el, [orgParam, monthParam]) {
 
   const [commits, entries, uploads, everyone] = await Promise.all([
     db.from('commitments').select('*, commitment_organisations(organisation_id)').eq('consortium_id', c.id)
-      .is('superseded_by', null).is('retired_at', null).or(`organisation_id.is.null,organisation_id.eq.${org.id}`).then(must),
+      .is('superseded_by', null).is('retired_at', null).or(`organisation_id.is.null,organisation_id.eq.${org.id}`).then(must).then(clearNames),
     db.from('progress_counted').select('*').eq('consortium_id', c.id).eq('organisation_id', org.id).then(must),
     db.from('progress_uploads').select('*').eq('consortium_id', c.id).eq('organisation_id', org.id).order('created_at', { ascending: false }).limit(12).then(must),
     ctx.manages ? db.from('progress_counted').select('organisation_id, period_month').eq('consortium_id', c.id).then(must) : [],
@@ -63,7 +64,9 @@ export default async function progress(ctx, el, [orgParam, monthParam]) {
   // The lines this organisation can report for this month, with what it has
   // reported so far: this month's figure, and the total (or, for a
   // percentage, the latest figure) from earlier months.
-  const rows = commits.filter((k) => k.period === 'lifetime' || inYear(c, month, k.year)).map((k) => {
+  // A shared target its own target feeds is left out: it's reported once.
+  const fed = new Set(commits.filter((k) => k.organisation_id === org.id && k.counts_towards).map((k) => k.counts_towards));
+  const rows = commits.filter((k) => !fed.has(k.id)).filter((k) => k.period === 'lifetime' || inYear(c, month, k.year)).map((k) => {
     const mine = entries.filter((e) => e.commitment_id === k.id);
     const now = mine.find((e) => e.period_month.slice(0, 7) === month);
     const before = mine.filter((e) => e.period_month.slice(0, 7) < month).sort((a, b) => a.period_month.localeCompare(b.period_month));

@@ -1,7 +1,7 @@
 // Targets drawn the same way everywhere: a bar with where we are, a mark for
 // where we should be by now, and one plain word. Figures come from
 // consortium_progress() (counts only).
-import { html, fmtNum, headline } from '../lib.js';
+import { html, fmtNum, shortName } from '../lib.js';
 import { percentOf } from '../calc.js';
 
 export const isPct = (k) => k.unit === '%' || k.measure === 'targeted_pct';
@@ -32,7 +32,7 @@ export const targetBar = (k, aside = '') => {
   const due = !isPct(k) && Number(k.expected) > 0 ? Math.min(100, percentOf(k.expected, k.target)) : null;
   const gap = due != null ? Number(k.expected) - Number(k.actual || 0) : 0;
   return html`<li class="g-bar">
-    <div class="g-bar-top"><span class="g-bar-name" title="${k.label}">${headline(k.label, 14)}</span>
+    <div class="g-bar-top"><span class="g-bar-name" title="${k.label}">${shortName(k, 14)}</span>
       <span class="g-bar-val">${started(k) ? html`<strong>${fmtNum(k.actual)}${unit(k)}</strong> of ${fmtNum(k.target)}${unit(k)}` : html`Target <strong>${fmtNum(k.target)}${unit(k)}</strong>`}</span>${aside}</div>
     <span class="g-track has-mark" title="${due != null ? `${fmtNum(k.actual || 0)} so far; ${fmtNum(k.expected)} expected by now; ${fmtNum(k.target)} in all` : ''}"><span class="g-fill tone-${s === 'none' ? 'grey' : s}" style="width:${pct}%"></span>${due ? html`<i style="left:${due}%"></i>` : ''}</span>
     <span class="g-state small"><span>${started(k) ? `${pct}% done${gap > 0 ? ` · ${fmtNum(gap)} short of where we should be by now` : ''}` : due ? `Nothing reported yet · ${fmtNum(k.expected)} expected by now` : 'Reporting starts soon'}</span>

@@ -2,11 +2,12 @@
 // consortium as one ring, its own targets as bars, then each partner.
 import { db, html, render, $$, must, act, downloadCsv } from '../lib.js';
 import { periodsOf, periodNow, inPeriod, periodLabel, periodPicker, stateRing, stateBar, targetBar, tally, stateOf, stateWord } from './bars.js';
+import { clearNames } from '../calc.js';
 
 export default async function results(ctx, el) {
   const c = ctx.consortium;
   const p = must(await db.rpc('consortium_progress', { p_consortium: c.id }));
-  const all = (p.commitments || []).filter((k) => Number(k.target) > 0);
+  const all = clearNames((p.commitments || []).filter((k) => Number(k.target) > 0));
   let period = periodNow(all);
   const draw = () => {
     const rows = inPeriod(all, period);

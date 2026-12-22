@@ -125,3 +125,39 @@ export function waitingRuns(runs, items) {
   }
   return [...best.values()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
 }
+
+const plain = (s) => String(s || '').trim().toLowerCase();
+const spanOf = (k) => (k.period === 'lifetime' ? 'lifetime' : String(k.year));
+
+// The same wording can be a target in both offers. Where it is, the name says
+// which: "Unique young people engaged (targeted offer)".
+export function clearNames(rows) {
+  const key = (k) => [k.organisation_id || '', spanOf(k), plain(k.label)].join('|');
+  const sections = new Map();
+  for (const k of rows) sections.set(key(k), (sections.get(key(k)) || new Set()).add(plain(k.section)));
+  return rows.map((k) => {
+    if (!k.section || sections.get(key(k)).size < 2) return k;
+    const offer = plain(k.section.split(':')[0]);
+    return { ...k, name: k.label, offer, label: `${k.label} (${offer})` };
+  });
+}
+
+// One entry for each target, with its years together.
+export function targetGroups(rows) {
+  const groups = new Map();
+  for (const k of rows) {
+    const key = [k.organisation_id || '', plain(k.section), plain(k.label), k.site || '', k.period === 'lifetime' ? 'lifetime' : 'year'].join('|');
+    if (!groups.has(key)) groups.set(key, { org: k.organisation_id || null, section: k.section || '', label: k.label, rows: [] });
+    groups.get(key).rows.push(k);
+  }
+  for (const g of groups.values()) g.rows.sort((a, b) => (a.year || 0) - (b.year || 0));
+  return [...groups.values()];
+}
+
+// The one consortium target with exactly the same figure in every year, if
+// there is just one. A suggestion only: someone still has to choose it.
+export function looksLike(group, whole) {
+  const figs = (g) => g.rows.map((k) => `${spanOf(k)}=${Number(k.target)}`).join();
+  const same = group.rows.length > 1 ? whole.filter((w) => figs(w) === figs(group)) : [];
+  return same.length === 1 ? same[0] : null;
+}

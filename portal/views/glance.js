@@ -7,6 +7,7 @@ import { allowed } from '../nav.js';
 import hub from './hub.js';
 import { bindEditDetails } from './details.js';
 import { targetBar, started, stateBar, periodNow, inPeriod } from './bars.js';
+import { clearNames } from '../calc.js';
 import { loadLines, partnerRows } from './partner.js';
 
 const fromReports = (p) => p.reported?.any && !p.totals.reached && !p.totals.sessions && !p.totals.attendances;
@@ -23,7 +24,7 @@ export default async function glance(ctx, el) {
     // A partner's own targets still to confirm.
     mayConfirm ? db.from('commitments').select('id').eq('organisation_id', ctx.orgId).is('superseded_by', null).is('retired_at', null).is('confirmed_by_partner_at', null).then((r) => (r.data || []).length, () => 0) : 0,
   ]);
-  const all = p.commitments || [];
+  const all = clearNames(p.commitments || []);
   const { lines, queries: flags, waiting } = await loadLines(ctx, all);
   // This year's targets (year 1 before it starts): the consortium's own, or every partner's if it has none.
   const now = inPeriod(all, periodNow(all)).filter((k) => Number(k.target) > 0);

@@ -3,11 +3,13 @@
 // its source, and confirms once the figures reconcile. Each partner's org
 // admin then confirms their own targets and budget. Re-running on a new
 // document version shows what changed before anything is replaced.
-import { db, html, render, $, $$, formData, toast, act, must, fmtDate, fmtDateTime, fmtMoney, fmtNum, statusPill, uploadFile, MEASURE_LABEL, pill, segControl, bindSegments, sectionGroup, toneBar, headline } from '../lib.js';
+import { db, html, render, $, $$, formData, toast, act, must, fmtDate, fmtDateTime, fmtMoney, fmtNum, statusPill, uploadFile, MEASURE_LABEL, pill, segControl, bindSegments, sectionGroup, toneBar, shortName } from '../lib.js';
 import { loadBudget, budgetView } from './budget.js';
 import { readingPanel, watchReading, loadConfirming, queriesPanel, bindQueries, partnerConfirm, myQueries, bindPartnerConfirm, sendSheet } from './confirming.js';
 import partnerPage, { loadLines, partnerRows } from './partner.js';
 import { periodNow, inPeriod } from './bars.js';
+import { clearNames } from '../calc.js';
+import { linkTargets } from './linking.js';
 
 const PROGRAMME_DOCS = {
   application_form: 'Application form', submitted_bid: 'Submitted bid', budget: 'Budget', delivery_model: 'Delivery model (e.g. Annex A)',
@@ -33,16 +35,18 @@ export default async function targets(ctx, el, [sub, id]) {
 
 async function byOrganisation(ctx, el) {
   const c = ctx.consortium;
-  const all = (must(await db.rpc('consortium_progress', { p_consortium: c.id })).commitments || []).filter((k) => Number(k.target) > 0);
+  const all = clearNames((must(await db.rpc('consortium_progress', { p_consortium: c.id })).commitments || []).filter((k) => Number(k.target) > 0));
   const { lines } = await loadLines(ctx, all);
   const whole = all.filter((k) => !k.organisation_id);
   const period = periodNow(all);
   // The figures that say most about an organisation's year, in its own words.
   const main = (rows) => [...inPeriod(rows, period)].filter((k) => k.kind !== 'outcome').sort((a, b) => Number(b.target) - Number(a.target)).slice(0, 2);
-  const figures = (rows) => (rows.length ? html`<span class="t-figs">${main(rows).map((k) => html`<span><b>${fmtNum(k.target)}${k.unit === '%' ? '%' : ''}</b><span class="small muted">${headline(k.label, 6)}</span></span>`)}</span>` : '');
+  const figures = (rows) => (rows.length ? html`<span class="t-figs">${main(rows).map((k) => html`<span><b>${fmtNum(k.target)}${k.unit === '%' ? '%' : ''}</b><span class="small muted">${shortName(k, 6)}</span></span>`)}</span>` : '');
   render(el, html`<div class="page-head"><div><span class="eyebrow">Programme</span><h1>Targets</h1><p class="muted">Each organisation and its main targets for ${period === 'lifetime' ? 'the whole programme' : `year ${period}`}. Click one for the detail.</p></div></div>
     <section class="panel t-list">${Object.keys(lines).length ? partnerRows(ctx, lines, (l) => figures(l.own)) : html`<p class="empty">No partners yet.</p>`}</section>
-    ${whole.length ? html`<section class="panel t-list" style="margin-top:20px"><ul class="p-list"><li><a href="#/c/${c.id}/results"><span class="pl-main"><strong>Whole consortium</strong><span class="small">${whole.length} shared target${whole.length === 1 ? '' : 's'}</span></span>${figures(whole)}<span class="p-go" aria-hidden="true">›</span></a></li></ul></section>` : ''}`);
+    ${whole.length ? html`<section class="panel t-list" style="margin-top:20px"><ul class="p-list"><li><a href="#/c/${c.id}/results"><span class="pl-main"><strong>Whole consortium</strong><span class="small">${whole.length} shared target${whole.length === 1 ? '' : 's'}</span></span>${figures(whole)}<span class="p-go" aria-hidden="true">›</span></a></li></ul></section>` : ''}
+    <div id="links"></div>`);
+  if (ctx.manages) linkTargets(ctx, $('#links', el), all);
 }
 
 // Current (not superseded, not retired) commitments, with the organisations

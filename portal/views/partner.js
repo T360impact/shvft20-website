@@ -4,7 +4,7 @@
 // list to pick from.
 import { db, html, render, $, $$, must, act, toast, pill, openDrawer, formData, fmtDate, uploadFile, openFile, isUs } from '../lib.js';
 import { allowed } from '../nav.js';
-import { waitingRuns } from '../calc.js';
+import { waitingRuns, clearNames } from '../calc.js';
 import { initials } from '../charts.js';
 import { periodsOf, periodNow, inPeriod, periodLabel, periodPicker, targetBar, stateBar, tally } from './bars.js';
 import { docRow, bindDocs } from './profile.js';
@@ -88,7 +88,7 @@ export default async function partner(ctx, el, [orgId] = []) {
     canConfirm ? db.from('target_queries').select('*').eq('organisation_id', id).order('created_at', { ascending: false }).limit(10).then((r) => r.data || []) : [],
   ]);
   const targets = (p.commitments || []).filter((k) => k.organisation_id === id);
-  const linked = (p.commitments || []).filter((k) => k.organisation_id !== id && (k.links || []).includes(id));
+  const linked = clearNames(p.commitments || []).filter((k) => k.organisation_id !== id && (k.links || []).includes(id));
   const s = more.status.find((x) => x.organisation_id === id);
   const waiting = more.waiting.filter((x) => x.orgs.length === 1 && x.orgs[0] === id);
   const reading = runs.filter((r) => Date.now() - +new Date(r.created_at) < 600000 && r.source_document_ids.some((x) => files.some((f) => f.id === x)));

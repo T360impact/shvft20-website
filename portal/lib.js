@@ -109,6 +109,9 @@ export function headline(label, max = 8) {
   return words.length > max ? `${words.slice(0, max).join(' ')}…` : s;
 }
 
+// A target's short name, keeping which offer it's in where clearNames added that.
+export const shortName = (k, max) => `${headline(k.name || k.label, max)}${k.offer ? ` (${k.offer})` : ''}`;
+
 // A due date as a pill: overdue in red, within a week in amber, later in blue.
 export const duePill = (d, status) => {
   if (!d) return '';

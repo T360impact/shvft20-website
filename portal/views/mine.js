@@ -10,7 +10,8 @@
 import { docPill } from './profile.js';
 import { loadGaps, gapList, bindGapList, canUpload } from './reporting.js';
 import { dbsSettings } from './dbs.js';
-import { db, html, raw, render, $, $$, must, act, toast, icon, pill, rag, statusPill, statCard, openDrawer, formData, fmtDate, fmtMonth, fmtMoney, fmtNum, today, emptyState, sectionGroup, headline, uploadFile, ROLE_LABEL, live, liveMark } from '../lib.js';
+import { clearNames } from '../calc.js';
+import { db, html, raw, render, $, $$, must, act, toast, icon, pill, rag, statusPill, statCard, openDrawer, formData, fmtDate, fmtMonth, fmtMoney, fmtNum, today, emptyState, sectionGroup, headline, shortName, uploadFile, ROLE_LABEL, live, liveMark } from '../lib.js';
 
 const PAY = { scheduled: ['grey', 'Scheduled'], awaiting_return: ['amber', 'Awaiting return'], on_hold: ['red', 'On hold'], return_approved: ['blue', 'Return approved'],
   approved_for_payment: ['blue', 'Approved for payment'], paid: ['green', 'Paid'] };
@@ -381,12 +382,12 @@ export async function weeklySettings(ctx, el) {
   el.append(box);
   const [progs, cms, maps] = await Promise.all([
     db.from('programmes').select('*').eq('consortium_id', c).order('name').then(must),
-    db.from('commitments').select('id, label, year, period, kind, measure, data_source, organisation_id').eq('consortium_id', c).is('superseded_by', null).is('retired_at', null).eq('kind', 'output').order('year').order('label').then(must),
+    db.from('commitments').select('id, label, section, year, period, kind, measure, data_source, organisation_id').eq('consortium_id', c).is('superseded_by', null).is('retired_at', null).eq('kind', 'output').order('year').order('label').then(must).then(clearNames),
     db.from('target_mappings').select('*').eq('consortium_id', c).then(must),
   ]);
   const map = (id) => maps.find((m) => m.commitment_id === id) || {};
   const years = [...new Set(cms.map((k) => (k.period === 'lifetime' ? 'Whole programme' : `Year ${k.year}`)))];
-  const row = (k) => { const m = map(k.id); return html`<tr data-k="${k.id}"><td>${headline(k.label)}${k.organisation_id ? html` <span class="muted small">${ctx.org(k.organisation_id)?.name || ''}</span>` : ''}</td>
+  const row = (k) => { const m = map(k.id); return html`<tr data-k="${k.id}"><td>${shortName(k)}${k.organisation_id ? html` <span class="muted small">${ctx.org(k.organisation_id)?.name || ''}</span>` : ''}</td>
     <td><select name="src">${[['weekly_upload', 'Weekly uploads'], ['return_manual', 'Typed in the return'], ['evidence_upload', 'Figure with evidence']].map(([v, l]) => html`<option value="${v}" ${k.data_source === v ? 'selected' : ''}>${l}</option>`)}</select></td>
     <td><select name="field"><option value="">–</option>${WEEKLY_FIELDS.map((f) => html`<option value="${f}" ${m.source_field === f ? 'selected' : ''}>${f.replace(/_/g, ' ')}</option>`)}</select></td>
     <td><select name="agg">${AGG.map(([v, l]) => html`<option value="${v}" ${(m.aggregation || 'sum') === v ? 'selected' : ''}>${l}</option>`)}</select>
