@@ -1,8 +1,8 @@
 // Staff admins (owners only), on the Admin page: who has admin access,
 // invitations still waiting, inviting someone, and taking access away.
 //
-// Staff admins open and support every project (through the logged support
-// session), use Funding gap and set up projects. Only owners invite or remove
+// Staff admins work in every project, build bids and consortia, and use
+// Funding gap. Only owners invite or remove
 // admins and delete projects for good. Owners themselves are only changed in
 // the database. The database checks all of this; this page only shows it.
 import { db, html, render, $, $$, formData, toast, act, must, pill, fmtDate, fmtDateTime, sectionGroup } from '../lib.js';
@@ -28,7 +28,7 @@ export default async function staffAdmins(el) {
 
   render(el, html`
     <h2>Staff admins</h2>
-    <p class="muted small">Staff admins can open and support every project (each visit is logged with a reason), use Funding gap and set up projects.
+    <p class="muted small">Staff admins can see and work in every project, build bids and consortia, and use Funding gap. Changes they make are recorded.
       Only owners invite or remove admins and delete projects for good. Everyone with admin access uses two-step sign-in.</p>
     <div id="sa-out" style="margin-top:12px">${lastResult || ''}</div>
     ${sectionGroup({ title: 'Staff admins', meta: `${staff.length}`, open: true,
@@ -89,7 +89,7 @@ export default async function staffAdmins(el) {
     await again();
   })));
   $$('[data-remove]', el).forEach((b) => b.addEventListener('click', () => {
-    if (!confirm(`Remove ${b.dataset.name}'s admin access? Any project they have open through support closes straight away. You can invite them again later.`)) return;
+    if (!confirm(`Remove ${b.dataset.name}'s admin access? Every project closes to them straight away, including ones they set up. You can invite them again later.`)) return;
     act(b, async () => {
       must(await db.rpc('remove_staff_admin', { p_user: b.dataset.remove }));
       toast(`${b.dataset.name} no longer has admin access.`);

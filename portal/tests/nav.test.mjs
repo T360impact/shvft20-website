@@ -1,7 +1,7 @@
 // Navigation tests. Run: node --test website/portal/tests/nav.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { allowed, sidebar, reachable, tabsFor, landing, isConvenor, PAGES } from '../nav.js';
+import { allowed, sidebar, reachable, tabsFor, landing, isConvenor, PAGES, teamOrg } from '../nav.js';
 
 // The sidebar as it was before it was grouped (every page the person may
 // open, People only for the lead), frozen here to compare against.
@@ -126,4 +126,19 @@ test('three levels: Grow4mation sets up, the consortium lead oversees, a deliver
   for (const k of ['setup', 'organisations', 'team', 'programmes']) assert.ok(allowed(k, ctxFor('lead', [], 'live')), `Grow4mation should reach ${k}`);
   assert.ok(allowed('budget', ctxFor('partner_manager', ['finance'], 'live')), 'a partner\'s finance person sees their budget');
   assert.ok(!allowed('budget', ctxFor('partner_manager', [], 'live')), 'other partner staff don\'t');
+});
+
+test('staff admins reach every page the Grow4mation team does, in a project they were not added to', () => {
+  for (const stage of ['live', 'bid']) {
+    const team = reachable(ctxFor('lead', [], stage));
+    const staff = reachable({ ...ctxFor('lead', [], stage, { isAdmin: true }), orgId: null });
+    for (const key of team) assert.ok(staff.has(key), `staff should reach ${key} in ${stage}`);
+  }
+});
+
+test('staff act for Grow4mation itself, never another organisation wrongly put on its team', () => {
+  const us = { id: 'g', name: 'Grow4mation', relationship: 'shvft_team' };
+  const wrong = { id: 'w', name: 'A Partner', relationship: 'shvft_team' };
+  assert.equal(teamOrg([wrong, { id: 'p', name: 'P', relationship: 'delivery_partner' }, us]).id, 'g');
+  assert.equal(teamOrg([{ ...us, removed_at: '2026-12-01' }]), null);
 });

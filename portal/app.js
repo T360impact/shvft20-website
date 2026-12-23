@@ -2,7 +2,7 @@
 // router. Each screen lives in views/ and receives a context describing the
 // consortium and the signed-in person's role in it.
 import { db, html, render, raw, $, $$, formData, toast, errorText, act, must, icon, pill, statusPill } from './lib.js';
-import { PD_ROLES, PAGES, allowed, sidebar, menu, tabsFor, parentOf, landing, isConvenor as convenorOf } from './nav.js';
+import { PD_ROLES, PAGES, allowed, sidebar, menu, tabsFor, parentOf, landing, isConvenor as convenorOf, teamOrg } from './nav.js';
 import homePage from './views/home.js';
 import hub from './views/hub.js';
 import agreements from './views/agreements.js';
@@ -57,7 +57,7 @@ const clearInvite = () => { try { localStorage.removeItem(INVITE_KEY); } catch {
 const linkType = /[#&]type=(invite|recovery)/.exec(startHash)?.[1] || (/[#&]type=magiclink/.test(startHash) && pendingInvite() ? 'invite' : null);
 const linkError = /[#&]error_description=([^&]+)/.exec(startHash)?.[1];
 
-const state = { user: null, profile: null, memberships: [], ctx: null, ready: false, unread: 0, prefs: null };
+const state = { user: null, profile: null, memberships: [], projects: [], ctx: null, ready: false, unread: 0, prefs: null };
 
 // Light unless the person has chosen dark in Account; the device setting is ignored.
 const applyTheme = (t) => { document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light'; };
@@ -154,7 +154,7 @@ async function adminInviteView(token) {
     : inv.status === 'accepted' ? 'That invitation has been accepted. Sign in to continue.' : 'That invitation was cancelled. Ask a Grow4mation owner for a new one.');
   authCard(html`
     <div><h1>You're invited</h1><p class="muted small" style="margin-top:6px">${inv.invited_by || 'A Grow4mation owner'} has invited ${inv.full_name} to be a
-      <strong>staff admin</strong> on the Grow4mation Consortium Portal. You'll be able to open and support every project, and use Funding gap.</p></div>
+      <strong>staff admin</strong> on the Grow4mation Consortium Portal. You'll be able to work in every project, build bids and consortia, and use Funding gap.</p></div>
     ${inv.message ? html`<blockquote class="src-quote">${inv.message}</blockquote>` : ''}
     <p class="small muted">For ${inv.email_hint}. The link works until ${new Date(inv.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.
       You'll set up two-step sign-in with an authenticator app after accepting.</p>
@@ -266,7 +266,7 @@ async function mfaView() {
 
 async function signOut() {
   applyTheme('light');
-  Object.assign(state, { user: null, profile: null, memberships: [], ctx: null, ready: false });
+  Object.assign(state, { user: null, profile: null, memberships: [], projects: [], ctx: null, ready: false });
   await db.auth.signOut();
   history.replaceState(null, '', '/portal/');
   signInView();
@@ -311,12 +311,19 @@ async function boot(skipLink = false) {
   state.memberships = must(await db.from('memberships')
     .select('id, role, onboarding, consortium_id, organisation_id, consortia(name, stage, bid_deadline), organisations(name)')
     .eq('user_id', session.user.id).eq('active', true));
+  await loadProjects();
   state.ready = true;
   if (!location.hash.startsWith('#/')) location.hash = '#/';
   else route();
 }
 
 // ------------------------------------------------------------------ shell
+
+// Grow4mation staff can switch to any open project, not only ones they were added to.
+async function loadProjects() {
+  state.projects = !state.profile.is_platform_admin ? [] : must(await db.from('consortia').select('id, name, stage, bid_deadline').is('archived_at', null).order('name'))
+    .map((c) => ({ consortium_id: c.id, consortia: c }));
+}
 
 async function loadCtx(consortiumId) {
   if (state.ctx?.consortium.id === consortiumId) return state.ctx;
@@ -330,6 +337,7 @@ async function loadCtx(consortiumId) {
   const orgs = allOrgs.filter((o) => !o.removed_at);
   const m = state.memberships.find((x) => x.consortium_id === consortiumId);
   const isAdmin = !!state.profile.is_platform_admin;
+  const team = !m && isAdmin ? teamOrg(orgs) : null;
   // Roles held on top of the main one (finance, org admin, ...).
   const extraRoles = m ? must(await db.from('membership_roles').select('role').eq('membership_id', m.id)).map((r) => r.role) : [];
   // Lead Workspace: roles held on the lead team (none for most people), and
@@ -344,13 +352,14 @@ async function loadCtx(consortiumId) {
     consortium, orgs, allOrgs, sites, isAdmin,
     onboarding: !!m?.onboarding,
     user: state.user, profile: state.profile,
-    role: m?.role || (isAdmin ? 'platform_admin' : null),
+    // Staff admins work in every project as its Grow4mation team, added to it or not.
+    role: m?.role || (isAdmin ? 'lead' : null),
     extraRoles,
     lw: lwCtx,
     staffSelf: !!mine?.staff,
     dbs: dbsState,
-    orgId: m?.organisation_id || null,
-    orgName: m?.organisations?.name || '',
+    orgId: m?.organisation_id || team?.id || null,
+    orgName: m?.organisations?.name || team?.name || '',
     seesAll: isAdmin || ['lead', 'accountable_body'].includes(m?.role),
     manages: isAdmin || m?.role === 'lead',
     hasPd: PD_ROLES.includes(m?.role),
@@ -410,7 +419,7 @@ function shell(ctx, active) {
   const lwSub = active === 'lw' ? `lw/${location.hash.split('/')[4] || 'week'}` : '';
   const isOn = (i) => i.key === current || i.key === lwSub;
   const link = (i, short) => html`<a href="${i.href}" class="m-${i.mod}" data-menu="${i.key}" ${raw(isOn(i) ? 'aria-current="page"' : '')}>${raw(icon(i.icon, 20))}<span>${short ? i.label.split(' ')[0] : i.label}</span></a>`;
-  const mine = [...new Map(state.memberships.map((m) => [m.consortium_id, m])).values()];
+  const mine = [...new Map([...state.memberships, ...state.projects].map((m) => [m.consortium_id, m])).values()];
   const switcher = mine.length > 1 || !mine.some((m) => m.consortium_id === c.id) ? html`<label class="ws-switch"><span class="sr-only">Switch workspace</span>
     <select id="ws-switch">${[...(mine.some((m) => m.consortium_id === c.id) ? [] : [{ consortium_id: c.id, consortia: { name: c.name } }]), ...mine].map((m) => html`<option value="${m.consortium_id}" ${m.consortium_id === c.id ? 'selected' : ''}>${m.consortia?.name}</option>`)}</select></label>` : '';
   const extras = html`<button type="button" data-notifs>${notifIcon(state.unread)}</button>
@@ -494,6 +503,7 @@ async function created(id) {
   state.memberships = must(await db.from('memberships')
     .select('id, role, onboarding, consortium_id, organisation_id, consortia(name, stage, bid_deadline), organisations(name)')
     .eq('user_id', state.user.id).eq('active', true));
+  await loadProjects();
   state.ctx = null;
   location.hash = `#/c/${id}/setup`;
 }
@@ -593,7 +603,7 @@ watchVersion();
 // Signed out elsewhere (another tab, or the session expired).
 db.auth.onAuthStateChange((event) => {
   if (event === 'SIGNED_OUT' && state.ready) {
-    Object.assign(state, { user: null, profile: null, memberships: [], ctx: null, ready: false });
+    Object.assign(state, { user: null, profile: null, memberships: [], projects: [], ctx: null, ready: false });
     signInView();
   }
 });

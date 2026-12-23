@@ -96,7 +96,8 @@ export default async function home(main, state) {
 async function waiting(el, state, all) {
   const name = (id) => all.find((c) => c.id === id)?.name || '';
   const myOrgs = state.memberships.map((m) => m.organisation_id).filter(Boolean);
-  const leads = state.memberships.filter((m) => m.role === 'lead').map((m) => m.consortium_id);
+  const staff = !!state.profile.is_platform_admin;
+  const leads = staff ? all.filter((w) => w.tab === 'live').map((w) => w.id) : state.memberships.filter((m) => m.role === 'lead').map((m) => m.consortium_id);
   const confirmers = state.memberships.filter((m) => m.role === 'partner_manager').map((m) => m.organisation_id);
   const soon = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
   const [items, myReturns, toReview, toConfirm] = await Promise.all([
@@ -106,7 +107,7 @@ async function waiting(el, state, all) {
     leads.length ? db.from('returns').select('id, consortium_id, organisation_id, period_month, organisations(name)').in('consortium_id', leads).eq('status', 'submitted').then(must) : [],
     confirmers.length ? db.from('allocations').select('consortium_id').in('organisation_id', confirmers).is('confirmed_by_partner_at', null).is('superseded_by', null).is('retired_at', null).then(must) : [],
   ]);
-  const riskSets = await Promise.all(all.filter((c) => c.stage === 'live' && c.role && c.role !== 'associate').map((c) => db.rpc('risk_reminders', { p_consortium: c.id }).then(({ data }) => ({ c, r: data || {} }))));
+  const riskSets = await Promise.all(all.filter((c) => c.tab === 'live' && (staff || (c.role && c.role !== 'associate'))).map((c) => db.rpc('risk_reminders', { p_consortium: c.id }).then(({ data }) => ({ c, r: data || {} }))));
   const tasks = {
     bids: items.filter((t) => t.consortia?.stage === 'bid').map((t) => ({ href: `#/c/${t.consortium_id}/bid/${t.id}`, title: t.name, where: t.consortia?.name, pill: duePill(t.due_on) || statusPill(t.status) })),
     returns: [

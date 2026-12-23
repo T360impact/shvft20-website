@@ -190,6 +190,10 @@ export function reachable(ctx) {
 // Grow4mation team runs that project only.
 export const isConvenor = (profile, memberships) => !!profile?.is_platform_admin;
 
+/** The organisation staff act for in a project they weren't added to: Grow4mation's own. */
+export const teamOrg = (orgs) => { const t = orgs.filter((o) => o.relationship === 'shvft_team' && !o.removed_at);
+  return t.find((o) => /^grow4mation$/i.test((o.name || '').trim())) || t[0] || null; };
+
 // Where someone lands: anyone else with exactly one workspace goes straight in.
 export function landing(profile, memberships) {
   if (isConvenor(profile, memberships) || (memberships || []).some((m) => m.role === 'lead')) return null;
