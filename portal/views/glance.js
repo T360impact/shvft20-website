@@ -9,6 +9,7 @@ import { bindEditDetails } from './details.js';
 import { targetBar, started, stateBar, periodNow, inPeriod } from './bars.js';
 import { clearNames } from '../calc.js';
 import { loadLines, partnerRows } from './partner.js';
+import { loadVoice, drawVoice } from './voice.js';
 
 const fromReports = (p) => p.reported?.any && !p.totals.reached && !p.totals.sessions && !p.totals.attendances;
 const figure = (p, k) => (fromReports(p) ? p.reported?.[k] : p.totals?.[k]);
@@ -16,13 +17,14 @@ const figure = (p, k) => (fromReports(p) ? p.reported?.[k] : p.totals?.[k]);
 export default async function glance(ctx, el) {
   const c = ctx.consortium;
   const mayConfirm = !ctx.seesAll && (ctx.role === 'partner_manager' || ctx.extraRoles.includes('org_admin'));
-  const [p, x, mc, mineLeft] = await Promise.all([
+  const [p, x, mc, mineLeft, voice] = await Promise.all([
     db.rpc('consortium_progress', { p_consortium: c.id }).then(must),
     db.rpc('dashboard_extras', { p_consortium: c.id }).then(must),
     // Last month's additions; the page still works if this isn't available.
     db.rpc('month_change', { p_consortium: c.id }).then((r) => r.data || null, () => null),
     // A partner's own targets still to confirm.
     mayConfirm ? db.from('commitments').select('id').eq('organisation_id', ctx.orgId).is('superseded_by', null).is('retired_at', null).is('confirmed_by_partner_at', null).then((r) => (r.data || []).length, () => 0) : 0,
+    loadVoice(ctx),
   ]);
   const all = clearNames(p.commitments || []);
   const { lines, queries: flags, waiting } = await loadLines(ctx, all);
@@ -88,6 +90,8 @@ export default async function glance(ctx, el) {
       ${shown.length ? html`<ul class="g-bars">${shown.map((k) => targetBar(k))}</ul>` : now.length ? html`<p class="small muted">${now.length} partner target${now.length === 1 ? '' : 's'} this year.${reporting ? '' : ' The bars fill in as partners send their figures.'}</p>` : html`<p class="empty">Targets appear here once a partner's sheet is confirmed.</p>`}
     </section>
 
+    <div id="g-voice"></div>
+
     <section class="panel g-panel"><header><h2>Partners</h2>${ctx.seesAll ? html`<span class="small muted">Click one to see everything about it</span>` : ''}</header>
       ${ctx.seesAll ? partnerRows(ctx, lines, (l) => (l.n ? stateBar(inPeriod(l.own, periodNow(all))) : '')) : html`<ul class="pl">${ctx.orgs.filter((o) => lines[o.id]).map((o) => html`<li><span class="pl-main"><strong>${o.name}</strong></span>${o.id === ctx.orgId && allowed('partner', ctx) ? html`<a class="btn secondary small" href="${go('partner')}">Open our page</a>` : ''}</li>`)}</ul>`}</section>
 
@@ -97,6 +101,7 @@ export default async function glance(ctx, el) {
   // The summary (what the partnership is for, who does what, what we measure)
   // sits on the same page: no second click.
   bindEditDetails(ctx, el);
+  drawVoice(ctx, el.querySelector('#g-voice'), voice);
   const box = el.querySelector('#g-summary');
   if (box) await hub(ctx, box, [], { embedded: true });
 }

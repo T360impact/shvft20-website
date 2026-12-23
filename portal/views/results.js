@@ -3,10 +3,11 @@
 import { db, html, render, $$, must, act, downloadCsv } from '../lib.js';
 import { periodsOf, periodNow, inPeriod, periodLabel, periodPicker, stateRing, stateBar, targetBar, tally, stateOf, stateWord } from './bars.js';
 import { clearNames } from '../calc.js';
+import { loadVoice, drawVoice } from './voice.js';
 
 export default async function results(ctx, el) {
   const c = ctx.consortium;
-  const p = must(await db.rpc('consortium_progress', { p_consortium: c.id }));
+  const [p, voice] = await Promise.all([db.rpc('consortium_progress', { p_consortium: c.id }).then(must), loadVoice(ctx)]);
   const all = clearNames((p.commitments || []).filter((k) => Number(k.target) > 0));
   let period = periodNow(all);
   const draw = () => {
@@ -27,7 +28,8 @@ export default async function results(ctx, el) {
           ${partners.map(({ o, own }) => { const n = tally(own); return html`<details class="p-det"><summary><span class="pl-main"><strong>${o.name}</strong>
               <span class="small muted">${n.none === own.length ? `${own.length} target${own.length === 1 ? '' : 's'}, nothing reported yet` : `${n.green} of ${own.length} on track${n.red + n.amber ? `, ${n.red + n.amber} short` : ''}`}</span></span>${stateBar(own)}</summary>
             <ul class="g-bars">${own.map((k) => targetBar(k))}</ul>${ctx.seesAll ? html`<p><a class="btn secondary small" href="#/c/${c.id}/partner/${o.id}">Open ${o.name}</a></p>` : ''}</details>`; })}</section>` : ''}
-        <p><button type="button" class="btn secondary small" id="csv">Download as a spreadsheet</button></p>` : ''}`);
+        <p><button type="button" class="btn secondary small" id="csv">Download as a spreadsheet</button></p>` : ''}<div id="r-voice"></div>`);
+    drawVoice(ctx, el.querySelector('#r-voice'), voice, { pick: ctx.seesAll });
     $$('[data-period]', el).forEach((b) => b.addEventListener('click', () => { period = b.dataset.period; draw(); }));
     el.querySelector('#csv')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
       downloadCsv(`${c.name} ${periodLabel(period)} progress.csv`, [['Organisation', 'Target', 'Period', 'Done so far', 'Expected by now', 'Target figure', 'Gap to now', 'Status'],

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { daysUntil, dueState, countdownTone, sumAmounts, percentOf, meetsMinimum, withinLimit, scoreBand, checkUpload, UPLOAD_RULES,
-  mergeTemplate, unfilledFields, filterAgreements, nextAgreementDate, signerTurn, waitingRuns } from '../calc.js';
+  mergeTemplate, unfilledFields, filterAgreements, nextAgreementDate, signerTurn, waitingRuns, voiceThemes, voiceTerms, termLabel } from '../calc.js';
 
 test('days until a date, counted in whole days from today', () => {
   assert.equal(daysUntil('2026-11-10', '2026-11-04'), 6);
@@ -123,4 +123,19 @@ test('waitingRuns: one reading per sheet, the one furthest along, gone once a la
   const runs = [run('a1', 'needs_review', '2026-01-02', 'A'), run('a2', 'needs_review', '2026-01-01', 'A'), run('b1', 'needs_review', '2026-01-01', 'B'), run('b2', 'confirmed', '2026-01-03', 'B'), run('c1', 'running', '2026-01-04', 'C')];
   const out = waitingRuns(runs, [line('a1', 'proposed'), line('a2', 'accepted'), line('a2', 'rejected', 'o2'), line('b1', 'accepted')]);
   assert.deepEqual(out.map((w) => [w.id, w.total, w.left, w.targets, w.orgs]), [['a2', 2, 0, 1, ['o1']]]);
+});
+
+test('survey totals: grouped by theme for the chosen term and partner', () => {
+  const data = { outcomes: [{ code: 'U2', label: 'Feel safe', theme: 'Safety' }, { code: 'U3', label: 'Take part', theme: 'Safety' }, { code: 'W1', label: 'Wellbeing', theme: 'Wellbeing' }],
+    whole: [{ term: '2027-01-01', code: 'U2', answers: 20, positive: 18 }, { term: '2027-01-01', code: 'U3', answers: 5, positive: 1 }, { term: '2027-05-01', code: 'W1', answers: 10, positive: 5 }],
+    partners: [{ org: 'a', term: '2027-01-01', code: 'U2', answers: 5, positive: 5 }] };
+  assert.deepEqual(voiceTerms(data), ['2027-05-01', '2027-01-01']);
+  assert.deepEqual(voiceTerms(data, 'a'), ['2027-01-01']);
+  const [s, ...rest] = voiceThemes(data, '2027-01-01');
+  assert.equal(rest.length, 0);
+  assert.deepEqual([s.theme, s.share, s.outcomes.map((o) => o.share)], ['Safety', 76, [90, 20]]);
+  assert.equal(voiceThemes(data, '2027-01-01', 'a')[0].share, 100);
+  assert.deepEqual(voiceThemes(data, '2027-01-01', 'b'), []);
+  assert.deepEqual(voiceThemes(null, '2027-01-01'), []);
+  assert.equal(termLabel('2027-01-01'), 'January to April 2027');
 });

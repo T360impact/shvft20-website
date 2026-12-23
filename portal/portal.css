@@ -1986,3 +1986,12 @@ h1, .page-head h1, .g-hero h1, .sec-head .display { font-family: var(--font); fo
 .theme-panel[class*="hue-"] .theme-icon { background: var(--hue); border-color: var(--hue); color: #fff; }
 .theme-panel[class*="hue-"] .fill-dot { border-color: var(--hue); --progress: var(--hue); }
 @media (max-width: 760px) { .p-two { grid-template-columns: 1fr; } .p-list .s-bar { display: none; } .t-figs { display: none; } .p-list a { gap: 12px; } }
+
+/* What young people say: one row per theme, its questions inside. */
+.voice > header > div { flex: 1 1 260px; }
+.voice > header select { width: auto; }
+.voice .p-det > summary .pl-main { flex: 0 1 280px; }
+.voice-bar { flex: 1 1 120px; }
+.voice-n { min-width: 52px; text-align: right; font-size: 20px; font-variant-numeric: tabular-nums; }
+.voice > .small { margin-top: var(--s4); }
+.voice-problem { border-left: 3px solid var(--amber); padding-left: 12px; }

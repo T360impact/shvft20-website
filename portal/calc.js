@@ -161,3 +161,23 @@ export function looksLike(group, whole) {
   const same = group.rows.length > 1 ? whole.filter((w) => figs(w) === figs(group)) : [];
   return same.length === 1 ? same[0] : null;
 }
+
+// Survey totals for one term, grouped by theme: how many answers, and what
+// share agreed. `org` narrows it to one partner.
+const voiceRows = (data, org) => (org ? (data?.partners || []).filter((r) => r.org === org) : data?.whole || []);
+export function voiceThemes(data, term, org = null) {
+  const rows = voiceRows(data, org).filter((r) => r.term === term && r.answers > 0);
+  const share = (rs) => Math.round((100 * rs.reduce((n, r) => n + r.positive, 0)) / rs.reduce((n, r) => n + r.answers, 0));
+  const themes = new Map();
+  for (const o of data?.outcomes || []) {
+    const r = rows.find((x) => x.code === o.code);
+    if (!r) continue;
+    if (!themes.has(o.theme)) themes.set(o.theme, []);
+    themes.get(o.theme).push({ ...o, answers: r.answers, positive: r.positive, share: share([r]) });
+  }
+  return [...themes].map(([theme, outcomes]) => ({ theme, outcomes, share: share(outcomes) }));
+}
+// The terms with results, newest first.
+export const voiceTerms = (data, org = null) => [...new Set(voiceRows(data, org).map((r) => r.term))].sort().reverse();
+const TERM = { '01': 'January to April', '05': 'May to August', '09': 'September to December' };
+export const termLabel = (term) => `${TERM[term.slice(5, 7)] || ''} ${term.slice(0, 4)}`.trim();

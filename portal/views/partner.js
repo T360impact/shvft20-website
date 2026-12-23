@@ -2,6 +2,7 @@
 // contact, its documents and its risks. Grow4mation and the consortium lead
 // open any partner; a partner opens its own. Without a partner named, a
 // list to pick from.
+import { loadVoice, drawVoice } from './voice.js';
 import { db, html, render, $, $$, must, act, toast, pill, openDrawer, formData, fmtDate, uploadFile, openFile, isUs } from '../lib.js';
 import { allowed } from '../nav.js';
 import { waitingRuns, clearNames } from '../calc.js';
@@ -125,6 +126,7 @@ export default async function partner(ctx, el, [orgId] = []) {
     ${canConfirm && unconfirmed ? partnerConfirm(ctx, unconfirmed) : ''}${canConfirm && alloc.some((r) => !r.confirmed_by_partner_at) && allowed('budget', ctx) ? html`<p class="small" style="margin:-8px 0 20px">This includes your budget. <a href="${go('budget')}">Check your budget</a> before you confirm.</p>` : ''}${canConfirm ? myQueries(own) : ''}
 
     <section class="panel g-panel" id="p-targets"></section>
+    <div id="p-voice"></div>
 
     <div class="p-two">
       <section class="panel"><header><h2>Key contacts</h2>${ctx.manages ? html`<button type="button" class="btn secondary small" id="contact">${o.contact_name ? 'Edit' : 'Add'}</button>` : profile?.can_edit ? html`<a class="btn secondary small" href="${go('profile')}">Edit</a>` : ''}</header>
@@ -174,6 +176,8 @@ export default async function partner(ctx, el, [orgId] = []) {
     }); });
   };
   drawTargets();
+  // Drawn when it arrives, so the page never waits for it.
+  loadVoice(ctx).then((v) => drawVoice(ctx, $('#p-voice', el), v, { org: id, name: o.name }));
 
   // ------------------------------------------------------------- the rest
   bindQueries(el, again);
