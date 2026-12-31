@@ -36,7 +36,7 @@ export default async function activity(el, w) {
     <details class="learn wk-about" ${status.on_since ? 'open' : ''}><summary>What this can and can't tell you</summary><div>
       <p>Every five minutes in someone's working hours, Work asks Teams what it is showing for them and adds it to that day's total. <strong>Active</strong> means Available, Busy, Focusing or Do not disturb. <strong>Inactive</strong> means Away, Be right back or Offline. Out of office isn't counted.</p>
       <p><strong>Inactive doesn't mean not working.</strong> Teams can show Away when a computer is locked or hasn't been touched for a while, so phone calls, visits, reading, paperwork and working away from Teams all look inactive. People can also set their own status. Lunch and breaks are included. Ask before drawing any conclusion.</p>
-      <p>These figures aren't used in monthly grades. They are seen by the person and their managers. Only daily totals and the current status are kept, never a record of each change, and they are deleted after 90 days. Messages, calls and files in Teams are never read.</p>
+      <p>These figures aren't used in monthly ratings. They are seen by the person and their managers. Only daily totals and the current status are kept, never a record of each change, and they are deleted after 90 days. Messages, calls and files in Teams are never read.</p>
       <p>Only people who have connected Microsoft 365 are included. If your figures look wrong or you object to this, tell your manager or a Work admin.</p></div></details>`);
   $('#wk-act-p', el)?.addEventListener('change', (e) => { period = e.target.value; again(); });
   $('#wk-act-switch', el)?.addEventListener('click', (e) => { if (!status.on_since) return turnOn(again);

@@ -15,6 +15,8 @@ const lastDay = (i) => day(new Date(Date.parse(i.closes_at) - 1));
 const loadRoutines = async () => must(await db.from('work_routines').select('*').order('title').range(0, 999));
 /** Job roles and who holds them. */
 export async function loadJobs(w) {
+  // What a Work admin sets up for profiles and leave. Nobody else can load it.
+  if (w.admin) w.setup = must(await db.rpc('work_staff_setup'));
   const [jobs, held] = await Promise.all([db.from('work_job_roles').select('id, name').order('name').then(must), db.from('work_job_role_people').select('role_id, user_id').range(0, 999).then(must)]);
   w.jobs = jobs.map((j) => ({ ...j, members: held.filter((h) => h.role_id === j.id).map((h) => h.user_id) }));
 }

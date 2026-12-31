@@ -405,15 +405,15 @@ export function finishedByWeek(facts, to) {
 
 // ------------------------------------------------------- monthly grades
 
-export const GRADES = { elite: 'Elite executor', performing: 'Performing', average: 'Average', poor: 'Poor' };
-/** The lowest percentage for each grade, and how the parts are weighed: said on the page, and easy to change. */
-export const GRADE_RULE = { elite: 90, performing: 75, average: 55, tasks: 70, routines: 30, least: 3 };
+export const RATINGS = { 5: 'Elite executor', 4: 'Performing', 3: 'Average', 2: 'Below average', 1: 'Poor' };
+/** The lowest percentage for each rating (below the last is Poor), and how the parts are weighed: said on the page, and easy to change. */
+export const RATING_RULE = { 5: 90, 4: 75, 3: 55, 2: 40, tasks: 70, routines: 30, least: 3 };
 
 /** The first and last day of a month, stopping at today. @param {string} month YYYY-MM @param {string} today @returns {[string, string]} */
 export const monthSpan = (month, today) => { const end = addDays(`${addMonths(month, 1)}-01`, -1); return [`${month}-01`, end < today ? end : today]; };
 
 /**
- * What a month's suggested grade is based on: tasks that were due and
+ * What a month's suggested rating is based on: tasks that were due and
  * routines that were due, and how many were done on time. Tasks blocked now,
  * ones due today that aren't finished, and ones they were only given after the
  * due date, are left out. A part with fewer
@@ -422,7 +422,7 @@ export const monthSpan = (month, today) => { const end = addDays(`${addMonths(mo
  * @param {Fact[]} facts one person's @param {Array<{ on_time: number, late: number, missed: number, not_needed: number, open: number }>} routines theirs, for the month
  * @param {string} from @param {string} to @param {string} today
  */
-export function monthGrade(facts, routines, from, to, today) {
+export function monthRating(facts, routines, from, to, today) {
   const kept = (t) => t.status === 'done' && !!t.completed_at && ukToday(new Date(t.completed_at)) <= /** @type {string} */ (t.due_date);
   const inMonth = facts.filter((t) => !t.untimed && t.status !== 'cancelled' && t.due_date && t.due_date >= from && t.due_date <= to
     && !(t.assigned_at && ukToday(new Date(t.assigned_at)) > t.due_date));
@@ -430,11 +430,47 @@ export function monthGrade(facts, routines, from, to, today) {
   const due = inMonth.filter((t) => t.status !== 'blocked' && (t.status === 'done' || /** @type {string} */ (t.due_date) < today));
   const onTime = due.filter(kept), late = due.filter((t) => !kept(t)), g = rates(routines);
   const parts = [];
-  if (due.length >= GRADE_RULE.least) parts.push([onTime.length / due.length, GRADE_RULE.tasks]);
-  if (g.counted >= GRADE_RULE.least) parts.push([g.on_time / g.counted, GRADE_RULE.routines]);
+  if (due.length >= RATING_RULE.least) parts.push([onTime.length / due.length, RATING_RULE.tasks]);
+  if (g.counted >= RATING_RULE.least) parts.push([g.on_time / g.counted, RATING_RULE.routines]);
   const weight = parts.reduce((n, [, w]) => n + w, 0);
   // Rounded down, so 100% always means every one. The tiny amount added undoes computer rounding (0.7 + 0.2 can come out just under 0.9).
   const percent = weight ? Math.floor(parts.reduce((n, [v, w]) => n + v * w, 0) * 100 / weight + 1e-9) : null;
-  const grade = percent == null ? null : percent >= GRADE_RULE.elite ? 'elite' : percent >= GRADE_RULE.performing ? 'performing' : percent >= GRADE_RULE.average ? 'average' : 'poor';
-  return { due, onTime, late, blocked, moved: due.filter((t) => t.due_moves_all > 0), routines: g, percent, grade };
+  const rating = percent == null ? null : percent >= RATING_RULE[5] ? 5 : percent >= RATING_RULE[4] ? 4 : percent >= RATING_RULE[3] ? 3 : percent >= RATING_RULE[2] ? 2 : 1;
+  return { due, onTime, late, blocked, moved: due.filter((t) => t.due_moves_all > 0), routines: g, percent, rating };
+}
+
+// ------------------------------------------------- profiles, goals and leave
+
+export const GOAL_KIND = { professional: 'Professional development', personal: 'Personal development' };
+export const GOAL_STATUS = { proposed: 'Proposed', agreed: 'Agreed', in_progress: 'In progress', achieved: 'Achieved', partly: 'Partly achieved', not_achieved: 'Not achieved', carried: 'Carried over' };
+export const AREA_STATUS = { open: 'Open', improving: 'Improving', resolved: 'Resolved' };
+export const goalOpen = (g) => ['proposed', 'agreed', 'in_progress'].includes(g.status);
+/** Whose yes a proposed goal still needs. @param {{ status: string, person_ok_at: string | null, lead_ok_at: string | null }} g */
+export const goalNeeds = (g) => (g.status !== 'proposed' ? null : !g.person_ok_at ? 'person' : 'manager');
+
+/** How many of a month's agreed goals were achieved. Proposals nobody agreed aren't counted. @param {any[]} goals @param {string} month YYYY-MM */
+export function goalRate(goals, month) {
+  const set = goals.filter((g) => g.month.startsWith(month) && g.status !== 'proposed'), achieved = set.filter((g) => g.status === 'achieved').length;
+  return { set: set.length, achieved, partly: set.filter((g) => g.status === 'partly').length, rate: set.length ? Math.round((100 * achieved) / set.length) : null };
+}
+/** The month being reviewed: this one in its last week, otherwise the one before. @param {string} today */
+export const reviewMonth = (today) => (addDays(today, 7).slice(0, 7) > today.slice(0, 7) ? today.slice(0, 7) : addMonths(today.slice(0, 7), -1));
+
+/** "1 day", "2.5 days", "Half a day". @param {number | string | null} n */
+export const dayCount = (n) => (Number(n) === 0.5 ? 'half a day' : `${Number(n || 0)} ${Number(n) === 1 ? 'day' : 'days'}`);
+/** When leave is, half days included. @param {{ starts_on: string, ends_on: string, starts_half?: boolean, ends_half?: boolean }} l @param {(d: string) => string} fmt */
+export const leaveWhen = (l, fmt) => (l.starts_on === l.ends_on ? `${fmt(l.starts_on)}${l.starts_half ? ', afternoon' : l.ends_half ? ', morning' : ''}`
+  : `${fmt(l.starts_on)}${l.starts_half ? ' (from midday)' : ''} to ${fmt(l.ends_on)}${l.ends_half ? ' (until midday)' : ''}`);
+
+/** Someone's own data as rows for a spreadsheet, from work_export_me. @param {any} d */
+export function exportRows(d) {
+  const row = (Part, When, What, Details = '', Status = '') => ({ Part, When: When || '', What: What ?? '', Details: Details || '', Status: Status || '' });
+  const label = { requested: 'Requested', approved: 'Approved', declined: 'Declined', cancelled: 'Cancelled', recorded: 'Recorded' };
+  return [...Object.entries({ name: 'Name', job_title: 'Job title', about: 'About', start_date: 'Start date', country: 'Country', team: 'Team', manager: 'Manager' }).map(([k, v]) => row('Profile', '', v, d.profile?.[k])),
+    ...d.goals.flatMap((g) => [row('Goal', g.month.slice(0, 7), g.title, [GOAL_KIND[g.kind], g.detail, g.measure && `Measure: ${g.measure}`, `Target: ${g.target_date}`].filter(Boolean).join('. '), `${GOAL_STATUS[g.status]}, ${g.progress}%`),
+      ...g.updates.map((u) => row('Goal update', u.at.slice(0, 10), g.title, u.note, [u.status && GOAL_STATUS[u.status], u.progress != null && `${u.progress}%`].filter(Boolean).join(', ')))]),
+    ...d.areas.map((a) => row('Area to improve', a.created_at.slice(0, 10), a.description, a.action, AREA_STATUS[a.status])),
+    ...d.allowances.map((a) => row('Leave allowance', String(a.year), dayCount(a.days), a.carried == null ? '' : `Carried over: ${dayCount(a.carried)}`)),
+    ...d.leave.map((l) => row(l.kind === 'sick' ? 'Sick leave' : 'Annual leave', l.starts_on, leaveWhen(l, (x) => x), [dayCount(l.days), l.note, l.decision_note].filter(Boolean).join('. '), label[l.status])),
+    ...(d.reviews || []).flatMap((r) => [['Self review', r.self_review], ['Manager review', r.review], ['Reply', r.reply]].filter(([, t]) => t).map(([k, t]) => row(k, r.month.slice(0, 7), '', t, k === 'Manager review' && r.rating ? `${r.rating} ${RATINGS[r.rating]}` : '')))];
 }
