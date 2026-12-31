@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../vendor/xlsx-0.20.3.mjs';
-import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks } from '../work.js';
+import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period } from '../work.js';
 
 const T = '2027-01-08'; // a Friday
 let ref = 0;
@@ -96,4 +96,51 @@ test('"Task owner" is a person, not the task; a task already in Work is a repeat
   assert.deepEqual([map.owner, map.title, map.due], [0, 1, 2]);
   const [t] = toTasks([['x'], ['Send the form']], 0, { title: 0 }, { who: { '': 'a' }, projects: [], tasks: [task({ title: 'send the form ' })], today: T });
   assert.equal(t.repeat, true);
+});
+
+// ---- routines
+const R = (o) => ({ unit: 'week', every: 1, days: [1, 2, 3, 4, 5], month_day: null, due_time: null, ...o });
+const item = (o) => ({ id: 'i', routine_id: 'r', user_id: 'a', private: false, due_on: T, due_at: '2027-01-08T16:00:00Z', closes_at: '2027-01-12T00:00:00Z', done_at: null, skipped_at: null, skip_reason: null, ...o });
+
+test('how often a routine repeats, in words', () => {
+  assert.equal(repeats(R({})), 'Every weekday');
+  assert.equal(repeats(R({ unit: 'day', due_time: '09:30:00' })), 'Every day, by 9:30am');
+  assert.equal(repeats(R({ days: [1, 3, 5], due_time: '12:00' })), 'Every Monday, Wednesday and Friday, by 12pm');
+  assert.equal(repeats(R({ every: 2, days: [2] })), 'Every 2 weeks on Tuesday');
+  assert.deepEqual([1, 2, 3, 11, 22, 31].map((month_day) => repeats(R({ unit: 'month', month_day }))), ['1st', '2nd', '3rd', '11th', '22nd', 'last day'].map((x) => `Every month on the ${x}`));
+  assert.equal(repeats(R({ unit: 'month', every: 3, month_day: 15 })), 'Every 3 months on the 15th');
+});
+
+test('a routine opens in the form as it was saved', () => {
+  for (const [freq, f] of [['daily', {}], ['weekdays', {}], ['weekly', { weekday: '4' }], ['monthly', { month_day: '31' }], ['custom', { every: 2, unit: 'week', days: ['1', '4'] }], ['custom', { every: 3, unit: 'month', month_day: '5' }], ['custom', { every: 10, unit: 'day' }]]) {
+    assert.equal(frequency(pattern({ freq, ...f })), freq);
+  }
+  assert.deepEqual(pattern({ freq: 'custom', every: 2, unit: 'week', days: ['1', '4'] }), { unit: 'week', every: 2, days: [1, 4], month_day: null });
+  assert.equal(frequency({}), 'weekdays');
+});
+
+test('on time, late, missed and not needed', () => {
+  const at = (s) => new Date(s);
+  assert.equal(itemState(item({ done_at: '2027-01-08T16:00:00Z' })), 'on_time');
+  assert.equal(itemState(item({ done_at: '2027-01-08T16:00:01Z' })), 'late');
+  assert.equal(itemState(item({}), at('2027-01-11T23:59:59Z')), 'open');
+  assert.equal(itemState(item({}), at('2027-01-12T00:00:00Z')), 'missed');
+  assert.equal(itemState(item({ skipped_at: '2027-01-08T10:00:00Z', skip_reason: 'x' }), at('2027-02-01T00:00:00Z')), 'not_needed');
+  assert.deepEqual([isLate(item({}), at('2027-01-08T15:00:00Z')), isLate(item({}), at('2027-01-09T15:00:00Z')), isLate(item({}), at('2027-01-13T15:00:00Z'))], [false, true, false]);
+});
+
+test('My day has today\'s routines and late ones, late first, but not old finished ones', () => {
+  const now = new Date('2027-01-11T10:00:00Z');
+  const list = [item({ id: 'today', due_on: '2027-01-11', due_at: '2027-01-12T00:00:00Z', closes_at: '2027-01-13T00:00:00Z' }), item({ id: 'late' }), item({ id: 'old', done_at: '2027-01-08T10:00:00Z' }),
+    item({ id: 'caught up', done_at: '2027-01-11T09:00:00Z' }), item({ id: 'missed', closes_at: '2027-01-11T00:00:00Z' })];
+  assert.deepEqual(dayItems(list, '2027-01-11', now).map((i) => i.id), ['late', 'caught up', 'today']);
+});
+
+test('routine rates leave out what is not needed or still open', () => {
+  const g = rates([{ on_time: 6, late: 1, missed: 1, not_needed: 3, open: 2 }, { on_time: 1, late: 0, missed: 0, not_needed: 0, open: 1 }]);
+  assert.deepEqual([g.counted, g.done, g.onTime, g.open], [9, 88, 77, 3]);
+  assert.equal(rates([]).done, null);
+  assert.equal(rates([{ on_time: 999, late: 0, missed: 1, not_needed: 0, open: 0 }]).done, 99);
+  assert.deepEqual(period('week', '2027-01-10'), ['2027-01-04', '2027-01-10']);
+  assert.deepEqual(period('d30', '2027-01-30'), ['2027-01-01', '2027-01-30']);
 });

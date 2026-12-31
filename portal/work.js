@@ -221,3 +221,66 @@ export function toTasks(rows, header, map, o) {
     return { line, title, description, owner_id, due_date, status, priority, project_id, problems, notes, repeat };
   });
 }
+
+// -------------------------------------------------------------- routines
+
+/** @typedef {{ id: string, title: string, description?: string | null, unit: string, every: number, days: number[] | null, month_day: number | null, due_time: string | null, starts_on: string, ends_on: string | null, private: boolean, stopped_at: string | null, created_by: string | null }} Routine */
+/** @typedef {{ id: string, routine_id: string, user_id: string, private: boolean, due_on: string, due_at: string, closes_at: string, done_at: string | null, skipped_at: string | null, skip_reason: string | null }} RoutineItem */
+
+export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const ITEM_STATE = { on_time: 'On time', late: 'Done late', missed: 'Missed', not_needed: 'Not needed', open: 'To do' };
+const nth = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'}`;
+const andList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
+/** A time as people say it: "4pm", "9:30am". @param {string} hm */
+export const clock = (hm) => { const [h, m] = hm.split(':').map(Number); return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
+
+/** How often, in words. @param {Pick<Routine, 'unit' | 'every' | 'days' | 'month_day' | 'due_time'>} r */
+export function repeats(r) {
+  const days = (r.days || []).map((d) => DAY_NAMES[d - 1]);
+  const s = r.unit === 'day' ? (r.every === 1 ? 'Every day' : `Every ${r.every} days`)
+    : r.unit === 'week' ? (r.every === 1 ? ((r.days || []).join() === '1,2,3,4,5' ? 'Every weekday' : `Every ${andList(days)}`) : `Every ${r.every} weeks on ${andList(days)}`)
+      : `${r.every === 1 ? 'Every month' : `Every ${r.every} months`} on ${r.month_day === 31 ? 'the last day' : `the ${nth(r.month_day)}`}`;
+  return r.due_time ? `${s}, by ${clock(r.due_time)}` : s;
+}
+
+/** The form's choice for a routine. @param {Partial<Routine>} r */
+export const frequency = (r) => (!r.unit ? 'weekdays' : r.every !== 1 ? 'custom' : r.unit === 'day' ? 'daily' : r.unit === 'month' ? 'monthly' : (r.days || []).join() === '1,2,3,4,5' ? 'weekdays' : r.days?.length === 1 ? 'weekly' : 'custom');
+
+/** The form's answers as the database wants them. @param {Record<string, any>} f */
+export function pattern(f) {
+  const week = (days, every = 1) => ({ unit: 'week', every, days: days.map(Number), month_day: null });
+  if (f.freq === 'daily') return { unit: 'day', every: 1, days: null, month_day: null };
+  if (f.freq === 'weekdays') return week([1, 2, 3, 4, 5]);
+  if (f.freq === 'weekly') return week([f.weekday]);
+  if (f.freq === 'monthly') return { unit: 'month', every: 1, days: null, month_day: Number(f.month_day) };
+  const every = Number(f.every) || 1;
+  return f.unit === 'week' ? week(f.days || [], every) : f.unit === 'month' ? { unit: 'month', every, days: null, month_day: Number(f.month_day) } : { unit: 'day', every, days: null, month_day: null };
+}
+
+/** The same rule as private.work_item_state. @param {RoutineItem} i @param {Date} [now] */
+export function itemState(i, now = new Date()) {
+  if (i.skipped_at) return 'not_needed';
+  if (i.done_at) return Date.parse(i.done_at) <= Date.parse(i.due_at) ? 'on_time' : 'late';
+  return now.getTime() >= Date.parse(i.closes_at) ? 'missed' : 'open';
+}
+/** Still to do, and past the time it was due. @param {RoutineItem} i @param {Date} [now] */
+export const isLate = (i, now = new Date()) => itemState(i, now) === 'open' && now.getTime() > Date.parse(i.due_at);
+
+/** Today's routines for My day: everything due today, and older ones that can still be ticked. @param {RoutineItem[]} items @param {string} today @param {Date} [now] */
+export function dayItems(items, today, now = new Date()) {
+  return items.filter((i) => i.due_on === today || itemState(i, now) === 'open' || (i.done_at && ukToday(new Date(i.done_at)) === today))
+    .sort((a, b) => Number(isLate(b, now)) - Number(isLate(a, now)) || a.due_at.localeCompare(b.due_at));
+}
+
+/** Add up routine figures and work out the rates. Not needed and still open are in neither. @param {Array<{ on_time: number, late: number, missed: number, not_needed: number, open: number }>} rows */
+export function rates(rows) {
+  const t = { on_time: 0, late: 0, missed: 0, not_needed: 0, open: 0 };
+  for (const r of rows) for (const k of Object.keys(t)) t[k] += r[k];
+  const counted = t.on_time + t.late + t.missed;
+  // Rounded down, so 100% always means every one.
+  return { ...t, counted, done: counted ? Math.floor((100 * (t.on_time + t.late)) / counted) : null, onTime: counted ? Math.floor((100 * t.on_time) / counted) : null };
+}
+
+export const PERIODS = { week: 'This week', month: 'This month', d30: 'Last 30 days', d90: 'Last 90 days' };
+/** @param {string} k @param {string} today @returns {[string, string]} */
+export const period = (k, today) => [k === 'week' ? addDays(today, 1 - weekday(today)) : k === 'month' ? `${today.slice(0, 7)}-01` : addDays(today, k === 'd90' ? -89 : -29), today];

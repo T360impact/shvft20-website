@@ -37,6 +37,7 @@ export default function settings(el, w, again) {
           <div class="fields">${roleSelect('member')}${managerSelect(w.in_work && w.lead ? w.me : '')}</div>
           <p class="small muted">They get a login for Work only: no projects, bids or partner information.</p><div class="btns"><button class="btn">Send invitation</button></div></form>
         ${w.addable.length ? html`<form class="form" id="wk-add" style="margin-top:24px"><div class="fields"><label class="f">Or add a staff admin<select name="user">${w.addable.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>${roleSelect('member')}${managerSelect('')}</div><div class="btns"><button class="btn secondary">Add to Work</button></div></form>` : ''}</div>` })}</div>` : ''}
+    ${w.admin ? html`<div class="wk-groups" style="margin-top:20px">${sectionGroup({ title: 'Job roles', meta: `${w.jobs.length}`, body: html`${w.jobs.length ? html`<ul class="lw-list">${w.jobs.map((j) => html`<li class="lw-row static"><span class="lw-row-main"><strong>${j.name}</strong><span class="muted small">${j.members.map((m) => w.name(m)).join(', ') || 'Nobody yet'}</span></span><span class="lw-row-tags"><button type="button" class="btn secondary small" data-job="${j.id}">Change</button></span></li>`)}</ul>` : html`<p class="empty" style="padding:12px">No job roles yet. Give a routine to a job role and whoever holds it gets it.</p>`}<div class="wk-pad"><button type="button" class="btn secondary small" id="wk-job">Add a job role</button></div>` })}</div>` : ''}
     <div class="wk-groups" style="margin-top:20px">${sectionGroup({ title: 'Projects', meta: `${live.length}`, open: true, body: live.length ? html`<ul class="lw-list">${live.map(project)}</ul>` : html`<p class="empty" style="padding:12px">No projects yet. A project groups tasks and shares them with the people in it.</p>` })}
       ${old.length ? sectionGroup({ title: 'Archived projects', meta: `${old.length}`, body: html`<ul class="lw-list">${old.map(project)}</ul>` }) : ''}</div>`);
   lastResult = null;
@@ -66,6 +67,17 @@ export default function settings(el, w, again) {
     $('#wk-out-of', d)?.addEventListener('click', (e) => { if (confirm(`Take ${p.name} out of Work? They can no longer open it. Their tasks and history stay with their manager.`)) save(e.currentTarget, { active: false }, `${p.name} no longer has Work.`); });
     $('#wk-back', d)?.addEventListener('click', (e) => save(e.currentTarget, { active: true }, `${p.name} is back in Work.`));
   }));
+
+  const editJob = (j) => {
+    const d = openDrawer(j ? j.name : 'Add a job role', html`<form class="form" id="wk-jr"><label class="f">Job role<input name="name" required maxlength="80" value="${j?.name || ''}" placeholder="For example: Finance"></label>
+      <fieldset><legend>Who does it</legend><div class="checks">${active.map((x) => html`<label class="check"><input type="checkbox" name="members" data-multi="1" value="${x.id}" ${j?.members.includes(x.id) ? 'checked' : ''}> ${x.name}</label>`)}</div></fieldset>
+      <p class="small muted">Routines given to this role go to everyone ticked here. A job role doesn't change what anyone can see.</p>
+      <div class="btns"><button class="btn">Save</button>${j ? html`<button type="button" class="btn danger" id="wk-jr-del">Delete</button>` : ''}</div></form>`);
+    $('#wk-jr', d).addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { must(await db.rpc('work_save_job_role', { p_id: j?.id || null, p: formData(e.target) })); toast('Saved.'); d.close(); again(); }); });
+    $('#wk-jr-del', d)?.addEventListener('click', (e) => { if (confirm(`Delete the job role ${j.name}?`)) act(e.currentTarget, async () => { must(await db.rpc('work_delete_job_role', { p_id: j.id })); toast('Deleted.'); d.close(); again(); }); });
+  };
+  $('#wk-job', el)?.addEventListener('click', () => editJob(null));
+  $$('[data-job]', el).forEach((b) => b.addEventListener('click', () => editJob(w.jobs.find((j) => j.id === b.dataset.job))));
 
   const editProject = (p) => {
     const d = openDrawer(p ? p.name : 'Add a project', html`<form class="form" id="wk-j"><label class="f">Name<input name="name" required maxlength="120" value="${p?.name || ''}"></label>

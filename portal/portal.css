@@ -418,7 +418,7 @@ form.form { display: grid; gap: var(--s4); }
 [hidden] { display: none !important; }
 label.f { display: grid; gap: var(--s2); font-size: 14px; font-weight: 600; min-width: 0; }
 label.f .hint { font-weight: 400; font-size: 13px; color: var(--text-2); }
-input[type=text], input[type=email], input[type=password], input[type=date], input[type=month], input[type=number], input[type=search], input[type=tel], input:not([type]), select, textarea {
+input[type=text], input[type=email], input[type=password], input[type=date], input[type=month], input[type=time], input[type=number], input[type=search], input[type=tel], input:not([type]), select, textarea {
   width: 100%; padding: 10px var(--s3); border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--surface-raised); font-size: 15px; line-height: 1.4; min-height: 44px;
 }
 textarea { min-height: 96px; resize: vertical; }
@@ -437,7 +437,7 @@ label.btn { user-select: none; }
 @media (max-width: 640px) {
   .btn, .btn.small, .icon-btn { min-height: 48px; }
   .icon-btn { width: 48px; }
-  input[type=text], input[type=email], input[type=password], input[type=date], input[type=month], input[type=number], input[type=search], input[type=tel], input:not([type]), select { min-height: 48px; }
+  input[type=text], input[type=email], input[type=password], input[type=date], input[type=month], input[type=time], input[type=number], input[type=search], input[type=tel], input:not([type]), select { min-height: 48px; }
 }
 
 /* ------------------------------------------------------------ sign in */
@@ -2055,6 +2055,8 @@ button.wk-open:hover .wk-title { text-decoration: underline; text-underline-offs
 .wk-chip.is-done { background: var(--green-tint); color: var(--green-text); text-decoration: line-through; }
 .wk-agenda { display: none; }
 .wk-figs { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-2); }
+#wk-period { width: auto; }
+[data-on][hidden], [data-who][hidden] { display: none; }
 .wk-fig b { color: var(--text); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .wk-fig.is-red, .wk-fig.is-red b { color: var(--red-text); }
 .wk-drawer { width: min(560px, 100%); max-width: 100%; }

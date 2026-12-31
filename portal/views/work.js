@@ -4,6 +4,7 @@
 //   #/work/board      by status, drag or tap to move
 //   #/work/calendar   by due date
 //   #/work/team       each person you manage
+//   #/work/routines   repeating work, and how it's going
 //   #/work/import     from Excel or CSV
 //   #/work/settings   people and projects
 //   #/work/t/<id>     My day with one task open (links in emails)
@@ -13,6 +14,7 @@ import { STATUS, PRIORITY, isOpen, ukToday, addDays, addMonths, byDue, groupByDu
 import { openTask, newTask, setStatus, canEdit, statusOf, priorityOf, dueOf } from './work-task.js';
 import importPage from './work-import.js';
 import settings from './work-settings.js';
+import routinesPage, { loadDay, dayGroup, dayClick, loadJobs } from './work-routines.js';
 
 const PAGE = 20;
 const FINISHED_DAYS = 60;
@@ -59,27 +61,29 @@ const group = (w, title, tasks, { open = false, aside = '', o = {} } = {}) => (t
 export default async function work(el, parts) {
   const w = await loadWork();
   if (!w.in_work) {
-    if (w.admin) { render(el, html`<div id="wk-body"></div>`); return settings($('#wk-body', el), w, () => work(el, parts)); }
+    if (w.admin) { await loadJobs(w); render(el, html`<div id="wk-body"></div>`); return settings($('#wk-body', el), w, () => work(el, parts)); }
     render(el, html`<div class="panel"><h2>Work</h2><p class="muted">Work is for Grow4mation staff who have been added to it. Ask your manager for an invitation.</p></div>`);
     return;
   }
   const opened = parts[0] === 't' ? parts[1] : null;
   const view = opened || !VIEWS[parts[0]] ? 'day' : parts[0];
   const tabs = [['day', 'My day', '#/work'], ['list', 'List', '#/work/list'], ['board', 'Board', '#/work/board'], ['calendar', 'Calendar', '#/work/calendar'],
-    ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
+    ['routines', 'Routines', '#/work/routines'], ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
   render(el, html`<nav class="page-tabs wk-tabs" aria-label="Work">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view ? 'aria-current="page"' : '')}>${label}</a>`)}</nav>
-    ${['import', 'settings'].includes(view) ? '' : quickAdd(w)}<div id="wk-body"><p class="loading">Loading…</p></div>`);
+    ${['import', 'settings', 'routines'].includes(view) ? '' : quickAdd(w)}<div id="wk-body"><p class="loading">Loading…</p></div>`);
   const bar = $('.wk-tabs', el), on = $('[aria-current]', bar);
   if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
   const body = $('#wk-body', el);
-  let tasks = [];
-  const paint = async () => { tasks = await loadTasks(); if (body.isConnected) VIEWS[view](body, w, tasks, refresh); };
+  let tasks = [], today = [];
+  const paint = async () => { [tasks, today] = await Promise.all([loadTasks(), view === 'day' ? loadDay(w) : []]); if (body.isConnected) VIEWS[view](body, w, tasks, refresh, today); };
   const refresh = () => paint().catch((e) => toast(e.message, 'error'));
-  if (view === 'settings') return settings(body, w, () => work(el, parts));
+  if (view === 'routines') return routinesPage(body, w);
+  if (view === 'settings') { await loadJobs(w); return settings(body, w, () => work(el, parts)); }
   if (view === 'import') { tasks = await loadTasks(); return importPage(body, w, tasks); }
 
   // One set of listeners for every row and card, whichever view is showing.
   body.addEventListener('click', (e) => {
+    if (dayClick(e, w, today, refresh)) return;
     const b = e.target.closest('[data-task], [data-tick], [data-more]');
     if (!b) return;
     if (b.dataset.task) return openTask(w, b.dataset.task, refresh);
@@ -118,7 +122,7 @@ function wireQuickAdd(form, w, refresh) {
 
 // ---------------------------------------------------------------- My day
 
-function myDay(el, w, tasks) {
+function myDay(el, w, tasks, _refresh, routines) {
   const t = ukToday();
   const mine = tasks.filter((x) => x.owner_id === w.me);
   const g = groupByDue(mine, t);
@@ -129,8 +133,9 @@ function myDay(el, w, tasks) {
   const first = (w.name(w.me) || '').split(' ')[0];
   const say = g.overdue.length ? `${g.overdue.length} late, ${g.today.length || 'nothing'} due today.` : g.today.length ? `${g.today.length} due today.` : 'Nothing due today.';
   render(el, html`<div class="page-head"><div><h1>${new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</h1><p>${first ? `${first}, ` : ''}${first ? say.charAt(0).toLowerCase() + say.slice(1) : say}</p></div></div>
-    ${mine.some(isOpen) || doneToday.length ? html`<div class="wk-groups">
+    ${mine.some(isOpen) || doneToday.length || routines.length ? html`<div class="wk-groups">
       ${group(w, 'Late', g.overdue, { open: true, aside: pill('red', 'Do first'), o })}
+      ${dayGroup(routines)}
       ${group(w, 'Today', g.today, { open: true, o })}
       ${group(w, 'In progress', going, { open: true, o })}
       ${group(w, 'Next 7 days', rest(g.soon), { open: !g.overdue.length && !g.today.length, o })}
@@ -140,7 +145,8 @@ function myDay(el, w, tasks) {
     : html`<section class="panel">${emptyState('approved', 'You have no open tasks. Add one above, or bring yours in from a spreadsheet.', html`<a class="btn secondary" href="#/work/import">Import tasks</a>`)}</section>`}
     <details class="learn wk-about"><summary>What Work records about you</summary><div>
       <p>Each task keeps a history: when it was added, started, blocked, passed on or finished, and by whom. How long a task took is worked out from that history, in your working hours only, leaving out your days off and bank holidays. Open any of your tasks to see its times.</p>
-      <p>You, whoever gave you the task and your managers can see those times. Private tasks are seen only by you and never counted.</p></div></details>`);
+      <p>You, whoever gave you the task and your managers can see those times. Private tasks are seen only by you and never counted.</p>
+      <p>Routines record when each one was ticked, or why it wasn't needed. You and your managers can see that. See <a href="#/work/routines">Routines</a> for your figures and how they're worked out.</p></div></details>`);
 }
 
 // ------------------------------------------------------------------ list
@@ -242,4 +248,4 @@ function team(el, w, tasks) {
     <p class="small muted" style="margin-top:16px">Private tasks aren't shown or counted here. The number of tasks doesn't say how big or urgent each one is.</p>`);
 }
 
-const VIEWS = { day: myDay, list, board, calendar, team, import: importPage, settings };
+const VIEWS = { day: myDay, list, board, calendar, team, import: importPage, settings, routines: routinesPage };
