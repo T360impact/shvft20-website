@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../vendor/xlsx-0.20.3.mjs';
-import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthGrade, monthSpan, clockTime, activityOf, sameAction } from '../work.js';
+import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthRating, goalNeeds, goalRate, reviewMonth, leaveWhen, dayCount, exportRows, monthSpan, clockTime, activityOf, sameAction } from '../work.js';
 
 const T = '2027-01-08'; // a Friday
 let ref = 0;
@@ -215,28 +215,29 @@ test('the weekly line covers 8 weeks and counts each task once', () => {
 
 const inJan = (n, on, o = {}) => Array.from({ length: n }, () => doneFact({ due_date: '2027-01-05', completed_at: `2027-01-0${on ? 5 : 6}T12:00:00Z`, ...o }));
 const ticks = (on_time, missed, late = 0) => [{ on_time, late, missed, not_needed: 2, open: 1 }];
-const grade = (tasks, routines = []) => { const g = monthGrade(tasks, routines, '2027-01-01', '2027-01-31', '2027-02-02'); return [g.percent, g.grade]; };
+const grade = (tasks, routines = []) => { const g = monthRating(tasks, routines, '2027-01-01', '2027-01-31', '2027-02-02'); return [g.percent, g.rating]; };
 
-test('a month is graded on what was due and done on time', () => {
-  assert.deepEqual(grade([...inJan(9, true), ...inJan(1, false)]), [90, 'elite']);
-  assert.deepEqual(grade([...inJan(8, true), ...inJan(1, false)]), [88, 'performing']);
-  assert.deepEqual(grade([...inJan(3, true), ...inJan(1, false)]), [75, 'performing']);
-  assert.deepEqual(grade([...inJan(11, true), ...inJan(9, false)]), [55, 'average']);
-  assert.deepEqual(grade([...inJan(1, true), ...inJan(1, false), fact({ due_date: '2027-01-20', status: 'todo' })]), [33, 'poor']);
+test('a month is rated on what was due and done on time', () => {
+  assert.deepEqual(grade([...inJan(9, true), ...inJan(1, false)]), [90, 5]);
+  assert.deepEqual(grade([...inJan(8, true), ...inJan(1, false)]), [88, 4]);
+  assert.deepEqual(grade([...inJan(3, true), ...inJan(1, false)]), [75, 4]);
+  assert.deepEqual(grade([...inJan(11, true), ...inJan(9, false)]), [55, 3]);
+  assert.deepEqual(grade([...inJan(1, true), ...inJan(1, false), fact({ due_date: '2027-01-20', status: 'todo' })]), [33, 1]);
+  assert.deepEqual(grade([...inJan(2, true), ...inJan(3, false)]), [40, 2]);
   // Tasks 70, routines 30: 0.7 + 0.2 is exactly 90.
-  assert.deepEqual(grade(inJan(4, true), ticks(2, 1)), [90, 'elite']);
-  assert.deepEqual(grade(inJan(4, true), ticks(0, 1, 2)), [70, 'average']);
+  assert.deepEqual(grade(inJan(4, true), ticks(2, 1)), [90, 5]);
+  assert.deepEqual(grade(inJan(4, true), ticks(0, 1, 2)), [70, 3]);
 });
 
-test('too little to go on gives no grade, and unfair things are left out', () => {
+test('too little to go on gives no rating, and unfair things are left out', () => {
   assert.deepEqual(grade([]), [null, null]);
   assert.deepEqual(grade(inJan(2, false), ticks(1, 1)), [null, null]);
-  assert.deepEqual(grade(inJan(2, false), ticks(5, 0)), [100, 'elite']);
+  assert.deepEqual(grade(inJan(2, false), ticks(5, 0)), [100, 5]);
   const more = [...inJan(3, true), ...inJan(1, false, { due_date: '2027-02-01' }), ...inJan(1, false, { due_date: '2026-12-31' }), ...inJan(1, false, { due_date: null }), ...inJan(1, false, { untimed: true }),
     fact({ due_date: '2027-01-10', status: 'cancelled' }), fact({ due_date: '2027-01-10', status: 'blocked' }), fact({ due_date: '2027-01-10', assigned_at: '2027-01-12T09:00:00Z' })];
-  assert.deepEqual(grade(more), [100, 'elite']);
+  assert.deepEqual(grade(more), [100, 5]);
   // Finished before the month began still counts; due today and unfinished does not, yet.
-  const g = monthGrade([doneFact({ due_date: '2027-01-05', completed_at: '2026-12-20T12:00:00Z' }), fact({ due_date: T, status: 'todo' })], [], ...monthSpan('2027-01', T), T);
+  const g = monthRating([doneFact({ due_date: '2027-01-05', completed_at: '2026-12-20T12:00:00Z' }), fact({ due_date: T, status: 'todo' })], [], ...monthSpan('2027-01', T), T);
   assert.deepEqual([g.due.length, g.onTime.length], [1, 1]);
   assert.deepEqual(monthSpan('2027-02', '2027-03-04'), ['2027-02-01', '2027-02-28']);
 });
@@ -253,4 +254,28 @@ test('Teams days are added up, and what it shows now is only given if it is fres
 test('the same job in different words is pointed out; different jobs are not', () => {
   for (const [a, b] of [['Book the hall', 'Please book hall'], ['Send Sam the invoice', 'Send the invoice to Sam'], ['Update the training slides', 'Update training slide'], ['Get a quote for printing', 'Get printing quotes']]) assert.ok(sameAction(a, b), `${a} / ${b}`);
   for (const [a, b] of [['Book the hall', 'Book the train'], ['Pay invoice 12', 'Pay invoice 13'], ['Call the venue', 'Call the venue manager about parking and the fire doors'], ['', ''], ['Send it', 'Book it'], ['Budget', 'Budget for the spring event']]) assert.ok(!sameAction(a, b), `${a} / ${b}`);
+});
+
+test('goals: whose turn it is to agree, and the share achieved', () => {
+  const g = (status, o = {}) => ({ status, month: '2027-01-01', person_ok_at: 'x', lead_ok_at: 'x', ...o });
+  assert.deepEqual([goalNeeds(g('proposed', { person_ok_at: null })), goalNeeds(g('proposed', { lead_ok_at: null })), goalNeeds(g('agreed'))], ['person', 'manager', null]);
+  assert.deepEqual(goalRate([g('achieved'), g('partly'), g('carried'), g('proposed'), g('achieved', { month: '2027-02-01' })], '2027-01'), { set: 3, achieved: 1, partly: 1, rate: 33 });
+  assert.equal(goalRate([g('proposed')], '2027-01').rate, null);
+  assert.deepEqual([reviewMonth('2027-01-24'), reviewMonth('2027-01-25'), reviewMonth('2027-02-03')], ['2026-12', '2027-01', '2027-01']);
+});
+
+test('leave is described with its half days', () => {
+  const d = (x) => x, l = { starts_on: '2027-01-04', ends_on: '2027-01-04' };
+  assert.deepEqual([leaveWhen(l, d), leaveWhen({ ...l, ends_half: true }, d), leaveWhen({ ...l, starts_half: true }, d)], ['2027-01-04', '2027-01-04, morning', '2027-01-04, afternoon']);
+  assert.equal(leaveWhen({ ...l, ends_on: '2027-01-06', starts_half: true, ends_half: true }, d), '2027-01-04 (from midday) to 2027-01-06 (until midday)');
+  assert.deepEqual([0.5, 1, '2.5', 0].map(dayCount), ['half a day', '1 day', '2.5 days', '0 days']);
+});
+
+test('an export says nothing about reviews or sickness unless they were asked for', () => {
+  const d = { profile: { name: 'Ann Lee' }, goals: [{ month: '2027-01-01', title: 'Learn', kind: 'personal', measure: 'Pass', target_date: '2027-01-31', status: 'agreed', progress: 0, updates: [] }], areas: [], allowances: [{ year: 2027, days: 25, carried: null }], leave: [] };
+  const plain = exportRows(d);
+  assert.ok(!/sick|review/i.test(JSON.stringify(plain)));
+  assert.ok(plain.every((r) => Object.keys(r).join() === 'Part,When,What,Details,Status'));
+  const full = exportRows({ ...d, leave: [{ kind: 'sick', status: 'recorded', starts_on: '2027-01-04', ends_on: '2027-01-04', days: 1 }], reviews: [{ month: '2027-01-01', rating: 4, review: 'Strong', self_review: null, reply: null }] });
+  assert.deepEqual(full.slice(-2).map((r) => [r.Part, r.Status]), [['Sick leave', 'Recorded'], ['Manager review', '4 Performing']]);
 });

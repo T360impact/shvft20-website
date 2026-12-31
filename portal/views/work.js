@@ -5,7 +5,10 @@
 //   #/work/calendar   by due date
 //   #/work/team       each person you manage
 //   #/work/routines   repeating work, and how it's going
-//   #/work/performance  figures, the weekly summary, goals and one-to-ones
+//   #/work/performance  figures, the weekly summary, reviews and one-to-ones
+//   #/work/profile    goals, reviews, areas to improve and leave (work-profile.js)
+//   #/work/people     the profiles of the people you lead
+//   #/work/leave      time off: requests and the team calendar
 //   #/work/review     suggestions from email and meetings, Microsoft 365 and Fathom
 //   #/work/import     from Excel, CSV or To Do
 //   #/work/settings   people and projects
@@ -19,6 +22,8 @@ import review, { countNew } from './work-review.js';
 import { showMeetings } from './work-microsoft.js';
 import settings from './work-settings.js';
 import performance from './work-performance.js';
+import profile, { people } from './work-profile.js';
+import leave from './work-leave.js';
 import routinesPage, { loadDay, dayGroup, dayClick, loadJobs } from './work-routines.js';
 
 const PAGE = 20;
@@ -40,7 +45,8 @@ export async function loadTasks() {
 
 /** Who you are in Work, everyone's names and your projects, with lookups. */
 export async function loadWork() {
-  const w = must(await db.rpc('work_me'));
+  const [w, leads] = await Promise.all([db.rpc('work_me').then(must), db.rpc('work_led').then(must)]);
+  w.leads = leads || [];
   w.person = (id) => w.people.find((p) => p.id === id);
   w.name = (id) => w.person(id)?.name || 'Someone who has left';
   w.project = (id) => w.projects.find((p) => p.id === id);
@@ -73,9 +79,9 @@ export default async function work(el, parts) {
   const opened = parts[0] === 't' ? parts[1] : null;
   const view = opened || !VIEWS[parts[0]] ? 'day' : parts[0];
   const tabs = [['day', 'My day', '#/work'], ['review', 'Review', '#/work/review'], ['list', 'List', '#/work/list'], ['board', 'Board', '#/work/board'], ['calendar', 'Calendar', '#/work/calendar'],
-    ['routines', 'Routines', '#/work/routines'], ['performance', 'Performance', '#/work/performance'], ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
-  render(el, html`<nav class="page-tabs wk-tabs" aria-label="Work">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view ? 'aria-current="page"' : '')}>${label}${k === 'review' ? html`<span class="wk-count" id="wk-new" hidden></span>` : ''}</a>`)}</nav>
-    ${['import', 'settings', 'routines', 'performance', 'review'].includes(view) ? '' : quickAdd(w)}<div id="wk-body"><p class="loading">Loading…</p></div>`);
+    ['routines', 'Routines', '#/work/routines'], ['performance', 'Performance', '#/work/performance'], w.leads.length ? ['people', 'Profiles', '#/work/people'] : ['profile', 'My profile', '#/work/profile'], ['leave', 'Time off', '#/work/leave'], ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
+  render(el, html`<nav class="page-tabs wk-tabs" aria-label="Work">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view || (k === 'people' && view === 'profile') ? 'aria-current="page"' : '')}>${label}${k === 'review' ? html`<span class="wk-count" id="wk-new" hidden></span>` : ''}</a>`)}</nav>
+    ${['import', 'settings', 'routines', 'performance', 'review', 'profile', 'people', 'leave'].includes(view) ? '' : quickAdd(w)}<div id="wk-body"><p class="loading">Loading…</p></div>`);
   const bar = $('.wk-tabs', el), on = $('[aria-current]', bar);
   if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
   const body = $('#wk-body', el);
@@ -87,6 +93,9 @@ export default async function work(el, parts) {
   const refresh = () => paint().catch((e) => toast(e.message, 'error'));
   if (view === 'routines') return routinesPage(body, w);
   if (view === 'performance') return performance(body, w, parts.slice(1));
+  if (view === 'profile') return profile(body, w, parts[1]);
+  if (view === 'people') return people(body, w);
+  if (view === 'leave') return leave(body, w);
   if (view === 'settings') { await loadJobs(w); return settings(body, w, () => work(el, parts)); }
   if (view === 'review') { tasks = await loadTasks(); return review(body, w, tasks, recount); }
   if (view === 'import') { tasks = await loadTasks(); return importPage(body, w, tasks); }
@@ -158,7 +167,9 @@ function myDay(el, w, tasks, _refresh, routines) {
       <p>Each task keeps a history: when it was added, started, blocked, passed on or finished, and by whom. How long a task took is worked out from that history, in your working hours only, leaving out your days off and bank holidays. Open any of your tasks to see its times.</p>
       <p>You, whoever gave you the task and your managers can see those times. Private tasks are seen only by you and never counted.</p>
       <p>Routines record when each one was ticked, or why it wasn't needed. You and your managers can see that. See <a href="#/work/routines">Routines</a> for your figures and how they're worked out.</p>
-      <p>You and your managers can see totals from these, such as how many tasks you finished and how many were on time, and your goals. One-to-one notes are read only by you and the manager you had it with. See <a href="#/work/performance">Performance</a> for yours. Each month your manager gives you one of four grades: Poor, Average, Performing or Elite executor. Work suggests one from your tasks and routines, but your manager decides, and you can read it and reply. Nothing is decided automatically.</p>
+      <p>You and your managers can see totals from these, such as how many tasks you finished and how many were on time. One-to-one notes are read only by you and the manager you had it with. See <a href="#/work/performance">Performance</a> for yours. </p>
+      <p>Your <a href="#/work/profile">profile</a> holds your monthly goals, areas to improve, annual leave, monthly reviews and your photo, if you add one. You, your managers and the platform's owner can see them. Each month you can write a short self review, and your manager rates the month from 1 (Poor) to 5 (Elite executor). Work suggests a rating from your tasks and routines, but your manager decides, and you can read it and reply. Nothing is decided automatically.</p>
+      <p>Sick leave is seen only by you, your own manager and the platform's owner, and you never have to give a reason. Colleagues in your team see that you're off, not why. Your profile lists who has looked at your reviews and sick leave, and lets you download your data.</p>
       <p>If you connect Microsoft 365, only you see the tasks it suggests, and your meetings are shown but never stored. The same goes for tasks suggested from Fathom: only you see them, and transcripts are never stored. If a Work admin has turned on Teams activity, you and your managers can see how long Teams showed you as active or away in your working hours. See <a href="#/work/performance/activity">Teams activity</a>.</p></div></details>`);
   showMeetings($('#wk-meet', el), w).catch(() => {});
 }
@@ -262,4 +273,4 @@ function team(el, w, tasks) {
     <p class="small muted" style="margin-top:16px">Private tasks aren't shown or counted here. The number of tasks doesn't say how big or urgent each one is.</p>`);
 }
 
-const VIEWS = { day: myDay, review, list, board, calendar, team, import: importPage, settings, routines: routinesPage, performance };
+const VIEWS = { day: myDay, review, list, board, calendar, team, import: importPage, settings, routines: routinesPage, performance, profile, people, leave };
