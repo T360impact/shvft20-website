@@ -6,7 +6,7 @@
 //   #/work/team       each person you manage
 //   #/work/routines   repeating work, and how it's going
 //   #/work/performance  figures, the weekly summary, goals and one-to-ones
-//   #/work/review     suggestions from your email, and Microsoft 365
+//   #/work/review     suggestions from email and meetings, Microsoft 365 and Fathom
 //   #/work/import     from Excel, CSV or To Do
 //   #/work/settings   people and projects
 //   #/work/t/<id>     My day with one task open (links in emails)
@@ -159,7 +159,7 @@ function myDay(el, w, tasks, _refresh, routines) {
       <p>You, whoever gave you the task and your managers can see those times. Private tasks are seen only by you and never counted.</p>
       <p>Routines record when each one was ticked, or why it wasn't needed. You and your managers can see that. See <a href="#/work/routines">Routines</a> for your figures and how they're worked out.</p>
       <p>You and your managers can see totals from these, such as how many tasks you finished and how many were on time, and your goals. One-to-one notes are read only by you and the manager you had it with. See <a href="#/work/performance">Performance</a> for yours. Each month your manager gives you one of four grades: Poor, Average, Performing or Elite executor. Work suggests one from your tasks and routines, but your manager decides, and you can read it and reply. Nothing is decided automatically.</p>
-      <p>If you connect Microsoft 365, only you see the tasks it suggests, and your meetings are shown but never stored. If a Work admin has turned on Teams activity, you and your managers can see how long Teams showed you as active or away in your working hours. See <a href="#/work/performance/activity">Teams activity</a>.</p></div></details>`);
+      <p>If you connect Microsoft 365, only you see the tasks it suggests, and your meetings are shown but never stored. The same goes for tasks suggested from Fathom: only you see them, and transcripts are never stored. If a Work admin has turned on Teams activity, you and your managers can see how long Teams showed you as active or away in your working hours. See <a href="#/work/performance/activity">Teams activity</a>.</p></div></details>`);
   showMeetings($('#wk-meet', el), w).catch(() => {});
 }
 
