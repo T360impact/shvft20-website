@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../vendor/xlsx-0.20.3.mjs';
-import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise } from '../work.js';
+import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek } from '../work.js';
 
 const T = '2027-01-08'; // a Friday
 let ref = 0;
@@ -195,4 +195,20 @@ test('what to raise gives its reason, and stays quiet otherwise', () => {
   assert.deepEqual(out.map((x) => `${x.title}: ${x.why}`), ['week late: 7 days late', 'stuck: blocked for 3 days: venue', 'moved: due date moved 2 times', 'Inbox: missed 2 times last week', 'One-to-one: the last one with you was 28 days ago']);
   assert.equal(toRaise([], [], null, T).length, 1);
   assert.equal(toRaise([], [], undefined, T).length, 0);
+});
+
+test('a period is compared with the same number of days before it', () => {
+  const p = (...a) => { const x = previous(...a); return x && [x.from, x.to]; };
+  assert.deepEqual(p('week', '2027-01-04', '2027-01-06'), ['2026-12-28', '2026-12-30']);
+  assert.deepEqual(p('month', '2027-03-01', '2027-03-05'), ['2027-02-01', '2027-02-05']);
+  assert.deepEqual(p('month', '2027-03-01', '2027-03-31'), ['2027-02-01', '2027-02-28']);
+  assert.deepEqual(p('lastmonth', '2027-02-01', '2027-02-28'), ['2027-01-01', '2027-01-31']);
+  assert.deepEqual(p('custom', '2027-01-11', '2027-01-20'), ['2027-01-01', '2027-01-10']);
+  assert.equal(previous('custom', '2026-01-01', '2026-12-31'), null);
+});
+
+test('the weekly line covers 8 weeks and counts each task once', () => {
+  const w = finishedByWeek([doneFact({}), doneFact({ completed_at: '2027-01-03T23:59:00Z' }), doneFact({ completed_at: '2026-11-15T12:00:00Z' }), doneFact({ completed_at: '2027-01-09T12:00:00Z' }), fact({})], T);
+  assert.deepEqual([w.length, w[0].from, w[7].from, w[7].to, w[7].part, w[6].part], [8, '2026-11-16', '2027-01-04', T, true, false]);
+  assert.deepEqual(w.map((k) => k.tasks.length), [0, 0, 0, 0, 0, 0, 1, 1]);
 });

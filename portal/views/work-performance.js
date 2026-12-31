@@ -6,7 +6,8 @@
 // 20261231180000); measure() in ../work.js turns them into figures. Every
 // figure opens the list it was counted from. There is no score or ranking.
 import { db, html, render, $, $$, formData, act, must, toast, pill, openDrawer, sectionGroup, fmtDate, fmtDateTime } from '../lib.js';
-import { SPANS, HEAVY, span, measure, mix, load, toRaise, rates, workingTime, isOpen, ukToday } from '../work.js';
+import { PRIORITY, SPANS, HEAVY, span, previous, measure, finishedByWeek, mix, load, toRaise, rates, workingTime, isOpen, ukToday } from '../work.js';
+import { initials } from '../charts.js';
 import { openTask, statusOf, priorityOf, dueOf } from './work-task.js';
 import { openRoutine } from './work-routines.js';
 
@@ -56,40 +57,103 @@ function openRoutineList(w, rows, changed) {
 
 // --------------------------------------------------------------- figures
 
-/** The figures for one set of tasks, as tiles that open their lists. */
-function tiles(w, m, rows, day) {
-  const g = rates(rows);
-  const tile = (key, value, label, sub = '', tone = '') => html`<button type="button" class="wk-stat ${tone ? `is-${tone}` : ''}" data-fig="${key}"><b>${value}</b><span>${label}</span><small>${sub}</small></button>`;
-  const none = '–';
-  return html`<section class="wk-perf"><h2>In this period</h2><div class="wk-stats">
-      ${tile('assigned', m.assigned.length, 'Assigned', mix(m.assigned))}
-      ${tile('done', m.done.length, 'Finished', mix(m.done))}
-      ${tile('dated', m.rate == null ? none : `${m.rate}%`, 'On time', m.dated.length ? `${m.onTime.length} of ${m.dated.length} with a due date` : 'None finished with a due date')}
-      ${rows.length ? tile('routines', g.done == null ? none : `${g.done}%`, 'Routines done', g.counted ? `${g.on_time + g.late} of ${g.counted}, ${g.missed} missed` : 'None due yet') : ''}</div></section>
-    <section class="wk-perf"><h2>Right now</h2><div class="wk-stats">
-      ${tile('open', m.open.length, 'Open', mix(m.open))}
-      ${tile('late', m.late.length, 'Late', mix(m.late), m.late.length ? 'red' : '')}</div></section>
-    <section class="wk-perf"><h2>How long tasks took</h2><div class="wk-stats">
-      ${tile('toDone', workingTime(m.assignedToDone, day) || none, 'From assigned to finished', m.toDone.length ? `Middle of ${plural(m.toDone.length, 'task')}` : 'Nothing to time yet')}
-      ${tile('going', workingTime(m.startedToDone, day) || none, 'From started to finished', m.going.length ? `Middle of ${plural(m.going.length, 'task')}` : 'Nothing to time yet')}</div></section>
-    <section class="wk-perf"><h2>What got in the way</h2><div class="wk-stats">
-      ${tile('blocked', m.blocked.length ? workingTime(m.blockedFor, day) : 0, 'Time blocked', m.blocked.length ? plural(m.blocked.length, 'task') : '')}
-      ${tile('reopened', m.reopened.length, 'Reopened', '')}
-      ${tile('moved', m.moved.length, 'Due date moved', '')}</div></section>`;
+/** Everything the cards need: this period, the one before it, and the last 8 weeks. */
+async function loadBoard(from, to) {
+  const before = previous(pick.span === 'custom' && !(pick.from && pick.to) ? 'month' : pick.span, from, to);
+  const week0 = finishedByWeek([], to)[0].from, since = before && before.from < week0 ? before.from : week0;
+  const [all, routines, history, routinesBefore] = await Promise.all([facts(from, to), routineFigures(from, to), facts(since, since), before ? routineFigures(before.from, before.to) : []]);
+  return { all, routines, history, routinesBefore, before, from, to };
 }
-const TITLE = { assigned: 'Assigned', done: 'Finished', dated: 'Finished with a due date', open: 'Open now', late: 'Late now', toDone: 'From assigned to finished', going: 'From started to finished', blocked: 'Blocked in this period', reopened: 'Reopened in this period', moved: 'Due date moved in this period' };
-function wireTiles(el, w, m, rows, changed) {
+/** The same choice of people and project applied to all of it. @param {any} b @param {(t: any) => boolean} task @param {(r: any) => boolean} routine */
+function choose(b, task, routine) {
+  const today = ukToday(), past = b.history.filter(task);
+  // Nothing at all in the period before (Work was not in use yet, say) is not a fair comparison, so none is shown.
+  const then = b.before ? measure(past, b.before.from, b.before.to, today) : null, was = then && (then.done.length || then.assigned.length) ? then : null;
+  return { m: measure(b.all.filter(task), b.from, b.to, today), was, weeks: finishedByWeek(past, b.to),
+    rows: shared(b.routines).filter(routine), rowsBefore: shared(b.routinesBefore).filter(routine), vs: was ? b.before.label : '', vsRoutines: b.before?.label || '' };
+}
+
+const PRI_COLOR = { urgent: 'var(--viz-p1)', high: 'var(--viz-p2)', normal: 'var(--viz-p3)', low: 'var(--viz-p4)' };
+const card = (title, info, body, cls = '') => html`<section class="wk-cd ${cls}"><header><h2>${title}</h2><details class="wk-info"><summary aria-label="About ${title}">i</summary><p>${info}</p></details></header>${body}</section>`;
+/** How much a figure changed. good: whether more is better, worse or neither. */
+const change = (now, was, unit = '', good = true) => { if (now == null || was == null) return ''; const n = now - was;
+  return html`<span class="wk-chg ${!n || !good ? '' : n > 0 ? 'is-up' : 'is-down'}">${n ? html`<span aria-hidden="true">${n > 0 ? '▲' : '▼'}</span><span class="sr-only">${n > 0 ? 'up' : 'down'}</span> ${Math.abs(n)}${unit}` : 'No change'}</span>`; };
+const bar = (n, of) => html`<div class="wk-bar" aria-hidden="true"><i style="width:${of ? Math.max(n ? 3 : 0, (100 * n) / of) : 0}%"></i></div>`;
+/** A ring with a gap between parts. @param {Array<{ n: number, color: string }>} parts */
+function donut(parts, big, small) {
+  const total = parts.reduce((a, p) => a + p.n, 0), live = parts.filter((p) => p.n), R = 42, C = 2 * Math.PI * R, gap = live.length > 1 ? 3 : 0;
+  let at = 0;
+  return html`<div class="wk-donut"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="${R}" class="wk-d-track"/>${live.map((p) => { const len = (C * p.n) / total, seg = html`<circle cx="50" cy="50" r="${R}" style="stroke:${p.color}" stroke-dasharray="${Math.max(1, len - gap)} ${C}" stroke-dashoffset="${-(at + gap / 2)}"/>`; at += len; return seg; })}</svg><span><b>${big}</b><small>${small}</small></span></div>`;
+}
+const legend = (rows) => html`<ul class="wk-legend">${rows.map((r) => html`<li><button type="button" data-fig="${r.key}"><i style="background:${r.color}" aria-hidden="true"></i><span>${r.label}</span><b>${r.n}</b></button></li>`)}</ul>`;
+/** @param {string} key @param {any} value @param {string} label @param {string} sub @param {any} [extra] @param {string} [tone] */
+const rowFig = (key, value, label, sub, extra = '', tone = '') => html`<button type="button" class="wk-rowfig ${tone ? `is-${tone}` : ''}" data-fig="${key}"><span class="wk-rf-n"><b>${value}</b>${extra}</span><span class="wk-rf-l">${label}<small>${sub}</small></span></button>`;
+const shortDay = (d) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+
+/** Finished tasks a week: a line, with a button on each week that opens its tasks. */
+function weekLine(weeks) {
+  const max = Math.max(1, ...weeks.map((k) => k.tasks.length)), W = 700, H = 100;
+  const pt = weeks.map((k, i) => [(i * W) / (weeks.length - 1), H - (H * k.tasks.length) / max]);
+  const line = pt.map(([x, y], i) => (i ? `C${(pt[i - 1][0] + x) / 2},${pt[i - 1][1]} ${(pt[i - 1][0] + x) / 2},${y} ${x},${y}` : `M${x},${y}`)).join(' ');
+  return html`<div class="wk-line"><span class="wk-max">${max}</span><div class="wk-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wk-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wk-f1"/><stop offset="1" class="wk-f2"/></linearGradient></defs>
+      <path d="${line} L${W},${H} L0,${H} Z" fill="url(#wk-fade)"/><path d="${line}" class="wk-stroke"/></svg>
+    ${weeks.map((k, i) => html`<button type="button" class="wk-pt ${i < 2 ? 'at-start' : i > 5 ? 'at-end' : ''}" data-week="${i}" style="left:${(100 * i) / (weeks.length - 1)}%" aria-label="Week of ${shortDay(k.from)}: ${k.tasks.length} finished"><i style="top:${100 - (100 * k.tasks.length) / max}%"></i><span><b>${k.tasks.length} finished</b>${shortDay(k.from)} to ${shortDay(k.to)}${k.part ? ', so far' : ''}</span></button>`)}</div>
+    <div class="wk-x" aria-hidden="true"><span>${shortDay(weeks[0].from)}</span><span>${shortDay(weeks[7].from)}</span></div></div>`;
+}
+
+/** The figures as cards. Every number opens the tasks it counts. */
+function cards(c, day) {
+  const { m, was, rows, rowsBefore, vs, vsRoutines, weeks } = c;
+  const g = rates(rows), gw = rates(rowsBefore), none = '–';
+  const plate = m.done.length + m.open.length, total = weeks.reduce((n, k) => n + k.tasks.length, 0);
+  const versus = vs ? html`<span class="wk-vs">vs ${vs}</span>` : '';
+  const undated = m.done.length - m.dated.length;
+  return html`<div class="wk-cards">
+    ${card('Finished', 'Tasks finished in this period. The bar compares them with everything on the list: those finished, plus those still open today.', html`<div class="wk-top"><button type="button" class="wk-big" data-fig="done">${m.done.length}</button>${was ? change(m.done.length, was.done.length) : ''}${versus}</div>
+      ${bar(m.done.length, plate)}<p class="wk-say">${plate ? `${m.done.length} of ${plate} finished, ${m.open.length} still open.` : 'Nothing on the list yet.'}${m.done.length ? ` Finished: ${mix(m.done)}.` : ''}</p>`)}
+    ${card('On time', 'Finished by the due date the task has now, out of finished tasks that had one. If a due date was moved, the list says so.', html`<div class="wk-ringrow">${donut([{ n: m.onTime.length, color: 'var(--viz-good)' }, { n: m.missed.length, color: 'var(--viz-late)' }, { n: undated, color: 'var(--viz-none)' }], m.rate == null ? none : `${m.rate}%`, 'on time')}
+      <div>${legend([{ key: 'onTime', label: 'On time', n: m.onTime.length, color: 'var(--viz-good)' }, { key: 'missed', label: 'Late', n: m.missed.length, color: 'var(--viz-late)' }, { key: 'undated', label: 'No due date', n: undated, color: 'var(--viz-none)' }])}
+        ${was && was.rate != null && m.rate != null ? html`<p class="wk-under">${change(m.rate, was.rate, ' points')}${versus}</p>` : ''}</div></div>`)}
+    ${card('Finished each week', 'The last 8 weeks, Monday to Sunday, up to the end of the period you chose. Press a week to see its tasks. A task counts for whoever has it now.', html`<div class="wk-top"><span class="wk-big is-text">${total}</span><span class="wk-vs">in 8 weeks</span></div>${weekLine(weeks)}`)}
+    ${card('Workload', 'Assigned is for the period you chose. Open and late are as things stand today.', html`<div class="wk-rows">${rowFig('assigned', m.assigned.length, 'Assigned', mix(m.assigned), was ? change(m.assigned.length, was.assigned.length, '', false) : '')}${rowFig('open', m.open.length, 'Open now', mix(m.open))}${rowFig('late', m.late.length, 'Late now', mix(m.late), '', m.late.length ? 'red' : '')}</div>`)}
+    ${card('Open tasks by priority', 'How the tasks open today are split. The number of tasks doesn\'t say how big each one is.', html`<div class="wk-ringrow">${donut(Object.keys(PRIORITY).map((k) => ({ n: m.open.filter((t) => t.priority === k).length, color: PRI_COLOR[k] })), m.open.length, 'open')}
+      <div>${legend(Object.entries(PRIORITY).map(([k, label]) => ({ key: `p:${k}`, label, n: m.open.filter((t) => t.priority === k).length, color: PRI_COLOR[k] })))}</div></div>`)}
+    ${rows.length ? card('Routines done', 'Routines ticked, on time or late, out of all that were due in this period. Not needed ones, and ones that can still be ticked, are left out.', html`<div class="wk-top"><button type="button" class="wk-big" data-fig="routines">${g.done == null ? none : `${g.done}%`}</button>${change(g.done, gw.done, ' points')}${gw.done == null || g.done == null ? '' : html`<span class="wk-vs">vs ${vsRoutines}</span>`}</div>
+      ${bar(g.done || 0, 100)}<p class="wk-say">${g.counted ? `${g.on_time + g.late} of ${g.counted} done, ${g.missed} missed. ${g.onTime}% were on time.` : 'None were due yet.'}</p>`) : ''}
+    ${card('How long tasks took', 'Working hours only, leaving out days off and bank holidays. It\'s the middle one, so a single long task doesn\'t skew it.', html`<div class="wk-rows">${rowFig('toDone', workingTime(m.assignedToDone, day) || none, 'Assigned to finished', m.toDone.length ? `Middle of ${plural(m.toDone.length, 'task')}` : 'Nothing to time yet')}${rowFig('going', workingTime(m.startedToDone, day) || none, 'Started to finished', m.going.length ? `Middle of ${plural(m.going.length, 'task')}` : 'Nothing to time yet')}</div>`)}
+    ${card('What got in the way', 'Time blocked is working time in this period, added up. Reopened and moved count tasks, and the list says how many times.', html`<div class="wk-rows">${rowFig('blocked', m.blocked.length ? workingTime(m.blockedFor, day) : 0, 'Time blocked', m.blocked.length ? plural(m.blocked.length, 'task') : '')}${rowFig('reopened', m.reopened.length, 'Reopened', '')}${rowFig('moved', m.moved.length, 'Due date moved', '')}</div>`)}</div>`;
+}
+const TITLE = { assigned: 'Assigned', done: 'Finished', onTime: 'Finished on time', missed: 'Finished late', undated: 'Finished, with no due date', open: 'Open now', late: 'Late now', toDone: 'From assigned to finished', going: 'From started to finished', blocked: 'Blocked in this period', reopened: 'Reopened in this period', moved: 'Due date moved in this period' };
+function wireCards(el, w, c, changed) {
+  const { m, rows, weeks } = c;
   $$('[data-fig]', el).forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.fig;
     if (k === 'routines') return openRoutineList(w, rows, changed);
-    const list = k === 'dated' ? [...m.missed, ...m.onTime] : k === 'toDone' ? [...m.toDone].sort((x, y) => y.assigned_to_done - x.assigned_to_done) : k === 'going' ? [...m.going].sort((x, y) => y.started_to_done - x.started_to_done) : m[k];
-    openList(w, TITLE[k], list, k, changed);
+    if (k.startsWith('p:')) return openList(w, `Open now: ${PRIORITY[k.slice(2)].toLowerCase()} priority`, m.open.filter((t) => t.priority === k.slice(2)), 'open', changed);
+    const list = k === 'undated' ? m.done.filter((t) => !t.due_date) : k === 'toDone' ? [...m.toDone].sort((x, y) => y.assigned_to_done - x.assigned_to_done) : k === 'going' ? [...m.going].sort((x, y) => y.started_to_done - x.started_to_done) : m[k];
+    openList(w, TITLE[k], list, k === 'onTime' || k === 'missed' ? 'dated' : k === 'undated' ? 'done' : k, changed);
   }));
+  $$('[data-week]', el).forEach((b) => b.addEventListener('click', () => { const k = weeks[Number(b.dataset.week)]; openList(w, `Finished ${shortDay(k.from)} to ${shortDay(k.to)}`, k.tasks, 'done', changed); }));
+  // One explanation open at a time; Escape or a click elsewhere closes it.
+  const infos = $$('.wk-info', el);
+  infos.forEach((d) => { d.addEventListener('toggle', () => { if (d.open) infos.forEach((o) => { if (o !== d) o.open = false; }); }); d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && d.open) { d.open = false; $('summary', d).focus(); } }); });
+  el.addEventListener('click', (e) => infos.forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
+}
+
+/** People or projects as bars on one shared scale. Listed by name, never ranked. @param {string} title @param {string} info @param {Array<{ name: string, face?: string, m: any, view: any }>} list @param {string} tone */
+function bars(title, info, list, tone) {
+  const most = Math.max(1, ...list.map((x) => x.m.done.length + x.m.open.length)), step = most <= 4 ? 1 : most <= 10 ? 2 : most <= 25 ? 5 : most <= 50 ? 10 : Math.ceil(most / 50) * 10, top = Math.ceil(most / step) * step;
+  const row = (x) => html`<li><div class="wk-b-head">${x.face ? html`<span class="avatar-sm" aria-hidden="true">${x.face}</span>` : ''}<strong>${x.name}</strong>${x.view}</div>
+    <div class="wk-b-bar" aria-hidden="true"><i style="width:${(100 * x.m.done.length) / top}%"></i><i class="is-open" style="width:${(100 * x.m.open.length) / top}%"></i></div>
+    ${smallFigs(x.m)}${x.m.open.length ? html`<span class="small muted">Open: ${mix(x.m.open)}</span>` : ''}</li>`;
+  return card(title, info, html`<p class="wk-key"><span><i></i>Finished</span><span><i class="is-open"></i>Still open</span></p><ul class="wk-bars">${list.slice(0, 6).map(row)}</ul>
+    ${list.length > 6 ? html`<details class="p-det"><summary><strong class="pl-main">${list.length - 6} more</strong></summary><ul class="wk-bars">${list.slice(6).map(row)}</ul></details>` : ''}
+    <div class="wk-x" aria-hidden="true">${Array.from({ length: top / step + 1 }, (_, i) => html`<span>${i * step}</span>`)}</div>`, tone);
 }
 const how = html`<details class="learn wk-about"><summary>How the figures are worked out</summary><div>
   <p>Press any figure to see the tasks it counts. A task counts for whoever has it now, from the day it became theirs. Private tasks and private routines are never counted.</p>
   <p>On time means finished by the due date the task has now, out of finished tasks that had one. If a due date was moved, the list says so. Times are in working hours only, leaving out days off and bank holidays, and time a task sat finished before being reopened. We show the middle one, so a single long task doesn't skew it. Leave and sickness aren't taken out.</p>
-  <p>Open and late are as things stand today. Everything else is for the period you choose. Tasks brought in already finished are left out.</p>
+  <p>Open and late are as things stand today. Everything else is for the period you choose. Tasks brought in already finished are left out. Arrows compare with the same number of days before.</p>
   <p>These figures don't say how hard or how big each task was. Use them to start a conversation, not to compare people. You can see your own at any time, and so can your managers.</p></div></details>`;
 
 // ---------------------------------------------------------- the dashboard
@@ -115,7 +179,7 @@ const smallFigs = (m) => html`<span class="wk-figs"><span class="wk-fig"><b>${m.
 
 async function dashboard(el, w) {
   const [from, to] = dates(), today = ukToday();
-  const [all, routines] = await Promise.all([facts(from, to), routineFigures(from, to)]);
+  const b = await loadBoard(from, to), { all } = b;
   if (!el.isConnected) return;
   const again = () => dashboard(el, w).catch((e) => toast(e.message, 'error'));
   const team = w.people.filter((p) => p.mine);
@@ -124,8 +188,7 @@ async function dashboard(el, w) {
   const who = pick.who === 'me' ? [w.me] : pick.who ? [pick.who] : team.map((p) => p.id);
   const inProject = (t) => !pick.project || t.project_id === pick.project;
   const list = all.filter((t) => who.includes(t.owner_id) && inProject(t));
-  const m = measure(list, from, to, today);
-  const rows = pick.project ? [] : shared(routines).filter((r) => who.includes(r.user_id));
+  const c = choose(b, (t) => who.includes(t.owner_id) && inProject(t), (r) => !pick.project && who.includes(r.user_id));
   const byPerson = who.length > 1 ? team.map((p) => ({ p, m: measure(list.filter((t) => t.owner_id === p.id), from, to, today) })).filter((x) => x.p.active || x.m.done.length || x.m.open.length) : [];
   const projects = [...new Set(list.map((t) => t.project_id))].map((id) => ({ id, name: id ? w.project(id)?.name || 'Another project' : 'No project', m: measure(list.filter((t) => t.project_id === id), from, to, today) }))
     .filter((x) => x.m.done.length || x.m.open.length).sort((a, b) => Number(!a.id) - Number(!b.id) || a.name.localeCompare(b.name));
@@ -134,13 +197,14 @@ async function dashboard(el, w) {
     <div class="filters wk-filters">${periodFields()}
       ${w.manages ? html`<label class="f">Who<select data-p="who"><option value="">My team</option><option value="me" ${pick.who === 'me' ? 'selected' : ''}>Me</option>${team.map((p) => html`<option value="${p.id}" ${pick.who === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>` : ''}
       ${w.projects.length ? html`<label class="f">Project<select data-p="project"><option value="">All</option>${w.projects.map((p) => html`<option value="${p.id}" ${pick.project === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>` : ''}</div>
-    <div id="wk-tiles">${tiles(w, m, rows, who.length === 1 ? dayOf(w, who[0]) : 480)}</div>
+    <div id="wk-tiles">${cards(c, who.length === 1 ? dayOf(w, who[0]) : 480)}</div>
     ${pick.project ? html`<p class="small muted">Routines don't belong to projects, so they aren't shown here.</p>` : ''}
-    ${byPerson.length ? html`<section class="wk-perf"><h2>By person</h2><ul class="wk-list panel">${byPerson.map(({ p, m: x }) => html`<li class="wk-row"><a class="wk-open" href="#/work/performance/p/${p.id}"><span class="wk-title">${p.active ? p.name : `${p.name} (left Work)`}</span><span class="small muted">${x.open.length ? `Open: ${mix(x.open)}` : 'No open tasks'}</span></a>${smallFigs(x)}</li>`)}</ul></section>` : ''}
-    ${projects.length > 1 ? html`<section class="wk-perf"><h2>By project</h2><ul class="wk-list panel">${projects.map((x) => html`<li class="wk-row">${x.id ? html`<button type="button" class="wk-open" data-project="${x.id}"><span class="wk-title">${x.name}</span><span class="small muted">${x.m.open.length ? `Open: ${mix(x.m.open)}` : 'No open tasks'}</span></button>` : html`<span class="wk-open is-static"><span class="wk-title">${x.name}</span></span>`}${smallFigs(x.m)}</li>`)}</ul></section>` : ''}
+    ${byPerson.length || projects.length > 1 ? html`<div class="wk-cards wk-second">
+      ${byPerson.length ? bars('Team', 'Each bar is one person\'s tasks: finished in this period, then still open today. People are listed by name, not ranked, and the bars don\'t say how big each task was.', byPerson.map(({ p, m }) => ({ name: p.active ? p.name : `${p.name} (left Work)`, face: initials(p.name), m, view: html`<a href="#/work/performance/p/${p.id}" aria-label="View ${p.name}">View</a>` })), 'is-people') : ''}
+      ${projects.length > 1 ? bars('Projects', 'Each bar is one project\'s tasks: finished in this period, then still open today.', projects.map((x) => ({ name: x.name, m: x.m, view: x.id ? html`<button type="button" class="linkbtn" data-project="${x.id}" aria-label="View ${x.name}">View</button>` : '' })), 'is-projects') : ''}</div>` : ''}
     ${how}`);
   wirePeriod(el, again);
-  wireTiles($('#wk-tiles', el), w, m, rows, again);
+  wireCards(el, w, c, again);
   $$('[data-project]', el).forEach((b) => b.addEventListener('click', () => { pick.project = b.dataset.project; again(); scrollTo(0, 0); }));
 }
 
@@ -192,13 +256,12 @@ async function person(el, w, id) {
   const p = w.person(id), self = id === w.me;
   if (!p || !(self || p.mine)) { render(el, html`<div class="panel"><p class="muted">This page is for ${p ? `${p.name} and their managers` : 'someone who has left Work'}.</p><p><a class="btn secondary" href="#/work/performance">Your figures</a></p></div>`); return; }
   const [from, to] = dates(), today = ukToday(), week = span('lastweek', today);
-  const [all, routines, before, goals, meetings, agreed] = await Promise.all([facts(from, to), routineFigures(from, to), routineFigures(...week),
+  const [b, before, goals, meetings, agreed] = await Promise.all([loadBoard(from, to), routineFigures(...week),
     db.from('work_goals').select('*').eq('person_id', id).order('created_at').range(0, 199).then(must), db.from('work_one_to_ones').select('*').eq('person_id', id).order('met_on', { ascending: false }).range(0, 199).then(must),
     db.rpc('work_one_to_one_agreed', { p_person: id }).then(must)]);
   if (!el.isConnected) return;
   const again = () => person(el, w, id).catch((e) => toast(e.message, 'error'));
-  const list = all.filter((t) => t.owner_id === id), rows = shared(routines).filter((r) => r.user_id === id);
-  const m = measure(list, from, to, today);
+  const list = b.all.filter((t) => t.owner_id === id), c = choose(b, (t) => t.owner_id === id, (r) => r.user_id === id);
   const boss = self ? w.person(p.manager_id) : null;
   const canMeet = !self || (boss && boss.active);
   const direct = !self && p.manager_id === w.me;
@@ -209,7 +272,7 @@ async function person(el, w, id) {
   const meetRow = (o) => { const n = acts.filter((a) => a.one_to_one_id === o.id); return html`<li class="wk-row"><button type="button" class="wk-open" data-meet="${o.id}"><span class="wk-title">${fmtDate(o.met_on)}</span><span class="small muted">${[o.met_on > today && 'Coming up', self && w.name(o.manager_id), n.length ? `${plural(n.length, 'action')}, ${n.filter(isOpen).length} open` : 'No actions'].filter(Boolean).join(' · ')}</span></button></li>`; };
   const actRow = (a) => html`<li class="wk-row">${a.can_open ? html`<button type="button" class="wk-open" data-pick="${a.task_id}"><span class="wk-title">${a.title}</span><span class="small muted">${w.name(a.owner_id)}</span></button>` : html`<span class="wk-open is-static"><span class="wk-title">${a.title}</span><span class="small muted">${w.name(a.owner_id)}</span></span>`}<span class="wk-tags">${statusOf(a)}${dueOf(a)}</span></li>`;
   const add = (key, label) => html`<button type="button" class="btn secondary small" id="${key}">${label}</button>`;
-  render(el, html`<div class="page-head"><div><h1>${self ? 'Your goals and one-to-ones' : p.name}</h1><p>${self ? (boss ? `Your manager is ${boss.name}.` : 'You don\'t have a manager in Work yet.') : 'Goals, one-to-ones and figures.'}</p></div><div class="btns"><a class="btn secondary" href="#/work/performance">All figures</a></div></div>
+  render(el, html`<div class="page-head"><div class="wk-who"><span class="avatar" aria-hidden="true">${initials(p.name)}</span><div><h1>${self ? 'Your goals and one-to-ones' : p.name}</h1><p>${self ? (boss ? `Your manager is ${boss.name}.` : 'You don\'t have a manager in Work yet.') : 'Goals, one-to-ones and figures.'}</p></div></div><div class="btns"><a class="btn secondary" href="#/work/performance">All figures</a></div></div>
     <div class="wk-groups">
       ${raise.length ? sectionGroup({ title: 'Worth talking about', meta: plural(raise.length, 'thing'), open: true, body: html`<ul class="wk-list">${raise.slice(0, 5).map((x) => raiseLine(x, id))}</ul>${raise.length > 5 ? html`<details class="p-det wk-pad"><summary><strong class="pl-main">${raise.length - 5} more</strong></summary><ul class="wk-list">${raise.slice(5).map((x) => raiseLine(x, id))}</ul></details>` : ''}` }) : ''}
       ${sectionGroup({ title: 'Agreed actions', meta: acts.length ? `${todo.length} open, ${acts.length - todo.length} closed` : 'None yet', open: todo.length > 0, body: acts.length ? html`${todo.length ? html`<ul class="wk-list">${todo.map(actRow)}</ul>` : ''}${acts.length > todo.length ? html`<details class="p-det wk-pad"><summary><strong class="pl-main">Closed (${acts.length - todo.length})</strong></summary><ul class="wk-list">${acts.filter((a) => !isOpen(a)).map(actRow)}</ul></details>` : ''}` : html`<p class="muted small wk-pad">Actions you agree in a one-to-one are listed here, and added to that person's tasks.</p>` })}
@@ -218,8 +281,8 @@ async function person(el, w, id) {
       ${sectionGroup({ title: 'Goals', meta: openGoals.length ? `${openGoals.length} open` : 'None open', open: true, body: html`${openGoals.length ? html`<ul class="wk-list">${openGoals.map(goalRow)}</ul>` : ''}${closed.length ? html`<details class="p-det wk-pad"><summary><strong class="pl-main">Met or dropped (${closed.length})</strong></summary><ul class="wk-list">${closed.map(goalRow)}</ul></details>` : ''}
         <div class="wk-pad">${add('wk-goal', 'Add a goal')}<p class="small muted">Seen by ${self ? 'you and your managers' : `${p.name} and their managers`}.</p></div>` })}</div>
     <div class="wk-perf-head"><h2>Figures, ${spanText([from, to])}</h2><div class="filters wk-filters">${periodFields()}</div></div>
-    <div id="wk-tiles">${tiles(w, m, rows, dayOf(w, id))}</div>${how}`);
-  wirePeriod(el, again); wireTiles($('#wk-tiles', el), w, m, rows, again); wireRaise(el, w, again);
+    <div id="wk-tiles">${cards(c, dayOf(w, id))}</div>${how}`);
+  wirePeriod(el, again); wireCards($('#wk-tiles', el), w, c, again); wireRaise(el, w, again);
   $('#wk-goal', el).addEventListener('click', () => editGoal(id, null, again));
   $$('[data-goal]', el).forEach((b) => b.addEventListener('click', () => editGoal(id, goals.find((g) => g.id === b.dataset.goal), again)));
   $('#wk-meet', el)?.addEventListener('click', () => addMeeting(w, id, self ? boss : p, again));

@@ -354,3 +354,21 @@ export function toRaise(facts, routines, lastMet, today) {
   else if (lastMet && days(lastMet) >= 28) out.push({ title: 'One-to-one', why: `the last one with you was ${days(lastMet)} days ago` });
   return out;
 }
+
+/** The period to compare with: the same number of days, so a part month is never set against a whole one. null if the period is too long to compare. @param {string} k @param {string} from @param {string} to @returns {{ from: string, to: string, label: string } | null} */
+export function previous(k, from, to) {
+  if (k === 'week' || k === 'lastweek') return { from: addDays(from, -7), to: addDays(to, -7), label: k === 'week' ? 'same days last week' : 'the week before' };
+  if (k === 'month' || k === 'lastmonth') {
+    const pm = addMonths(from.slice(0, 7), -1), end = addDays(from, -1), same = `${pm}-${to.slice(8)}`;
+    return { from: `${pm}-01`, to: k === 'month' && same < end ? same : end, label: k === 'month' ? 'same days last month' : 'the month before' };
+  }
+  const n = Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 864e5) + 1;
+  return n > 180 ? null : { from: addDays(from, -n), to: addDays(from, -1), label: n === 1 ? 'the day before' : `the ${n} days before` };
+}
+
+/** Finished tasks in each of the 8 weeks (Monday to Sunday) up to a date. @param {Fact[]} facts @param {string} to */
+export function finishedByWeek(facts, to) {
+  const last = addDays(to, 1 - weekday(to));
+  const done = facts.filter((t) => t.status === 'done' && t.completed_at).map((t) => ({ t, on: ukToday(new Date(/** @type {string} */ (t.completed_at))) }));
+  return Array.from({ length: 8 }, (_, i) => { const from = addDays(last, (i - 7) * 7), end = addDays(from, 6), until = end < to ? end : to; return { from, to: until, part: until < end, tasks: done.filter((d) => d.on >= from && d.on <= until).map((d) => d.t) }; });
+}
