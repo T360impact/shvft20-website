@@ -2151,11 +2151,11 @@ button.wk-big:hover, .wk-rowfig:hover .wk-rf-n b { text-decoration: underline; t
 .wk-drawer section > h3 + .wk-rows { margin-top: 10px; }
 .wk-rowfig.is-still { cursor: default; }
 .wk-legend.is-plain li { display: flex; align-items: center; gap: 10px; min-height: 38px; padding: 0 6px; }
-.wk-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: none; min-width: 0; margin: 0; padding: 0; border: 0; }
-.wk-pick legend { margin-bottom: 6px; padding: 0; font-weight: 600; font-size: 14px; }
-.wk-pick label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px; border: 1px solid var(--card-line); border-radius: 12px; cursor: pointer; }
-.wk-pick input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
-.wk-pick label:has(:checked) { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.wk-gradepick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: none; min-width: 0; margin: 0; padding: 0; border: 0; }
+.wk-gradepick legend { margin-bottom: 6px; padding: 0; font-weight: 600; font-size: 14px; }
+.wk-gradepick label { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px; border: 1px solid var(--card-line); border-radius: 12px; cursor: pointer; }
+.wk-gradepick input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
+.wk-gradepick label:has(:checked) { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 .wk-act { margin-top: 12px; }
 [data-on][hidden], [data-who][hidden] { display: none; }
 .wk-fig b { color: var(--text); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }

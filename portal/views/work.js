@@ -150,7 +150,7 @@ function myDay(el, w, tasks, _refresh, routines) {
       <p>Each task keeps a history: when it was added, started, blocked, passed on or finished, and by whom. How long a task took is worked out from that history, in your working hours only, leaving out your days off and bank holidays. Open any of your tasks to see its times.</p>
       <p>You, whoever gave you the task and your managers can see those times. Private tasks are seen only by you and never counted.</p>
       <p>Routines record when each one was ticked, or why it wasn't needed. You and your managers can see that. See <a href="#/work/routines">Routines</a> for your figures and how they're worked out.</p>
-      <p>You and your managers can see totals from these, such as how many tasks you finished and how many were on time, and your goals. One-to-one notes are read only by you and the manager you had it with. See <a href="#/work/performance">Performance</a> for yours. There is no score, and nothing is decided automatically.</p></div></details>`);
+      <p>You and your managers can see totals from these, such as how many tasks you finished and how many were on time, and your goals. One-to-one notes are read only by you and the manager you had it with. See <a href="#/work/performance">Performance</a> for yours. Each month your manager gives you one of four grades: Poor, Average, Performing or Elite executor. Work suggests one from your tasks and routines, but your manager decides, and you can read it and reply. Nothing is decided automatically.</p></div></details>`);
 }
 
 // ------------------------------------------------------------------ list
