@@ -21,18 +21,22 @@ const none = (t) => html`<p class="muted small wk-pad">${t}</p>`;
 const shortMonth = (m) => new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' }).format(new Date(`${m}-01T12:00:00Z`));
 
 /** Columns by month. A month with nothing says so, rather than looking like zero. */
-const columns = (rows, max, label) => html`<ul class="wk-cols">${rows.map((r) => html`<li><b>${r.n == null ? '–' : r.text}</b><span class="wk-col-t" aria-hidden="true"><i class="${r.cls || ''}" style="height:${r.n == null ? 0 : Math.max(3, (100 * r.n) / max)}%"></i></span><span class="wk-col-m">${shortMonth(r.month)}<span class="sr-only">: ${r.n == null ? 'nothing' : label(r)}</span></span></li>`)}</ul>`;
+const columns = (rows, max, label) => html`<ul class="wk-cols">${rows.map((r) => html`<li><b>${r.n == null ? '–' : r.text}</b><span class="wk-col-t" aria-hidden="true"><i style="height:${r.n == null ? 0 : Math.max(3, (100 * r.n) / max)}%"></i></span><span class="wk-col-m">${shortMonth(r.month)}<span class="sr-only">: ${r.n == null ? 'nothing' : label(r)}</span></span></li>`)}</ul>`;
 
-/** The person in the middle, and a quarter of the ring for each part of their profile.
- * A quarter fills by its own share; the words beside it say what that is.
- * @param {string | null} photo @param {string} name @param {boolean} self
- * @param {Array<{ go: string, label: string, icon: string, big: string, sub: string, share: number, tone: string }>} parts clockwise from the top right */
-const ring = (photo, name, self, parts) => {
-  const R = 84, C = 2 * Math.PI * R, q = C / 4, gap = 5, arc = (i, len, cls) => (len > 0 ? html`<circle cx="100" cy="100" r="${R}" class="${cls}" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-(i * q + gap / 2)}"/>` : '');
+/** The top of the page: who it is, their picture, and a fine ring around it with a
+ * quarter for each part of the profile. A quarter fills by its own share; the
+ * words beside it say what that is.
+ * @param {{ photo: string | null, name: string, role: string, self: boolean, links: any }} who
+ * @param {Array<{ go: string, label: string, big: string, sub: string, share: number }>} parts clockwise from the top right */
+const hero = ({ photo, name, role, self, links }, parts) => {
+  const R = 94, C = 2 * Math.PI * R, q = C / 4, gap = 12, full = q - gap;
+  const arc = (i, len, cls) => (len > 0 ? html`<circle cx="100" cy="100" r="${R}" class="${cls}" stroke-dasharray="${len} ${C}" stroke-dashoffset="${-(i * q + gap / 2)}"/>` : '');
   const face = photo ? html`<img src="${photo}" alt="${name}">` : html`<b aria-hidden="true">${initials(name)}</b>`;
-  return html`<section class="wk-ring" aria-label="${self ? 'You' : name} at a glance"><div class="wk-ring-pic"><svg viewBox="0 0 200 200" aria-hidden="true">${parts.map((p, i) => html`${arc(i, q - gap, `is-back is-${p.tone}`)}${arc(i, (q - gap) * Math.min(1, Math.max(0, p.share)), `is-${p.tone}`)}`)}</svg>
+  return html`<section class="wk-hero" aria-label="${self ? 'You' : name} at a glance"><header><div><h1>${name}</h1><p>${role}</p></div><div class="btns">${links}</div></header>
+    <div class="wk-hero-in"><div class="wk-hero-pic"><svg viewBox="0 0 200 200" aria-hidden="true"><defs><linearGradient id="wk-hero-g" gradientUnits="userSpaceOnUse" x1="100" y1="10" x2="100" y2="190"><stop offset="0" stop-color="#1fb57a"/><stop offset=".52" stop-color="#8b63f7"/><stop offset="1" stop-color="#f2702e"/></linearGradient></defs>
+        ${parts.map((p, i) => html`${arc(i, full, 'is-back')}${arc(i, full * Math.min(1, Math.max(0, p.share)), 'is-on')}`)}</svg>
       ${self ? html`<button type="button" class="wk-face" data-add="photo" aria-label="${photo ? 'Change your photo' : 'Add your photo'}">${face}${photo ? '' : html`<small>Add photo</small>`}</button>` : html`<span class="wk-face">${face}</span>`}</div>
-    ${parts.map((p, i) => html`<button type="button" class="wk-ring-p is-${i} is-${p.tone}" data-go="${p.go}"><span class="wk-ring-l">${raw(icon(p.icon, 16))}${p.label}</span><b>${p.big}</b><small>${p.sub}</small></button>`)}</section>`;
+    ${parts.map((p, i) => html`<button type="button" class="wk-hero-p is-${i}" data-go="${p.go}"><span>${p.label}</span><b>${p.big}</b><small>${p.sub}</small></button>`)}</div></section>`;
 };
 
 let goalMonth = '';
@@ -57,14 +61,15 @@ export default async function profile(el, w, who) {
 
   // What needs doing now, first.
   const toAgree = goals.filter((g) => goalNeeds(g) && (goalNeeds(g) === 'person') === self);
-  const jobs = [toAgree.length && html`<li>${plural(toAgree.length, 'goal')} for you to agree.</li>`, late && !nextSet && html`<li>Agree ${self ? 'your' : `${first}'s`} goals for ${monthName(next)}.</li>`,
-    old.length && html`<li>${plural(old.length, 'goal')} from earlier months to close or carry over.</li>`,
-    self && !review?.self_review && !review?.rating && html`<li>Write your ${monthName(due)} self review.</li>`, !self && !review?.rating && html`<li>Write ${first}'s ${monthName(due)} review${review?.self_review ? '. Their self review is ready' : ''}.</li>`,
-    ...areas.filter((a) => a.status !== 'resolved' && a.review_on && a.review_on <= today).map((a) => html`<li>Look again at: ${a.description.slice(0, 80)}</li>`)].filter(Boolean);
+  const job = (go, text) => html`<li><button type="button" data-go="${go}"><span>${text}</span>${raw(icon('chevron', 16))}</button></li>`;
+  const jobs = [toAgree.length && job('Goals', `${plural(toAgree.length, 'goal')} for you to agree`), late && !nextSet && job('Goals', `Agree ${self ? 'your' : `${first}'s`} goals for ${monthName(next)}`),
+    old.length && job('Goals', `${plural(old.length, 'goal')} from earlier months to close or carry over`),
+    self && !review?.self_review && !review?.rating && job('Performance', `Write your ${monthName(due)} self review`), !self && !review?.rating && job('Performance', `Write ${first}'s ${monthName(due)} review${review?.self_review ? '. Their self review is ready' : ''}`),
+    ...areas.filter((a) => a.status !== 'resolved' && a.review_on && a.review_on <= today).map((a) => job('Areas to improve', `Look again at: ${a.description.slice(0, 80)}`))].filter(Boolean);
 
   // The last 12 months of ratings and goals.
   const year = Array.from({ length: 12 }, (_, i) => addMonths(thisMonth, i - 11)), rated = d.reviews.filter((r) => r.rating);
-  const ratingCols = year.map((m) => { const r = rated.find((x) => x.month.startsWith(m)); return { month: m, n: r?.rating ?? null, text: r?.rating, cls: r ? `is-${r.rating}` : '' }; });
+  const ratingCols = year.map((m) => { const r = rated.find((x) => x.month.startsWith(m)); return { month: m, n: r?.rating ?? null, text: r?.rating}; });
   const rateCols = year.map((m) => { const r = goalRate(goals, m); return { month: m, n: r.rate, text: `${r.rate}%`, ...r }; });
   const reviewRow = (r) => html`<li class="wk-row"><button type="button" class="wk-open" data-review="${r.month.slice(0, 7)}"><span class="wk-title">${monthName(r.month)}</span><span class="small muted">${r.rating ? [r.note && 'Manager\'s comments', r.self_review && 'self review', r.reply && 'reply'].filter(Boolean).join(', ') || 'No comments' : 'Self review written, waiting for the manager'}</span></button><span class="wk-tags">${r.rating ? ratingPill(r.rating) : pill('amber', 'Not finished', 'due')}</span></li>`;
 
@@ -77,13 +82,12 @@ export default async function profile(el, w, who) {
   const add = (key, label) => html`<button type="button" class="btn secondary small" data-add="${key}">${label}</button>`;
 
   const nowRate = goalRate(goals, thisMonth), top = rated[0], whole = Number(y.allowance) + Number(y.carried);
-  const parts = [{ go: 'Performance', label: 'Rating', icon: 'outcomes', tone: 'rating', big: top ? `${top.rating} of 5` : 'None yet', sub: top ? `${RATINGS[top.rating]}, ${monthName(top.month)}` : 'No reviews yet', share: top ? top.rating / 5 : 0 },
-    { go: 'Annual leave', label: 'Annual leave', icon: 'sessions', tone: 'leave', big: y.allowance == null ? 'Not set' : `${Number(y.left)} left`, sub: y.allowance == null ? 'No allowance yet' : `of ${dayCount(whole)}`, share: y.allowance == null || !whole ? 0 : Number(y.left) / whole },
-    { go: 'Areas to improve', label: 'Areas to improve', icon: 'up', tone: 'areas', big: live.length ? `${live.length} open` : 'None open', sub: areas.length ? `${fixed.length} of ${areas.length} resolved` : 'None added', share: areas.length ? fixed.length / areas.length : 0 },
-    { go: 'Goals', label: 'Goals', icon: 'targets', tone: 'goals', big: nowRate.set ? `${nowRate.achieved} of ${nowRate.set}` : 'None yet', sub: nowRate.set ? `achieved, ${monthName(thisMonth)}` : `agreed for ${monthName(thisMonth)}`, share: nowRate.set ? nowRate.achieved / nowRate.set : 0 }];
-  render(el, html`<div class="page-head"><div class="wk-who"><div><h1>${name}</h1><p>${[p.job_title, p.team].filter(Boolean).join(' · ') || (self ? 'Your profile' : 'Profile')}</p></div></div>
-      <div class="btns">${w.leads.length ? html`<a class="btn secondary" href="#/work/people">All profiles</a>` : ''}${self || w.person(id)?.mine ? html`<a class="btn secondary" href="#/work/performance/p/${id}">One-to-ones and figures</a>` : ''}</div></div>
-    ${ring(p.photo, name, self, parts)}
+  const parts = [{ go: 'Performance', label: 'Rating', big: top ? `${top.rating} of 5` : 'None yet', sub: top ? `${RATINGS[top.rating]}, ${monthName(top.month)}` : 'No reviews yet', share: top ? top.rating / 5 : 0 },
+    { go: 'Annual leave', label: 'Annual leave', big: y.allowance == null ? 'Not set' : `${Number(y.left)} left`, sub: y.allowance == null ? 'No allowance yet' : `of ${dayCount(whole)}`, share: y.allowance == null || !whole ? 0 : Number(y.left) / whole },
+    { go: 'Areas to improve', label: 'Areas to improve', big: live.length ? `${live.length} open` : 'None open', sub: areas.length ? `${fixed.length} of ${areas.length} resolved` : 'None added', share: areas.length ? fixed.length / areas.length : 0 },
+    { go: 'Goals', label: 'Goals', big: nowRate.set ? `${nowRate.achieved} of ${nowRate.set}` : 'None yet', sub: nowRate.set ? `achieved, ${monthName(thisMonth)}` : `agreed for ${monthName(thisMonth)}`, share: nowRate.set ? nowRate.achieved / nowRate.set : 0 }];
+  const links = html`${w.leads.length ? html`<a href="#/work/people">All profiles</a>` : ''}${self || w.person(id)?.mine ? html`<a href="#/work/performance/p/${id}">One-to-ones and figures</a>` : ''}`;
+  render(el, html`<div class="wk-prof">${hero({ photo: p.photo, name, self, links, role: [p.job_title, p.team].filter(Boolean).join(' · ') || (self ? 'Your profile' : 'Profile') }, parts)}
     ${jobs.length ? html`<section class="wk-cd wk-now-do"><header><h2>To do now</h2></header><ul>${jobs}</ul></section>` : ''}
     <div class="wk-groups">
       ${sectionGroup({ title: 'About', meta: [p.manager ? `Managed by ${p.manager}` : 'No manager', p.country].join(' · '), body: html`<div class="wk-pad"><dl class="wk-dl"><div><dt>Role</dt><dd>${p.job_title || 'Not set'}</dd></div><div><dt>Manager</dt><dd>${p.manager || 'Nobody'}</dd></div><div><dt>Team</dt><dd>${p.team || 'Not set'}</dd></div><div><dt>Start date</dt><dd>${fmtDate(p.start_date) || 'Not set'}</dd></div>
@@ -108,7 +112,7 @@ export default async function profile(el, w, who) {
       ${d.sees_sick ? sectionGroup({ title: 'Sick leave', meta: `${dayCount(d.sick.days)}, ${plural(d.sick.spells, 'spell')} in 12 months`, body: html`${sick.length ? more(sick, 5, 'Earlier', leaveRow) : none('None recorded.')}
         <div class="wk-pad">${add('sick', 'Record sick leave')}<p class="small muted">Seen only by ${self ? 'you, your manager' : `${first}, their manager`} and the platform's owner. A spell is one stretch of sickness: days off in between don't start a new one.</p></div>` }) : ''}
       ${d.log ? sectionGroup({ title: self ? 'Who has looked at your reviews and sick leave' : 'Who has looked at reviews and sick leave', meta: d.log.length ? plural(d.log.length, 'entry', 'entries') : 'Nobody yet', body: d.log.length ? more(d.log, 10, 'Earlier', (x) => html`<li class="wk-row"><span class="wk-open is-static"><span class="wk-title">${x.actor === w.me ? 'You' : w.name(x.actor)} ${{ viewed: 'looked at', added: 'added', changed: 'changed', cancelled: 'removed', exported: 'exported' }[x.action]} ${{ review: 'reviews', sick_leave: 'sick leave', export: 'your data' }[x.what]}</span><span class="small muted">${fmtDateTime(x.at)}</span></span></li>`) : none('Looks and changes by other people are listed here.') }) : ''}
-      ${self ? sectionGroup({ title: 'Your data', meta: 'Download a copy', body: html`<form class="form wk-pad" id="wk-ex"><p class="small muted">A spreadsheet of your profile, goals, areas to improve and leave.</p><label class="check"><input type="checkbox" name="all"> Include my reviews and sick leave</label><div class="btns"><button class="btn secondary">Download my data</button></div></form>` }) : ''}</div>`);
+      ${self ? sectionGroup({ title: 'Your data', meta: 'Download a copy', body: html`<form class="form wk-pad" id="wk-ex"><p class="small muted">A spreadsheet of your profile, goals, areas to improve and leave.</p><label class="check"><input type="checkbox" name="all"> Include my reviews and sick leave</label><div class="btns"><button class="btn secondary">Download my data</button></div></form>` }) : ''}</div></div>`);
   closeInfos(el);
 
   $('#wk-g-month', el).addEventListener('change', (e) => { goalMonth = e.target.value; again(); });
