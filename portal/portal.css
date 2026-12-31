@@ -2163,6 +2163,8 @@ button.wk-big:hover, .wk-rowfig:hover .wk-rf-n b { text-decoration: underline; t
 .wk-sug h3 { font-size: 16px; }
 .wk-sug .wk-tags { justify-content: flex-start; }
 .wk-sug blockquote, .wk-quote { margin: 0; padding: 2px 0 2px 14px; border-left: 3px solid var(--card-line); overflow-wrap: anywhere; }
+.wk-how { margin: 0; padding-left: 22px; list-style: decimal; }
+.wk-how li { display: list-item; padding: 2px 0; border: 0; }
 .wk-choices { display: grid; gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .wk-choices legend { margin-bottom: 10px; padding: 0; font-weight: 600; }
 .wk-choices .check, #wk-on .check { align-items: flex-start; }
