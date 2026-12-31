@@ -102,7 +102,7 @@ export async function openTask(w, id, changed) {
       ${edit ? html`<div class="seg wk-status" role="group" aria-label="Status">${Object.entries(STATUS).map(([k, v]) => html`<button type="button" class="seg-btn" data-status="${k}" aria-pressed="${String(k === t.status)}">${v}</button>`)}</div>` : ''}
       ${t.description ? html`<p class="prose">${t.description}</p>` : ''}
       <dl class="facts"><dt>For</dt><dd>${t.owner_id === w.me ? 'You' : w.name(t.owner_id)}</dd><dt>Assigned by</dt><dd>${t.assigned_by === w.me ? 'You' : w.name(t.assigned_by)}</dd>
-        <dt>Due</dt><dd>${t.due_date ? fmtDate(t.due_date) : 'No date'}</dd><dt>Came from</dt><dd>${SOURCE[t.source]}${t.source_note ? ` (${t.source_note})` : ''}</dd></dl>
+        <dt>Due</dt><dd>${t.due_date ? fmtDate(t.due_date) : 'No date'}</dd><dt>Came from</dt><dd>${SOURCE[t.source]}${t.source_note ? ` (${t.source_note})` : ''}${t.source_link ? html` <a href="${t.source_link}" target="_blank" rel="noopener noreferrer">Open the original</a>` : ''}</dd></dl>
       ${edit ? html`<details class="p-det"><summary><strong class="pl-main">Edit</strong></summary><form class="form" id="wk-edit">${taskFields(w, t)}
         ${t.private ? html`<label class="check"><input type="checkbox" name="private" checked> Private: only I can see it</label>` : ''}
         <div class="btns"><button class="btn">Save</button>${t.private ? html`<button type="button" class="btn danger" id="wk-del">Delete</button>` : ''}</div></form></details>` : ''}
