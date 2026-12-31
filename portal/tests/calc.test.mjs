@@ -88,7 +88,7 @@ test('uploads: refused types, sizes and buckets', () => {
 });
 
 test('every upload rule matches a bucket the database knows', () => {
-  assert.deepEqual(Object.keys(UPLOAD_RULES).sort(), ['agreements', 'dbs', 'documents', 'lead-workspace', 'library']);
+  assert.deepEqual(Object.keys(UPLOAD_RULES).sort(), ['agreements', 'dbs', 'documents', 'lead-workspace', 'library', 'work']);
 });
 
 test('agreements: templates merge, and unfilled fields stay marked', () => {

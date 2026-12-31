@@ -142,3 +142,10 @@ test('staff act for Grow4mation itself, never another organisation wrongly put o
   assert.equal(teamOrg([wrong, { id: 'p', name: 'P', relationship: 'delivery_partner' }, us]).id, 'g');
   assert.equal(teamOrg([{ ...us, removed_at: '2026-12-01' }]), null);
 });
+
+test('someone who is only in Work goes straight to it', () => {
+  assert.equal(landing({}, [], true), '#/work');
+  assert.equal(landing({}, [], false), null);
+  assert.equal(landing({}, [{ consortium_id: 'c1', role: 'partner_manager' }], true), '#/c/c1');
+  assert.equal(landing({ is_platform_admin: true }, [], true), null);
+});

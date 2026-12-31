@@ -18,15 +18,23 @@ test('the Admin page builds /portal/?admin_invite=<token> links', () => {
 test('the portal reads ?admin_invite= and keeps it apart from project invitations', () => {
   assert.match(app, /startParams\.get\('admin_invite'\)/);
   assert.match(app, /kind: inviteKindFromUrl/);
-  assert.match(app, /pendingKind\(\) === 'admin' \? adminInviteView : inviteView/);
+  assert.match(app, /pendingKind\(\) === 'project' \? inviteView : staffInviteView/);
 });
 
-test('a staff admin invitation is read and accepted with its own functions, never as a project invitation', () => {
-  assert.match(app, /db\.rpc\('admin_invitation_info'/);
-  assert.match(app, /db\.rpc\('accept_admin_invitation'/);
-  assert.match(app, /action: 'accept_admin_new'/);
-  const acceptBlock = app.slice(app.indexOf("pendingKind() === 'admin') {"), app.indexOf("} else if (pendingInvite())"));
-  assert.doesNotMatch(acceptBlock, /accept_invitation'/);
+test('staff admin and Work invitations each use their own functions, never the project ones', () => {
+  const kinds = app.slice(app.indexOf('const STAFF_INVITE = {'), app.indexOf('async function staffInviteView'));
+  const admin = kinds.slice(0, kinds.indexOf('  work: {')), work = kinds.slice(kinds.indexOf('  work: {'));
+  for (const k of ["info: 'admin_invitation_info'", "accept: 'accept_admin_invitation'", "call: 'accept_admin_new'"]) assert.ok(admin.includes(k), k);
+  for (const k of ["info: 'work_invitation_info'", "accept: 'accept_work_invitation'", "call: 'accept_work_new'"]) assert.ok(work.includes(k), k);
+  assert.doesNotMatch(work, /admin_invitation|accept_admin/);
+  const start = app.indexOf("if (pendingInvite() && pendingKind() !== 'project') {");
+  assert.ok(start > 0);
+  assert.doesNotMatch(app.slice(start, app.indexOf('} else if (pendingInvite())', start)), /'accept_invitation'/);
+});
+
+test('Work\'s page builds the ?work_invite= link the portal reads', () => {
+  assert.match(read('views/work-settings.js'), /\/portal\/\?work_invite=\$\{encodeURIComponent\(token\)\}/);
+  assert.match(app, /startParams\.get\('work_invite'\)/);
 });
 
 test('the Staff admins section only uses the owner functions', () => {

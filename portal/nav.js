@@ -195,8 +195,9 @@ export const teamOrg = (orgs) => { const t = orgs.filter((o) => o.relationship =
   return t.find((o) => /^grow4mation$/i.test((o.name || '').trim())) || t[0] || null; };
 
 // Where someone lands: anyone else with exactly one workspace goes straight in.
-export function landing(profile, memberships) {
+export function landing(profile, memberships, work = false) {
   if (isConvenor(profile, memberships) || (memberships || []).some((m) => m.role === 'lead')) return null;
   const ids = [...new Set((memberships || []).map((m) => m.consortium_id))];
-  return ids.length === 1 ? `#/c/${ids[0]}` : null;
+  // Staff who are only in Work go straight to their day.
+  return ids.length === 1 ? `#/c/${ids[0]}` : !ids.length && work ? '#/work' : null;
 }

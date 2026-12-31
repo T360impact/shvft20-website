@@ -18,6 +18,7 @@ import organisations from './views/organisations.js';
 import shared from './views/shared.js';
 import admin from './views/admin.js';
 import fga from './views/fga.js';
+import work from './views/work.js';
 import bid from './views/bid.js';
 import library from './views/library.js';
 import targets from './views/targets.js';
@@ -43,21 +44,21 @@ const app = $('#app');
 // what kind of link this was before it clears it.
 const startHash = location.hash;
 // An invitation link (?invite=... to a project, ?admin_invite=... to be a
-// staff admin) is kept until it has been accepted, so it survives signing in
+// staff admin, ?work_invite=... to Work) is kept until it has been accepted, so it survives signing in
 // or setting up an account.
 const INVITE_KEY = 'portal-invite';
 const startParams = new URLSearchParams(location.search);
-const inviteFromUrl = startParams.get('admin_invite') || startParams.get('invite');
-const inviteKindFromUrl = startParams.get('admin_invite') ? 'admin' : 'project';
+const inviteFromUrl = startParams.get('admin_invite') || startParams.get('work_invite') || startParams.get('invite');
+const inviteKindFromUrl = startParams.get('admin_invite') ? 'admin' : startParams.get('work_invite') ? 'work' : 'project';
 if (inviteFromUrl) { try { localStorage.setItem(INVITE_KEY, JSON.stringify({ token: inviteFromUrl, at: Date.now(), kind: inviteKindFromUrl })); } catch { /* the URL still has it */ } }
 const pendingInvite = () => { try { const v = JSON.parse(localStorage.getItem(INVITE_KEY) || 'null'); return v && Date.now() - v.at < 864e5 * 14 ? v.token : null; } catch { return inviteFromUrl; } };
-const pendingKind = () => { try { return JSON.parse(localStorage.getItem(INVITE_KEY) || 'null')?.kind === 'admin' ? 'admin' : 'project'; } catch { return inviteKindFromUrl; } };
+const pendingKind = () => { try { const k = JSON.parse(localStorage.getItem(INVITE_KEY) || 'null')?.kind; return ['admin', 'work'].includes(k) ? k : 'project'; } catch { return inviteKindFromUrl; } };
 const clearInvite = () => { try { localStorage.removeItem(INVITE_KEY); } catch { /* nothing kept */ } };
 // A sign-up link from an invitation can arrive as a magic link; it still needs a password.
 const linkType = /[#&]type=(invite|recovery)/.exec(startHash)?.[1] || (/[#&]type=magiclink/.test(startHash) && pendingInvite() ? 'invite' : null);
 const linkError = /[#&]error_description=([^&]+)/.exec(startHash)?.[1];
 
-const state = { user: null, profile: null, memberships: [], projects: [], ctx: null, ready: false, unread: 0, prefs: null };
+const state = { user: null, profile: null, memberships: [], projects: [], ctx: null, ready: false, unread: 0, prefs: null, work: false };
 
 // Light unless the person has chosen dark in Account; the device setting is ignored.
 const applyTheme = (t) => { document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light'; };
@@ -145,24 +146,31 @@ async function inviteView(token) {
   }));
 }
 
-// A staff admin invitation link, before signing in.
-async function adminInviteView(token) {
-  const { data: inv } = await db.rpc('admin_invitation_info', { p_token: token });
+// A staff admin or Work invitation link, before signing in.
+const STAFF_INVITE = {
+  admin: { info: 'admin_invitation_info', accept: 'accept_admin_invitation', call: 'accept_admin_new', ask: 'a Grow4mation owner', to: '#/admin', welcome: 'You\'re now a Grow4mation staff admin. Welcome.', name: 'the staff admin invitation',
+    what: html`to be a <strong>staff admin</strong> on the Grow4mation Consortium Portal. You'll be able to work in every project, build bids and consortia, and use Funding gap.` },
+  work: { info: 'work_invitation_info', accept: 'accept_work_invitation', call: 'accept_work_new', ask: 'your manager', to: '#/work', welcome: 'Welcome to Work.', name: 'the invitation to Work',
+    what: html`to <strong>Work</strong>, where the Grow4mation team keeps its tasks.` },
+};
+async function staffInviteView(token) {
+  const k = STAFF_INVITE[pendingKind()];
+  const { data: inv } = await db.rpc(k.info, { p_token: token });
   const done = (msg) => { clearInvite(); history.replaceState(null, '', '/portal/'); signInView(msg); };
-  if (!inv) return done('This invitation link has stopped working. If you were sent more than one invitation email, open the newest one and use the link in that. If that doesn\'t work, ask a Grow4mation owner for a new one.');
-  if (inv.status !== 'pending') return done(inv.status === 'expired' ? 'That invitation has expired. Ask a Grow4mation owner to resend it.'
-    : inv.status === 'accepted' ? 'That invitation has been accepted. Sign in to continue.' : 'That invitation was cancelled. Ask a Grow4mation owner for a new one.');
+  const Ask = k.ask.charAt(0).toUpperCase() + k.ask.slice(1);
+  if (!inv) return done(`This invitation link has stopped working. If you were sent more than one invitation email, open the newest one and use the link in that. If that doesn't work, ask ${k.ask} for a new one.`);
+  if (inv.status !== 'pending') return done(inv.status === 'expired' ? `That invitation has expired. Ask ${k.ask} to resend it.`
+    : inv.status === 'accepted' ? 'That invitation has been accepted. Sign in to continue.' : `That invitation was cancelled. Ask ${k.ask} for a new one.`);
   authCard(html`
-    <div><h1>You're invited</h1><p class="muted small" style="margin-top:6px">${inv.invited_by || 'A Grow4mation owner'} has invited ${inv.full_name} to be a
-      <strong>staff admin</strong> on the Grow4mation Consortium Portal. You'll be able to work in every project, build bids and consortia, and use Funding gap.</p></div>
+    <div><h1>You're invited</h1><p class="muted small" style="margin-top:6px">${inv.invited_by || Ask} has invited ${inv.full_name} ${k.what}</p></div>
     ${inv.message ? html`<blockquote class="src-quote">${inv.message}</blockquote>` : ''}
     <p class="small muted">For ${inv.email_hint}. The link works until ${new Date(inv.expires_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.
       You'll set up two-step sign-in with an authenticator app after accepting.</p>
     ${inv.has_account ? html`<button class="btn" id="inv-signin">Sign in to accept</button>`
       : html`<button class="btn" id="inv-new">Accept and set up your account</button><button class="linkbtn small" id="inv-signin" type="button">I already have an account</button>`}`);
-  $('#inv-signin').addEventListener('click', () => signInView(`Sign in as ${inv.email_hint} to accept the staff admin invitation.`));
+  $('#inv-signin').addEventListener('click', () => signInView(`Sign in as ${inv.email_hint} to accept ${k.name}.`));
   $('#inv-new')?.addEventListener('click', (e) => act(e.currentTarget, async () => {
-    const res = await adminCall({ action: 'accept_admin_new', token });
+    const res = await adminCall({ action: k.call, token });
     location.href = res.link;
   }));
 }
@@ -244,7 +252,7 @@ async function mfaView() {
     const enrolled = must(await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: `Portal ${new Date().toISOString().slice(0, 10)}` }));
     authCard(html`
       <div><h1>Set up two-step sign-in</h1>
-      <p class="muted small" style="margin-top:6px">You can see safeguarding, DBS and financial details, so the portal needs a second check when you sign in. Scan this with an authenticator app such as Microsoft Authenticator or Google Authenticator, then enter the code it shows.</p></div>
+      <p class="muted small" style="margin-top:6px">The portal holds sensitive details, so it needs a second check when you sign in. Scan this with an authenticator app such as Microsoft Authenticator or Google Authenticator, then enter the code it shows.</p></div>
       <div class="qr"><img src="${enrolled.totp.qr_code}" alt="QR code for your authenticator app"></div>
       <details><summary class="small">Can't scan it?</summary><p class="small muted" style="margin:8px 0 4px">Enter this key in the app instead:</p><code class="secret">${enrolled.totp.secret}</code></details>
       <form class="form" id="mfa">
@@ -266,7 +274,7 @@ async function mfaView() {
 
 async function signOut() {
   applyTheme('light');
-  Object.assign(state, { user: null, profile: null, memberships: [], projects: [], ctx: null, ready: false });
+  Object.assign(state, { user: null, profile: null, memberships: [], projects: [], ctx: null, ready: false, work: false });
   await db.auth.signOut();
   history.replaceState(null, '', '/portal/');
   signInView();
@@ -276,14 +284,15 @@ async function signOut() {
 
 async function boot(skipLink = false) {
   const { data: { session } } = await db.auth.getSession();
-  if (!session) return pendingInvite() && !linkError ? (pendingKind() === 'admin' ? adminInviteView : inviteView)(pendingInvite()) : signInView(linkError ? decodeURIComponent(linkError.replace(/\+/g, ' ')) : null);
+  if (!session) return pendingInvite() && !linkError ? (pendingKind() === 'project' ? inviteView : staffInviteView)(pendingInvite()) : signInView(linkError ? decodeURIComponent(linkError.replace(/\+/g, ' ')) : null);
   if (!skipLink && linkType) return setPasswordView(linkType);
   // Signed in with an invitation waiting: accept it as this person.
-  if (pendingInvite() && pendingKind() === 'admin') {
-    const { error } = await db.rpc('accept_admin_invitation', { p_token: pendingInvite() });
+  if (pendingInvite() && pendingKind() !== 'project') {
+    const k = STAFF_INVITE[pendingKind()];
+    const { error } = await db.rpc(k.accept, { p_token: pendingInvite() });
     clearInvite();
-    history.replaceState(null, '', `/portal/${error ? location.hash : '#/admin'}`);
-    if (error) toast(errorText(error), 'bad'); else toast('You\'re now a Grow4mation staff admin. Welcome.');
+    history.replaceState(null, '', `/portal/${error ? location.hash : k.to}`);
+    if (error) toast(errorText(error), 'bad'); else toast(k.welcome);
   } else if (pendingInvite()) {
     const { data: acc, error } = await db.rpc('accept_invitation', { p_token: pendingInvite() });
     clearInvite();
@@ -311,6 +320,8 @@ async function boot(skipLink = false) {
   state.memberships = must(await db.from('memberships')
     .select('id, role, onboarding, consortium_id, organisation_id, consortia(name, stage, bid_deadline), organisations(name)')
     .eq('user_id', session.user.id).eq('active', true));
+  // Anyone added to Work. (No table yet means the database hasn't got Work: no link.)
+  state.work = !!(await db.from('work_people').select('role').eq('user_id', session.user.id).eq('active', true).maybeSingle()).data;
   await loadProjects();
   state.ready = true;
   if (!location.hash.startsWith('#/')) location.hash = '#/';
@@ -390,6 +401,7 @@ function topShell(active) {
       <header class="platform-bar">
         <a class="wordmark" href="#/"><span class="wm-name">GROW<span class="two">4</span>MATION</span><small>Portal</small></a>
         <div class="platform-bar-right">
+          ${state.work ? html`<a class="bar-link" href="#/work" ${raw(active === 'work' ? 'aria-current="page"' : '')}>${raw(icon('requirements', 18))}Work</a>` : ''}
           <button type="button" class="icon-btn" data-notifs aria-label="Notifications">${notifIcon(state.unread)}</button>
           <details class="account-menu"><summary aria-label="Account menu"><span class="avatar">${(state.profile.full_name || state.user.email || '?').slice(0, 1).toUpperCase()}</span></summary>
             <div class="account-pop"><p class="small"><strong>${state.profile.full_name || ''}</strong><br><span class="muted">${state.user.email}</span></p>
@@ -422,7 +434,7 @@ function shell(ctx, active) {
   const mine = [...new Map([...state.memberships, ...state.projects].map((m) => [m.consortium_id, m])).values()];
   const switcher = mine.length > 1 || !mine.some((m) => m.consortium_id === c.id) ? html`<label class="ws-switch"><span class="sr-only">Switch workspace</span>
     <select id="ws-switch">${[...(mine.some((m) => m.consortium_id === c.id) ? [] : [{ consortium_id: c.id, consortia: { name: c.name } }]), ...mine].map((m) => html`<option value="${m.consortium_id}" ${m.consortium_id === c.id ? 'selected' : ''}>${m.consortia?.name}</option>`)}</select></label>` : '';
-  const extras = html`<button type="button" data-notifs>${notifIcon(state.unread)}</button>
+  const extras = html`${state.work ? html`<a href="#/work">${raw(icon('requirements', 20))}<span>Work</span></a>` : ''}<button type="button" data-notifs>${notifIcon(state.unread)}</button>
     ${isConvenor() ? html`<a href="#/library">${raw(icon('library', 20))}<span>Library</span></a>` : ''}
     ${state.profile.is_platform_admin ? html`<a href="#/fga">${raw(icon('finance', 20))}<span>Funding gap</span></a><a href="#/admin">${raw(icon('admin', 20))}<span>Admin</span></a>` : ''}
     <a href="#/account">${raw(icon('people', 20))}<span>Account</span></a>`;
@@ -528,7 +540,7 @@ async function account() {
       <div class="panel"><h2>Email notifications</h2>
         <form class="form" id="np"><fieldset><legend>Send me portal notices by email</legend><div class="checks">
           ${[['immediate', 'As they happen'], ['daily', 'A daily digest at 7am'], ['weekly', 'A weekly digest on Mondays'], ['off', 'Never (portal only)']].map(([v, t]) => html`<label class="check"><input type="radio" name="mode" value="${v}" ${(state.prefs?.email_mode || 'immediate') === v ? 'checked' : ''}> ${t}</label>`)}</div></fieldset>
-          <p class="small muted">Returns due or sent back, payments, actions and risks assigned to you, documents expiring, and reminders from the consortium lead.</p></form></div>
+          <p class="small muted">${state.work ? 'Tasks assigned to you, due soon or late, and comments on them. ' : ''}Returns due or sent back, payments, actions and risks assigned to you, documents expiring, and reminders from the consortium lead.</p></form></div>
       <div class="panel" id="my-dbs"><p class="loading">Loading…</p></div>
       <div class="panel"><h2>Your name</h2>
         <form class="form" id="nm">
@@ -571,7 +583,7 @@ async function route() {
   try {
     if (!parts.length) {
       // Anyone but a lead or Grow4mation staff, with one workspace, goes straight in.
-      const to = landing(state.profile, state.memberships);
+      const to = landing(state.profile, state.memberships, state.work);
       if (to) { location.replace(to); return; }
       return await home();
     }
@@ -579,6 +591,7 @@ async function route() {
     if (parts[0] === 'new' && isConvenor()) return await wizard(topShell('new'), state, parts.slice(1), created);
     if (parts[0] === 'admin' && state.profile.is_platform_admin) return await admin(topShell('admin'), state.profile);
     if (parts[0] === 'fga' && state.profile.is_platform_admin) return await fga(topShell('fga'), parts.slice(1));
+    if (parts[0] === 'work') return await work(topShell('work'), parts.slice(1));
     if (parts[0] === 'library' && isConvenor()) return await library(topShell('library'), parts.slice(1));
     if (parts[0] === 'c' && parts[1]) {
       const ctx = await loadCtx(parts[1]);
@@ -603,7 +616,7 @@ watchVersion();
 // Signed out elsewhere (another tab, or the session expired).
 db.auth.onAuthStateChange((event) => {
   if (event === 'SIGNED_OUT' && state.ready) {
-    Object.assign(state, { user: null, profile: null, memberships: [], projects: [], ctx: null, ready: false });
+    Object.assign(state, { user: null, profile: null, memberships: [], projects: [], ctx: null, ready: false, work: false });
     signInView();
   }
 });

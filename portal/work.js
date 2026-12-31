@@ -1,0 +1,223 @@
+// Work's rules that need no page or database: dates in UK time, how tasks
+// are grouped, and reading tasks out of a spreadsheet. Tested in
+// tests/work.test.mjs.
+
+/** @typedef {{ id: string, ref: number, title: string, description?: string | null, owner_id: string | null, assigned_by: string | null, project_id: string | null, priority: string, due_date: string | null, status: string, blocked_reason?: string | null, private: boolean, source: string, source_note?: string | null, created_at: string, completed_at: string | null }} Task */
+
+export const STATUS = { todo: 'To do', in_progress: 'In progress', blocked: 'Blocked', done: 'Done', cancelled: 'Cancelled' };
+export const PRIORITY = { urgent: 'Urgent', high: 'High', normal: 'Normal', low: 'Low' };
+export const SOURCE = { manual: 'Added by hand', email: 'From an email', meeting: 'From a meeting', routine: 'Daily routine', import: 'Imported' };
+export const OPEN = ['todo', 'in_progress', 'blocked'];
+export const isOpen = (t) => OPEN.includes(t.status);
+const RANK = { urgent: 0, high: 1, normal: 2, low: 3 };
+
+/** Today's date in the UK, as YYYY-MM-DD. @param {Date} [now] */
+export const ukToday = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+/** @param {string} d @param {number} n */
+export const addDays = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+/** Monday is 1. @param {string} d */
+export const weekday = (d) => new Date(`${d}T12:00:00Z`).getUTCDay() || 7;
+
+/** Soonest first, then the most important, then the oldest. @param {Task} a @param {Task} b */
+export const byDue = (a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999') || RANK[a.priority] - RANK[b.priority] || a.ref - b.ref;
+
+/** "Overdue by 3 days", "Today", "Tomorrow", "Fri 8 Jan". @param {string | null} d @param {string} today */
+export function dueText(d, today) {
+  if (!d) return { text: '', tone: 'grey' };
+  const n = Math.round((Date.parse(`${d}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 864e5);
+  if (n < 0) return { text: `${-n} day${n === -1 ? '' : 's'} late`, tone: 'red' };
+  if (n === 0) return { text: 'Today', tone: 'amber' };
+  if (n === 1) return { text: 'Tomorrow', tone: 'blue' };
+  const dt = new Date(`${d}T12:00:00Z`);
+  const opts = /** @type {Intl.DateTimeFormatOptions} */ ({ weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC', ...(d.slice(0, 4) !== today.slice(0, 4) && n > 60 ? { year: 'numeric' } : {}) });
+  return { text: new Intl.DateTimeFormat('en-GB', opts).format(dt).replace(',', ''), tone: n <= 7 ? 'blue' : 'grey' };
+}
+
+/** Open tasks by when they're due. @param {Task[]} tasks @param {string} today */
+export function groupByDue(tasks, today) {
+  const week = addDays(today, 7);
+  const g = { overdue: [], today: [], soon: [], later: [], none: [] };
+  for (const t of tasks.filter(isOpen).sort(byDue)) {
+    const d = t.due_date;
+    (!d ? g.none : d < today ? g.overdue : d === today ? g.today : d <= week ? g.soon : g.later).push(t);
+  }
+  return g;
+}
+
+/** One person's workload at a glance. @param {Task[]} tasks @param {string} who @param {string} today */
+export function workload(tasks, who, today) {
+  const mine = tasks.filter((t) => t.owner_id === who && !t.private);
+  const open = mine.filter(isOpen);
+  const since = addDays(today, -7);
+  return { open: open.length, overdue: open.filter((t) => t.due_date && t.due_date < today).length, blocked: open.filter((t) => t.status === 'blocked').length,
+    week: open.filter((t) => t.due_date && t.due_date >= today && t.due_date <= addDays(today, 7)).length,
+    now: open.filter((t) => t.status === 'in_progress').sort(byDue), done: mine.filter((t) => t.completed_at && ukToday(new Date(t.completed_at)) > since).length };
+}
+
+/** The weeks (Monday to Sunday) that cover a month. @param {string} month YYYY-MM */
+export function monthGrid(month) {
+  const first = `${month}-01`;
+  let d = addDays(first, 1 - weekday(first));
+  const weeks = [];
+  do { weeks.push(Array.from({ length: 7 }, (_, i) => addDays(d, i))); d = addDays(d, 7); } while (d.slice(0, 7) === month);
+  return weeks;
+}
+/** @param {string} month @param {number} n */
+export const addMonths = (month, n) => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1, 12)).toISOString().slice(0, 7); };
+
+/** Working minutes in words, by an 8-hour or other working day. @param {number | null | undefined} mins @param {number} [day] minutes in this person's day */
+export function workingTime(mins, day = 480) {
+  if (mins == null) return '';
+  if (mins < 60) return `${mins} min`;
+  if (mins < day) { const h = Math.floor(mins / 60), m = mins % 60; return `${h} hr${h === 1 ? '' : 's'}${m ? ` ${m} min` : ''}`; }
+  const days = Math.round((mins / day) * 10) / 10;
+  return `${days} working day${days === 1 ? '' : 's'}`;
+}
+
+// ------------------------------------------------------ reading a spreadsheet
+
+/** What each column can be, with the headings that usually mean it. */
+export const COLUMNS = {
+  title: ['Task', ['task', 'title', 'taskname', 'tasktitle', 'action', 'actionpoint', 'actionitem', 'whatneedsdoing', 'todo', 'item', 'subject', 'activity']],
+  owner: ['Who it\'s for', ['owner', 'assignedto', 'assignee', 'who', 'person', 'responsible', 'lead', 'staff', 'name', 'taskowner', 'staffmember']],
+  due: ['Due date', ['due', 'duedate', 'deadline', 'by', 'bywhen', 'when', 'targetdate', 'enddate', 'finishdate', 'completeby', 'datedue', 'dateby']],
+  status: ['Status', ['status', 'progress', 'state', 'rag', 'stage', 'done', 'completed', 'complete']],
+  priority: ['Priority', ['priority', 'importance', 'urgency']],
+  project: ['Project', ['project', 'programme', 'workstream', 'plan', 'bucketname', 'list', 'listname', 'area', 'client']],
+  description: ['Notes', ['notes', 'note', 'description', 'details', 'detail', 'comments', 'comment', 'update']],
+};
+const squash = (s) => String(s ?? '').toLowerCase().replace(/[^a-z]/g, '');
+const STATUS_WORDS = {
+  todo: ['todo', 'notstarted', 'open', 'new', 'outstanding', 'pending', 'no', 'n', 'false'],
+  in_progress: ['inprogress', 'started', 'ongoing', 'underway', 'doing', 'wip', 'active', 'workinprogress'],
+  blocked: ['blocked', 'onhold', 'stuck', 'waiting', 'paused', 'waitingonothers', 'delayed'],
+  done: ['done', 'complete', 'completed', 'finished', 'closed', 'yes', 'y', 'true'],
+  cancelled: ['cancelled', 'canceled', 'dropped', 'notneeded', 'na', 'deferred'],
+};
+const PRIORITY_WORDS = { urgent: ['urgent', 'critical', 'asap', 'veryhigh'], high: ['high', 'h', 'important'], normal: ['normal', 'medium', 'med', 'm', 'standard'], low: ['low', 'l'] };
+const lookup = (map, v) => Object.keys(map).find((k) => map[k].includes(squash(v))) || null;
+
+/**
+ * A sheet's cells as text, with dates as YYYY-MM-DD whatever format or time
+ * zone they were typed in.
+ * @param {any} X SheetJS @param {ArrayBuffer | Uint8Array} buf @param {boolean} csv
+ * @returns {Array<{ name: string, rows: string[][] }>}
+ */
+export function readSheets(X, buf, csv) {
+  // A CSV's cells are kept exactly as written: SheetJS would read 03/04 as an
+  // American date. Excel in the UK saves CSVs as UTF-8 or as Windows-1252.
+  const text = () => { try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return new TextDecoder('windows-1252').decode(buf); } };
+  const wb = csv ? X.read(text(), { type: 'string', raw: true }) : X.read(buf, { cellNF: true });
+  const date1904 = !!wb.Workbook?.WBProps?.date1904;
+  return wb.SheetNames.map((name) => {
+    const ws = wb.Sheets[name];
+    if (!ws['!ref']) return { name, rows: [] };
+    const area = X.utils.decode_range(ws['!ref']);
+    const rows = [];
+    for (let r = area.s.r; r <= Math.min(area.e.r, area.s.r + 5000); r++) {
+      const row = [];
+      for (let c = area.s.c; c <= Math.min(area.e.c, area.s.c + 60); c++) {
+        const cell = ws[X.utils.encode_cell({ r, c })];
+        if (cell?.t === 'n' && cell.z && X.SSF.is_date(cell.z)) {
+          const p = X.SSF.parse_date_code(cell.v, { date1904 });
+          row.push(p && p.y > 1901 ? `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}` : '');
+        } else row.push(cell == null || cell.t === 'e' ? '' : cell.t === 'b' ? (cell.v ? 'Yes' : 'No') : String(cell.t === 'n' ? cell.w ?? cell.v : cell.v ?? '').trim());
+      }
+      rows.push(row);
+    }
+    while (rows.length && !rows[rows.length - 1].some(Boolean)) rows.pop();
+    return { name, rows };
+  }).filter((s) => s.rows.length);
+}
+
+/** Where the headings are, and which column is which. @param {string[][]} rows */
+export function guessColumns(rows) {
+  const guess = (row) => {
+    /** @type {Record<string, number>} */
+    const map = {};
+    // An exact heading first, then one that contains it ("Task owner" is an owner, not a task).
+    for (const [key, [, words]] of Object.entries(COLUMNS)) {
+      const i = row.findIndex((h, j) => words.includes(squash(h)) && !Object.values(map).includes(j));
+      if (i >= 0) map[key] = i;
+    }
+    for (const key of ['due', 'owner', 'priority', 'status', 'project', 'description', 'title']) {
+      if (key in map) continue;
+      const words = /** @type {string[]} */ (COLUMNS[key][1]).filter((w) => w.length > 3);
+      const i = row.findIndex((h, j) => !Object.values(map).includes(j) && words.some((w) => squash(h).includes(w)));
+      if (i >= 0) map[key] = i;
+    }
+    return map;
+  };
+  let best = { header: rows.findIndex((r) => r.some(Boolean)), map: /** @type {Record<string, number>} */ ({}) };
+  rows.slice(0, 15).forEach((r, i) => { const map = guess(r); if (r.filter(Boolean).length > 1 && Object.keys(map).length > Object.keys(best.map).length) best = { header: i, map }; });
+  if (!Object.keys(best.map).length && best.header >= 0) best.map = guess(rows[best.header]);
+  return best;
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** A date as typed, day first as in the UK. null if it can't be read for certain. @param {string} v @param {string} today */
+export function readDate(v, today) {
+  const s = String(v || '').trim().toLowerCase().replace(/^(mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+/, '').replace(/(\d)(st|nd|rd|th)\b/, '$1');
+  const make = (y, m, d) => {
+    const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const t = Date.parse(`${iso}T12:00:00Z`);
+    return y >= 2000 && y <= 2100 && !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === iso ? iso : null;
+  };
+  const year = (y) => (y == null ? Number(today.slice(0, 4)) : Number(y) < 100 ? 2000 + Number(y) : Number(y));
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[t ].*)?$/.exec(s);
+  if (m) return make(Number(m[1]), Number(m[2]), Number(m[3]));
+  m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:\s+\d{1,2}:.*)?$/.exec(s);
+  if (m) return make(year(m[3]), Number(m[2]), Number(m[1]));
+  m = /^(\d{1,2})[\s-]+([a-z]{3,9})\.?,?(?:[\s-]+(\d{4}|\d{2}))?$/.exec(s);
+  if (m && MONTHS.includes(m[2].slice(0, 3))) return make(year(m[3]), MONTHS.indexOf(m[2].slice(0, 3)) + 1, Number(m[1]));
+  return null;
+}
+
+/** Who a name in the sheet is: a full name, an email, or a first name only one person has. @param {string} v @param {Array<{ id: string, name: string, email?: string }>} people */
+export function matchPerson(v, people) {
+  const s = String(v || '').trim().toLowerCase();
+  if (!s) return null;
+  const full = people.filter((p) => p.name.trim().toLowerCase() === s || (p.email && p.email.toLowerCase() === s));
+  if (full.length === 1) return full[0].id;
+  const first = people.filter((p) => p.name.trim().toLowerCase().split(/\s+/)[0] === s);
+  return !full.length && first.length === 1 ? first[0].id : null;
+}
+
+/**
+ * Turn the sheet's rows into tasks to check. Nothing is guessed: whatever
+ * can't be read is said, and rows with no person or title can't be imported.
+ * @param {string[][]} rows @param {number} header @param {Record<string, number>} map
+ * @param {{ who: Record<string, string>, projects: Array<{ id: string, name: string }>, tasks: Task[], today: string }} o who: the person chosen for each name in the sheet, lower case ('' for rows with no name)
+ */
+export function toTasks(rows, header, map, o) {
+  const seen = new Set(o.tasks.filter((t) => !t.private).map((t) => `${t.owner_id}|${t.title.trim().toLowerCase()}|${t.due_date || ''}`));
+  const cell = (r, k) => (map[k] == null ? '' : r[map[k]] || '');
+  return rows.slice(header + 1).map((r, i) => ({ r, line: header + i + 2 })).filter(({ r }) => r.some(Boolean)).map(({ r, line }) => {
+    const notes = [];
+    const problems = [];
+    let title = cell(r, 'title').replace(/\s+/g, ' ');
+    let description = cell(r, 'description');
+    if (!title) problems.push('No task title');
+    if (title.length > 200) { description = [title, description].filter(Boolean).join('\n\n'); title = `${title.slice(0, 197)}…`; notes.push('Long title moved to the notes'); }
+    if (description.length > 8000) { description = description.slice(0, 8000); notes.push('Notes cut to 8,000 characters'); }
+    const name = cell(r, 'owner');
+    const owner_id = o.who[name.toLowerCase()] || null;
+    if (!owner_id) problems.push(name ? `Choose who ${name} is` : 'Nobody named');
+    const dueRaw = cell(r, 'due');
+    const due_date = readDate(dueRaw, o.today);
+    if (dueRaw && !due_date) notes.push(`Date not understood: ${dueRaw}`);
+    const statusRaw = cell(r, 'status');
+    const status = lookup(STATUS_WORDS, statusRaw) || (/^100\s*%$/.test(statusRaw) ? 'done' : /^0\s*%$/.test(statusRaw) ? 'todo' : /^\d{1,2}\s*%$/.test(statusRaw) ? 'in_progress' : 'todo');
+    if (statusRaw && !lookup(STATUS_WORDS, statusRaw) && !/^\d+\s*%$/.test(statusRaw)) notes.push(`Status not recognised, so To do: ${statusRaw}`);
+    const priRaw = cell(r, 'priority');
+    const priority = (/^p?1$/i.test(priRaw) ? 'high' : /^p?2$/i.test(priRaw) ? 'normal' : /^p?3$/i.test(priRaw) ? 'low' : lookup(PRIORITY_WORDS, priRaw)) || 'normal';
+    if (priRaw && !/^p?[123]$/i.test(priRaw) && !lookup(PRIORITY_WORDS, priRaw)) notes.push(`Priority not recognised, so Normal: ${priRaw}`);
+    const projRaw = cell(r, 'project');
+    const project_id = o.projects.find((p) => p.name.trim().toLowerCase() === projRaw.toLowerCase())?.id || null;
+    if (projRaw && !project_id) notes.push(`No project called ${projRaw}, so left without one`);
+    const key = `${owner_id}|${title.toLowerCase()}|${due_date || ''}`;
+    const repeat = !problems.length && seen.has(key);
+    if (!problems.length) seen.add(key);
+    return { line, title, description, owner_id, due_date, status, priority, project_id, problems, notes, repeat };
+  });
+}

@@ -1,0 +1,99 @@
+// Work's rules: dates, grouping, and reading spreadsheets. Run: node --test 'portal/tests/*.test.mjs'
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as X from '../vendor/xlsx-0.20.3.mjs';
+import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks } from '../work.js';
+
+const T = '2027-01-08'; // a Friday
+let ref = 0;
+const task = (o) => ({ id: `t${++ref}`, ref, title: `Task ${ref}`, owner_id: 'a', assigned_by: 'm', project_id: null, priority: 'normal', due_date: null, status: 'todo', private: false, source: 'manual', created_at: '', completed_at: null, ...o });
+
+test('today is the UK date, either side of midnight in summer', () => {
+  assert.equal(ukToday(new Date('2027-07-01T23:30:00Z')), '2027-07-02');
+  assert.equal(ukToday(new Date('2027-01-01T23:30:00Z')), '2027-01-01');
+  assert.equal(addDays('2027-03-27', 2), '2027-03-29');
+  assert.equal(weekday('2027-01-10'), 7);
+  assert.equal(addMonths('2027-12', 1), '2028-01');
+});
+
+test('due dates in words', () => {
+  assert.deepEqual(['2027-01-07', '2027-01-05', T, '2027-01-09', '2027-01-11'].map((d) => dueText(d, T).text), ['1 day late', '3 days late', 'Today', 'Tomorrow', 'Mon 11 Jan']);
+  assert.equal(dueText('2028-05-01', T).text, 'Mon 1 May 2028');
+  assert.equal(dueText(null, T).text, '');
+});
+
+test('open tasks by when they are due, most important first', () => {
+  const g = groupByDue([task({ due_date: T, priority: 'low' }), task({ due_date: T, priority: 'urgent', title: 'First' }), task({ due_date: '2027-01-01' }), task({ due_date: '2027-01-15' }),
+    task({ due_date: '2027-01-16' }), task({}), task({ due_date: '2027-01-01', status: 'done' }), task({ status: 'cancelled' })], T);
+  assert.deepEqual(Object.values(g).map((x) => x.length), [1, 2, 1, 1, 1]);
+  assert.equal(g.today[0].title, 'First');
+});
+
+test('workload leaves out private tasks and other people', () => {
+  const w = workload([task({ due_date: '2027-01-01' }), task({ status: 'blocked' }), task({ status: 'in_progress', due_date: '2027-01-12' }), task({ private: true }), task({ owner_id: 'b' }),
+    task({ status: 'done', completed_at: '2027-01-06T10:00:00Z' }), task({ status: 'done', completed_at: '2026-12-01T10:00:00Z' }), task({ status: 'done', completed_at: null, source: 'import' })], 'a', T);
+  assert.deepEqual([w.open, w.overdue, w.blocked, w.week, w.now.length, w.done], [3, 1, 1, 1, 1, 1]);
+});
+
+test('a month is laid out Monday to Sunday', () => {
+  const g = monthGrid('2027-02');
+  assert.equal(g.length, 4); assert.equal(g[0][0], '2027-02-01'); assert.equal(g[3][6], '2027-02-28');
+  const m = monthGrid('2027-05');
+  assert.equal(m[0][0], '2027-04-26'); assert.equal(m.length, 6); assert.equal(m[5][0], '2027-05-31');
+});
+
+test('working time in words, by the person\'s own day', () => {
+  assert.deepEqual([workingTime(0), workingTime(60), workingTime(135), workingTime(480), workingTime(1620), workingTime(480, 240), workingTime(null)],
+    ['0 min', '1 hr', '2 hrs 15 min', '1 working day', '3.4 working days', '2 working days', '']);
+});
+
+test('dates are read day first, and never guessed', () => {
+  assert.deepEqual(['03/04/2027', '3.4.27', '2027-04-03', '3 April 2027', 'Sat 3rd Apr', '03-Apr-27', '2027-04-03T00:00:00Z'].map((d) => readDate(d, T)), Array(7).fill('2027-04-03'));
+  assert.deepEqual(['31/02/2027', '04/13/2027', 'next week', 'ASAP', '', 'April', '1/1/1900'].map((d) => readDate(d, T)), Array(7).fill(null));
+});
+
+const PEOPLE = [{ id: 'a', name: 'Ann Lee' }, { id: 'b', name: 'Ben Ray' }, { id: 'b2', name: 'Ben Fox' }];
+test('a name matches only when there is one possible person', () => {
+  assert.equal(matchPerson('ann', PEOPLE), 'a');
+  assert.equal(matchPerson(' Ben Ray ', PEOPLE), 'b');
+  assert.equal(matchPerson('Ben', PEOPLE), null);
+  assert.equal(matchPerson('Anna', PEOPLE), null);
+});
+
+test('an Excel sheet: headings below a title, real dates, repeats and problems', () => {
+  const ws = X.utils.aoa_to_sheet([['Team tracker 2027'], [], ['Ref', 'Task', 'Assigned to', 'Deadline', 'Status', 'Priority', 'Project'],
+    [1, 'Call the venue', 'Ann', { t: 'n', v: 46395, z: 'dd/mm/yyyy' }, 'In progress', 'High', 'Website'], [2, 'Call the venue', 'Ann', { t: 'n', v: 46395, z: 'dd/mm/yyyy' }, '', '', ''],
+    [3, 'Order lunch', 'Ben', 'soon', 'Sort of', 'P1', 'Lunches'], [4, '', 'Ann', '', '', '', ''], [], [5, 'Old one', 'Ann Lee', '', 'Complete', '', '']]);
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Tasks');
+  const [s] = readSheets(X, X.write(wb, { type: 'array', bookType: 'xlsx' }), false);
+  const { header, map } = guessColumns(s.rows);
+  assert.equal(header, 2);
+  assert.deepEqual([map.title, map.owner, map.due, map.status, map.priority, map.project], [1, 2, 3, 4, 5, 6]);
+  const out = toTasks(s.rows, header, map, { who: { ann: 'a', 'ann lee': 'a' }, projects: [{ id: 'p', name: 'website' }], tasks: [], today: T });
+  assert.equal(out.length, 5);
+  assert.deepEqual([out[0].due_date, out[0].status, out[0].priority, out[0].project_id, out[0].line], ['2027-01-08', 'in_progress', 'high', 'p', 4]);
+  assert.equal(out[1].repeat, true);
+  assert.deepEqual(out[2].problems, ['Choose who Ben is']);
+  assert.equal(out[2].due_date, null); assert.equal(out[2].notes.length, 3); assert.equal(out[2].priority, 'high');
+  assert.deepEqual(out[3].problems, ['No task title']);
+  assert.equal(out[4].status, 'done');
+});
+
+test('a CSV keeps its dates day first and its accents', () => {
+  const [s] = readSheets(X, new TextEncoder().encode('Action,Who,By when\r\n"Write to Zoë, today",Ann,03/04/2027\r\n'), true);
+  const { header, map } = guessColumns(s.rows);
+  const [t] = toTasks(s.rows, header, map, { who: { ann: 'a' }, projects: [], tasks: [], today: T });
+  assert.deepEqual([t.title, t.due_date, t.owner_id, t.problems.length], ['Write to Zoë, today', '2027-04-03', 'a', 0]);
+});
+
+test('a CSV saved by Excel in the older Windows format is read too', () => {
+  const [s] = readSheets(X, Uint8Array.from('Task,Who\r\nCaf\xe9 booking \xa320,Ann', (c) => c.charCodeAt(0)), true);
+  assert.equal(s.rows[1][0], 'Café booking £20');
+});
+
+test('"Task owner" is a person, not the task; a task already in Work is a repeat', () => {
+  const { map } = guessColumns([['Task owner', 'Task name', 'Date due']]);
+  assert.deepEqual([map.owner, map.title, map.due], [0, 1, 2]);
+  const [t] = toTasks([['x'], ['Send the form']], 0, { title: 0 }, { who: { '': 'a' }, projects: [], tasks: [task({ title: 'send the form ' })], today: T });
+  assert.equal(t.repeat, true);
+});

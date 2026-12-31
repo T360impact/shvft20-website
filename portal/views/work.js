@@ -1,0 +1,245 @@
+// Work: Grow4mation's own tasks. Staff only.
+//   #/work            My day
+//   #/work/list       every task you can see, with filters
+//   #/work/board      by status, drag or tap to move
+//   #/work/calendar   by due date
+//   #/work/team       each person you manage
+//   #/work/import     from Excel or CSV
+//   #/work/settings   people and projects
+//   #/work/t/<id>     My day with one task open (links in emails)
+// Who sees which task is decided by the database (migration 20261231120000).
+import { db, html, raw, render, $, $$, act, must, toast, icon, pill, openDrawer, sectionGroup, emptyState, fmtDate } from '../lib.js';
+import { STATUS, PRIORITY, isOpen, ukToday, addDays, addMonths, byDue, groupByDue, workload, monthGrid } from '../work.js';
+import { openTask, newTask, setStatus, canEdit, statusOf, priorityOf, dueOf } from './work-task.js';
+import importPage from './work-import.js';
+import settings from './work-settings.js';
+
+const PAGE = 20;
+const FINISHED_DAYS = 60;
+const TASK = 'id, ref, title, owner_id, assigned_by, project_id, priority, due_date, status, blocked_reason, private, source, created_at, completed_at, updated_at';
+
+// Every row, a thousand at a time (the most the database returns in one go).
+async function all(query) {
+  const out = [];
+  for (let i = 0; ; i += 1000) { const rows = must(await query().range(i, i + 999)); out.push(...rows); if (rows.length < 1000) return out; }
+}
+export async function loadTasks() {
+  const since = new Date(Date.now() - FINISHED_DAYS * 864e5).toISOString();
+  const [open, closed] = await Promise.all([
+    all(() => db.from('work_tasks').select(TASK).in('status', ['todo', 'in_progress', 'blocked']).order('ref')),
+    all(() => db.from('work_tasks').select(TASK).in('status', ['done', 'cancelled']).gte('updated_at', since).order('ref'))]);
+  return [...open, ...closed];
+}
+
+/** Who you are in Work, everyone's names and your projects, with lookups. */
+export async function loadWork() {
+  const w = must(await db.rpc('work_me'));
+  w.person = (id) => w.people.find((p) => p.id === id);
+  w.name = (id) => w.person(id)?.name || 'Someone who has left';
+  w.project = (id) => w.projects.find((p) => p.id === id);
+  w.manages = w.people.some((p) => p.mine && p.active);
+  w.lead = w.role === 'admin' || w.role === 'manager';
+  return w;
+}
+
+/** A task as one row: tick, title, who and project, then what matters. */
+export const taskRow = (w, t, { who = true } = {}) => html`<li class="wk-row ${isOpen(t) ? '' : 'is-closed'}">
+  ${canEdit(w, t) && t.status !== 'cancelled' ? html`<button type="button" class="wk-tick ${t.status === 'done' ? 'on' : ''}" data-tick="${t.id}" aria-pressed="${String(t.status === 'done')}" aria-label="${t.status === 'done' ? 'Reopen' : 'Mark done'}: ${t.title}">${raw(icon('check', 16))}</button>` : html`<span class="wk-tick off" aria-hidden="true"></span>`}
+  <button type="button" class="wk-open" data-task="${t.id}"><span class="wk-title">${t.title}</span>
+    <span class="small muted">${[`#${t.ref}`, who && w.name(t.owner_id), w.project(t.project_id)?.name, t.private && 'Private', t.status === 'blocked' && `Blocked: ${t.blocked_reason}`].filter(Boolean).join(' · ')}</span></button>
+  <span class="wk-tags">${t.status === 'in_progress' || t.status === 'blocked' || t.status === 'cancelled' ? statusOf(t) : ''}${priorityOf(t)}${dueOf(t)}</span></li>`;
+
+// The first 20 of a group; the rest one click away.
+const rowList = (w, tasks, o) => html`<ul class="wk-list">${tasks.slice(0, PAGE).map((t) => taskRow(w, t, o))}</ul>
+  ${tasks.length > PAGE ? html`<ul class="wk-list" hidden>${tasks.slice(PAGE).map((t) => taskRow(w, t, o))}</ul><button type="button" class="linkbtn small wk-more" data-more>Show ${tasks.length - PAGE} more</button>` : ''}`;
+/** @param {any} w @param {string} title @param {any[]} tasks @param {{ open?: boolean, aside?: any, o?: any }} [opts] */
+const group = (w, title, tasks, { open = false, aside = '', o = {} } = {}) => (tasks.length ? sectionGroup({ title, meta: `${tasks.length} task${tasks.length === 1 ? '' : 's'}`, open, aside, body: rowList(w, tasks, o) }) : '');
+
+/** @param {any} el @param {string[]} parts */
+export default async function work(el, parts) {
+  const w = await loadWork();
+  if (!w.in_work) {
+    if (w.admin) { render(el, html`<div id="wk-body"></div>`); return settings($('#wk-body', el), w, () => work(el, parts)); }
+    render(el, html`<div class="panel"><h2>Work</h2><p class="muted">Work is for Grow4mation staff who have been added to it. Ask your manager for an invitation.</p></div>`);
+    return;
+  }
+  const opened = parts[0] === 't' ? parts[1] : null;
+  const view = opened || !VIEWS[parts[0]] ? 'day' : parts[0];
+  const tabs = [['day', 'My day', '#/work'], ['list', 'List', '#/work/list'], ['board', 'Board', '#/work/board'], ['calendar', 'Calendar', '#/work/calendar'],
+    ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
+  render(el, html`<nav class="page-tabs wk-tabs" aria-label="Work">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view ? 'aria-current="page"' : '')}>${label}</a>`)}</nav>
+    ${['import', 'settings'].includes(view) ? '' : quickAdd(w)}<div id="wk-body"><p class="loading">Loading…</p></div>`);
+  const bar = $('.wk-tabs', el), on = $('[aria-current]', bar);
+  if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+  const body = $('#wk-body', el);
+  let tasks = [];
+  const paint = async () => { tasks = await loadTasks(); if (body.isConnected) VIEWS[view](body, w, tasks, refresh); };
+  const refresh = () => paint().catch((e) => toast(e.message, 'error'));
+  if (view === 'settings') return settings(body, w, () => work(el, parts));
+  if (view === 'import') { tasks = await loadTasks(); return importPage(body, w, tasks); }
+
+  // One set of listeners for every row and card, whichever view is showing.
+  body.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-task], [data-tick], [data-more]');
+    if (!b) return;
+    if (b.dataset.task) return openTask(w, b.dataset.task, refresh);
+    if (b.dataset.tick) { const t = tasks.find((x) => x.id === b.dataset.tick); b.disabled = true; return act(null, async () => { try { await setStatus(t, t.status === 'done' ? 'todo' : 'done'); } finally { b.disabled = false; } await paint(); }); }
+    b.previousElementSibling.hidden = false; b.remove();
+  });
+  wireQuickAdd($('#wk-quick', el), w, refresh);
+  await paint();
+  if (opened) openTask(w, opened, refresh);
+}
+
+// ------------------------------------------------------------- quick add
+
+const quickAdd = (w) => { const t = ukToday(); return html`<form class="wk-quick panel" id="wk-quick" autocomplete="off">
+  <input name="title" maxlength="200" required placeholder="Add a task" aria-label="Add a task">
+  <select name="owner_id" aria-label="Who it's for">${w.people.filter((p) => p.active).sort((a, b) => Number(b.id === w.me) - Number(a.id === w.me)).map((p) => html`<option value="${p.id}">${p.id === w.me ? 'For me' : p.name}</option>`)}</select>
+  <select name="when" aria-label="When it's due"><option value="">No date</option><option value="${t}">Today</option><option value="${addDays(t, 1)}">Tomorrow</option><option value="${addDays(t, 7)}">In a week</option><option value="pick">Choose a date…</option></select>
+  <input type="date" name="date" aria-label="Due date" hidden>
+  <button class="btn">Add</button><button type="button" class="linkbtn small" id="wk-full">More details</button></form>`; };
+function wireQuickAdd(form, w, refresh) {
+  if (!form) return;
+  const due = () => (form.when.value === 'pick' ? form.date.value : form.when.value) || null;
+  form.when.addEventListener('change', () => { form.date.hidden = form.when.value !== 'pick'; if (!form.date.hidden) form.date.focus(); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    act(e.submitter, async () => {
+      const owner = form.owner_id.value;
+      const { ref } = must(await db.rpc('work_save_task', { p_id: null, p: { title: form.title.value, owner_id: owner, due_date: due() } }));
+      toast(owner === w.me ? `Added #${ref}.` : `Added #${ref} for ${w.name(owner)}.`);
+      // Keep the person and date, so several can be added in a row.
+      form.title.value = ''; form.title.focus(); refresh();
+    });
+  });
+  $('#wk-full', form).addEventListener('click', () => newTask(w, { title: form.title.value, owner_id: form.owner_id.value, due_date: due() }, () => { form.title.value = ''; refresh(); }));
+}
+
+// ---------------------------------------------------------------- My day
+
+function myDay(el, w, tasks) {
+  const t = ukToday();
+  const mine = tasks.filter((x) => x.owner_id === w.me);
+  const g = groupByDue(mine, t);
+  const doneToday = mine.filter((x) => x.completed_at && ukToday(new Date(x.completed_at)) === t);
+  const going = [...g.soon, ...g.later, ...g.none].filter((x) => x.status === 'in_progress');
+  const rest = (list) => list.filter((x) => !going.includes(x));
+  const o = { who: false };
+  const first = (w.name(w.me) || '').split(' ')[0];
+  const say = g.overdue.length ? `${g.overdue.length} late, ${g.today.length || 'nothing'} due today.` : g.today.length ? `${g.today.length} due today.` : 'Nothing due today.';
+  render(el, html`<div class="page-head"><div><h1>${new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</h1><p>${first ? `${first}, ` : ''}${first ? say.charAt(0).toLowerCase() + say.slice(1) : say}</p></div></div>
+    ${mine.some(isOpen) || doneToday.length ? html`<div class="wk-groups">
+      ${group(w, 'Late', g.overdue, { open: true, aside: pill('red', 'Do first'), o })}
+      ${group(w, 'Today', g.today, { open: true, o })}
+      ${group(w, 'In progress', going, { open: true, o })}
+      ${group(w, 'Next 7 days', rest(g.soon), { open: !g.overdue.length && !g.today.length, o })}
+      ${group(w, 'Later', rest(g.later), { o })}
+      ${group(w, 'No date', rest(g.none), { open: !g.overdue.length && !g.today.length && !g.soon.length, o })}
+      ${group(w, 'Done today', doneToday, { o })}</div>`
+    : html`<section class="panel">${emptyState('approved', 'You have no open tasks. Add one above, or bring yours in from a spreadsheet.', html`<a class="btn secondary" href="#/work/import">Import tasks</a>`)}</section>`}
+    <details class="learn wk-about"><summary>What Work records about you</summary><div>
+      <p>Each task keeps a history: when it was added, started, blocked, passed on or finished, and by whom. How long a task took is worked out from that history, in your working hours only, leaving out your days off and bank holidays. Open any of your tasks to see its times.</p>
+      <p>You, whoever gave you the task and your managers can see those times. Private tasks are seen only by you and never counted.</p></div></details>`);
+}
+
+// ------------------------------------------------------------------ list
+
+// Filters stay as you move between the list and the board.
+const filter = { q: '', who: '', project: '', status: 'open', priority: '' };
+const filters = (w, tasks, withStatus) => html`<div class="filters wk-filters">
+  <label class="f">Search<input type="search" data-f="q" value="${filter.q}" placeholder="Title or number"></label>
+  <label class="f">Person<select data-f="who"><option value="">Everyone</option><option value="me" ${filter.who === 'me' ? 'selected' : ''}>Me</option><option value="by" ${filter.who === 'by' ? 'selected' : ''}>Assigned by me</option>
+    ${w.people.filter((p) => p.id !== w.me && tasks.some((t) => t.owner_id === p.id)).map((p) => html`<option value="${p.id}" ${filter.who === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>
+  ${w.projects.length ? html`<label class="f">Project<select data-f="project"><option value="">All</option>${w.projects.map((p) => html`<option value="${p.id}" ${filter.project === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>` : ''}
+  ${withStatus ? html`<label class="f">Status<select data-f="status"><option value="open" ${filter.status === 'open' ? 'selected' : ''}>All open</option>${Object.entries(STATUS).map(([k, v]) => html`<option value="${k}" ${filter.status === k ? 'selected' : ''}>${v}</option>`)}</select></label>` : ''}
+  <label class="f">Priority<select data-f="priority"><option value="">All</option>${Object.entries(PRIORITY).map(([k, v]) => html`<option value="${k}" ${filter.priority === k ? 'selected' : ''}>${v}</option>`)}</select></label></div>`;
+const matches = (w, withStatus) => (t) => { const q = filter.q.trim().toLowerCase().replace(/^#/, '');
+  return (!q || t.title.toLowerCase().includes(q) || String(t.ref) === q) && (!filter.who || (filter.who === 'me' ? t.owner_id === w.me : filter.who === 'by' ? t.assigned_by === w.me && t.owner_id !== w.me : t.owner_id === filter.who))
+    && (!filter.project || t.project_id === filter.project) && (!filter.priority || t.priority === filter.priority) && (!withStatus || (filter.status === 'open' ? isOpen(t) : t.status === filter.status)); };
+function wireFilters(el, paint) {
+  $$('[data-f]', el).forEach((i) => i.addEventListener(i.type === 'search' ? 'input' : 'change', () => { filter[i.dataset.f] = i.value; paint(); }));
+}
+
+function list(el, w, tasks) {
+  render(el, html`${filters(w, tasks, true)}<div id="wk-out"></div>`);
+  const paint = () => {
+    const shown = tasks.filter(matches(w, true));
+    const g = groupByDue(shown, ukToday());
+    const closed = shown.filter((t) => !isOpen(t)).sort((a, b) => String(b.completed_at || b.created_at).localeCompare(String(a.completed_at || a.created_at)));
+    render($('#wk-out', el), shown.length ? html`<div class="wk-groups">${group(w, 'Late', g.overdue, { open: true })}${group(w, 'Today', g.today, { open: true })}${group(w, 'Next 7 days', g.soon, { open: true })}
+        ${group(w, 'Later', g.later, { open: !g.overdue.length && !g.today.length && !g.soon.length })}${group(w, 'No date', g.none, { open: g.none.length === shown.length })}
+        ${group(w, STATUS[filter.status] || 'Finished', closed, { open: true })}</div>${closed.length ? html`<p class="small muted" style="margin-top:12px">Showing the last ${FINISHED_DAYS} days.</p>` : ''}`
+      : html`<section class="panel">${emptyState('empty', tasks.length ? 'Nothing matches those filters.' : 'No tasks yet. Add the first one above.')}</section>`);
+  };
+  wireFilters(el, paint); paint();
+}
+
+// ----------------------------------------------------------------- board
+
+const COLS = ['todo', 'in_progress', 'blocked', 'done'];
+function board(el, w, tasks, refresh) {
+  const recent = addDays(ukToday(), -14);
+  render(el, html`${filters(w, tasks, false)}<div class="wk-board" id="wk-out"></div>`);
+  const out = $('#wk-out', el);
+  const card = (t) => html`<li class="wk-card" ${raw(canEdit(w, t) ? 'draggable="true"' : '')} data-card="${t.id}"><button type="button" class="wk-open" data-task="${t.id}"><span class="wk-title">${t.title}</span>
+      <span class="small muted">${[w.name(t.owner_id), w.project(t.project_id)?.name].filter(Boolean).join(' · ')}</span></button>
+    <div class="wk-card-foot"><span class="wk-tags">${priorityOf(t)}${dueOf(t)}</span>${canEdit(w, t) ? html`<select class="wk-move" data-move="${t.id}" aria-label="Move ${t.title}">${Object.entries(STATUS).map(([k, v]) => html`<option value="${k}" ${k === t.status ? 'selected' : ''}>${v}</option>`)}</select>` : ''}</div></li>`;
+  const move = (id, status, back) => act(null, async () => { const t = tasks.find((x) => x.id === id); if (t.status === status) return; if (await setStatus(t, status)) refresh(); else back?.(); });
+  const paint = () => {
+    const shown = tasks.filter(matches(w, false));
+    render(out, COLS.map((s) => { const list = shown.filter((t) => t.status === s && (s !== 'done' || (t.completed_at && ukToday(new Date(t.completed_at)) >= recent))).sort(s === 'done' ? (a, b) => b.completed_at.localeCompare(a.completed_at) : byDue);
+      return html`<section class="wk-col" data-col="${s}" aria-label="${STATUS[s]}"><h2>${STATUS[s]} <span class="muted small">${list.length}</span></h2>
+        <ul>${list.slice(0, PAGE).map(card)}</ul>${list.length > PAGE ? html`<ul hidden>${list.slice(PAGE).map(card)}</ul><button type="button" class="linkbtn small wk-more" data-more>Show ${list.length - PAGE} more</button>` : ''}
+        ${list.length ? '' : html`<p class="small muted wk-none">${s === 'done' ? 'Nothing in the last two weeks.' : 'Nothing here.'}</p>`}</section>`; }));
+    $$('[data-move]', out).forEach((sel) => sel.addEventListener('change', () => { const was = tasks.find((x) => x.id === sel.dataset.move).status; move(sel.dataset.move, sel.value, () => { sel.value = was; }); }));
+    $$('[draggable]', out).forEach((c) => { c.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', c.dataset.card); e.dataTransfer.effectAllowed = 'move'; c.classList.add('is-drag'); }); c.addEventListener('dragend', () => c.classList.remove('is-drag')); });
+    $$('[data-col]', out).forEach((col) => {
+      col.addEventListener('dragover', (e) => { e.preventDefault(); col.classList.add('is-over'); });
+      col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('is-over'); });
+      col.addEventListener('drop', (e) => { e.preventDefault(); col.classList.remove('is-over'); const id = e.dataTransfer.getData('text/plain'); if (tasks.some((t) => t.id === id)) move(id, col.dataset.col); });
+    });
+  };
+  wireFilters(el, paint); paint();
+}
+
+// -------------------------------------------------------------- calendar
+
+let month = null;
+function calendar(el, w, tasks, refresh) {
+  month ||= ukToday().slice(0, 7);
+  const today = ukToday();
+  const dated = tasks.filter((t) => t.due_date && t.status !== 'cancelled' && (!filter.who || matches(w, false)(t)));
+  const on = (d) => dated.filter((t) => t.due_date === d).sort(byDue);
+  const chip = (t) => html`<button type="button" class="wk-chip ${t.status === 'done' ? 'is-done' : t.due_date < today ? 'is-late' : ''}" data-task="${t.id}" title="${t.title} (${w.name(t.owner_id)})">${t.title}</button>`;
+  const weeks = monthGrid(month);
+  const days = weeks.flat().filter((d) => d.startsWith(month) && on(d).length);
+  const label = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(`${month}-01T12:00:00`));
+  render(el, html`<div class="wk-cal-head"><h1>${label}</h1><div class="btns"><button type="button" class="btn secondary small" data-go="-1" aria-label="Previous month">Back</button><button type="button" class="btn secondary small" data-go="0">Today</button><button type="button" class="btn secondary small" data-go="1" aria-label="Next month">Next</button></div></div>
+    <div class="wk-cal" role="table" aria-label="${label}"><div role="row" class="wk-cal-row wk-cal-days">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => html`<span role="columnheader">${d}</span>`)}</div>
+      ${weeks.map((wk) => html`<div role="row" class="wk-cal-row">${wk.map((d) => { const l = on(d); return html`<div role="cell" class="wk-cell ${d.startsWith(month) ? '' : 'is-out'} ${d === today ? 'is-today' : ''}">
+        <button type="button" class="wk-day" data-add="${d}" aria-label="Add a task due ${fmtDate(d)}">${Number(d.slice(8))}</button>${l.slice(0, 3).map(chip)}${l.length > 3 ? html`<button type="button" class="linkbtn small" data-day="${d}">${l.length - 3} more</button>` : ''}</div>`; })}</div>`)}</div>
+    <div class="wk-agenda wk-groups">${days.length ? days.map((d) => sectionGroup({ title: new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${d}T12:00:00`)), meta: `${on(d).length} task${on(d).length === 1 ? '' : 's'}`, open: d >= today && d <= addDays(today, 7), body: rowList(w, on(d)) }))
+      : html`<p class="muted">Nothing due this month.</p>`}</div>`);
+  $$('[data-go]', el).forEach((b) => b.addEventListener('click', () => { month = b.dataset.go === '0' ? today.slice(0, 7) : addMonths(month, Number(b.dataset.go)); calendar(el, w, tasks, refresh); }));
+  $$('[data-add]', el).forEach((b) => b.addEventListener('click', () => newTask(w, { due_date: b.dataset.add }, refresh)));
+  $$('[data-day]', el).forEach((b) => b.addEventListener('click', () => { const d = openDrawer(fmtDate(b.dataset.day), html`<ul class="wk-list">${on(b.dataset.day).map((t) => html`<li class="wk-row"><button type="button" class="wk-open" data-pick="${t.id}"><span class="wk-title">${t.title}</span><span class="small muted">${w.name(t.owner_id)}</span></button><span class="wk-tags">${statusOf(t)}</span></li>`)}</ul>`);
+    $$('[data-pick]', d).forEach((p) => p.addEventListener('click', () => { d.close(); openTask(w, p.dataset.pick, refresh); })); }));
+}
+
+// ------------------------------------------------------------------ team
+
+function team(el, w, tasks) {
+  const t = ukToday();
+  const people = w.people.filter((p) => p.mine && (p.active || tasks.some((x) => x.owner_id === p.id && isOpen(x)))).map((p) => ({ p, l: workload(tasks, p.id, t) }));
+  const sum = (k) => people.reduce((n, x) => n + x.l[k], 0);
+  const fig = (n, label, tone) => html`<span class="wk-fig ${n && tone ? `is-${tone}` : ''}"><b>${n}</b> ${label}</span>`;
+  render(el, html`<div class="page-head"><div><h1>Your team</h1><p>${people.length} ${people.length === 1 ? 'person' : 'people'}, ${sum('open')} open task${sum('open') === 1 ? '' : 's'}${sum('overdue') ? `, ${sum('overdue')} late` : ''}${sum('blocked') ? `, ${sum('blocked')} blocked` : ''}.</p></div></div>
+    <div class="wk-groups">${people.map(({ p, l }) => { const open = tasks.filter((x) => x.owner_id === p.id && isOpen(x)).sort(byDue);
+      return sectionGroup({ title: p.active ? p.name : `${p.name} (left Work)`, meta: l.now.length ? `Now: ${l.now[0].title}${l.now.length > 1 ? ` and ${l.now.length - 1} more` : ''}` : l.open ? 'Nothing in progress' : 'No open tasks',
+        aside: html`<span class="wk-figs">${fig(l.open, 'open')}${fig(l.overdue, 'late', 'red')}${fig(l.blocked, 'blocked', 'red')}${fig(l.week, 'due this week')}${fig(l.done, 'done in 7 days')}</span>`,
+        body: open.length ? rowList(w, open, { who: false }) : html`<p class="muted small" style="padding:12px">No open tasks.</p>` }); })}</div>
+    <p class="small muted" style="margin-top:16px">Private tasks aren't shown or counted here. The number of tasks doesn't say how big or urgent each one is.</p>`);
+}
+
+const VIEWS = { day: myDay, list, board, calendar, team, import: importPage, settings };
