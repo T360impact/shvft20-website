@@ -11,7 +11,7 @@ import { RATINGS, GOAL_KIND, addDays, addMonths, dayCount, exportRows, goalNeeds
 import { initials } from '../charts.js';
 import { card, closeInfos, monthFacts, openReview, ratingPill } from './work-performance.js';
 import { icon } from '../icons.js';
-import { areaPill, editArea, editGoal, editLeave, goalPill, goalWait, leavePill, monthName, openGoal, openLeave } from './work-staff.js';
+import { areaPill, editArea, editGoal, editLeave, goalPill, goalWait, leavePill, monthName, openGoal, openLeave, facesOf, portrait } from './work-staff.js';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -166,13 +166,15 @@ async function showMix(box) {
 /** Everyone whose profile you can open, with where this month's and next month's goals stand. @param {any} el @param {any} w */
 export async function people(el, w) {
   const now = ukToday().slice(0, 7), next = addMonths(now, 1);
-  const goals = must(await db.from('work_goals').select('person_id, month, status, person_ok_at, lead_ok_at').in('month', [`${now}-01`, `${next}-01`]).range(0, 999));
+  const [goals, faces] = await Promise.all([db.from('work_goals').select('person_id, month, status, person_ok_at, lead_ok_at').in('month', [`${now}-01`, `${next}-01`]).range(0, 999).then(must), facesOf([w.me, ...w.leads])]);
   if (!el.isConnected) return;
   const line = (id) => { const g = goals.filter((x) => x.person_id === id), r = goalRate(g, now), wait = g.filter((x) => goalNeeds(x) === (id === w.me ? 'person' : 'manager')).length, set = g.filter((x) => x.month.startsWith(next) && ['agreed', 'in_progress'].includes(x.status)).length;
-    return html`<li class="wk-row"><a class="wk-open" href="#/work/profile/${id}"><span class="wk-title">${w.name(id)}${id === w.me ? ' (you)' : ''}</span><span class="small muted">${monthName(now)}: ${r.set ? `${r.achieved} of ${plural(r.set, 'goal')} achieved` : 'no goals agreed'} · ${monthName(next)}: ${set ? `${set} agreed` : 'none agreed'}</span></a><span class="wk-tags">${wait ? pill('amber', `${wait} to agree`, 'due') : ''}</span></li>`; };
+    return html`<li><a class="wk-person" href="#/work/profile/${id}">${portrait(faces[id]?.photo, w.name(id))}<strong>${w.name(id)}${id === w.me ? ' (you)' : ''}</strong><span class="wk-person-r">${faces[id]?.job_title || ''}</span>
+      <span class="wk-person-f"><span>${monthName(now)}</span><span>${r.set ? `${r.achieved} of ${plural(r.set, 'goal')} achieved` : 'No goals agreed'}</span></span><span class="wk-person-f"><span>${monthName(next)}</span><span>${set ? `${plural(set, 'goal')} agreed` : 'No goals agreed'}</span></span>${wait ? pill('amber', `${wait} to agree`, 'due') : ''}</a></li>`; };
+  const tiles = (list) => html`<ul class="wk-people">${list.slice(0, 12).map((p) => line(p.id))}</ul>${list.length > 12 ? html`<details class="p-det"><summary><strong class="pl-main">More (${list.length - 12})</strong></summary><ul class="wk-people">${list.slice(12).map((p) => line(p.id))}</ul></details>` : ''}`;
   const led = w.people.filter((p) => w.leads.includes(p.id)), on = led.filter((p) => p.active), gone = led.filter((p) => !p.active);
   render(el, html`<div class="page-head"><div><h1>Profiles</h1><p>Goals, reviews, areas to improve and leave for you and the people you lead.</p></div><div class="btns"><a class="btn secondary" href="#/work/performance/reviews">Monthly reviews</a></div></div>
-    <div class="wk-groups">${sectionGroup({ title: 'You', meta: '', open: true, body: html`<ul class="wk-list">${line(w.me)}</ul>` })}
-      ${sectionGroup({ title: 'People you lead', meta: plural(on.length, 'person', 'people'), open: true, body: on.length ? more(on, 12, 'More', (p) => line(p.id)) : none('Nobody yet.') })}
-      ${gone.length ? sectionGroup({ title: 'Taken out of Work', meta: `${gone.length}`, body: more(gone, 12, 'More', (p) => line(p.id)) }) : ''}</div>`);
+    <h2 class="wk-h2">You</h2>${tiles([{ id: w.me }])}
+    <h2 class="wk-h2">People you lead <span>${plural(on.length, 'person', 'people')}</span></h2>${on.length ? tiles(on) : html`<p class="muted">Nobody yet.</p>`}
+    ${gone.length ? html`<div class="wk-groups wk-second">${sectionGroup({ title: 'Taken out of Work', meta: plural(gone.length, 'person', 'people'), body: tiles(gone) })}</div>` : ''}`);
 }

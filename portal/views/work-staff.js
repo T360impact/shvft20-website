@@ -2,10 +2,24 @@
 // Used by the profile (work-profile.js), the reviews (work-performance.js)
 // and Time off (work-leave.js). The database decides who may do what
 // (migration 20270102090000); these only leave out buttons that would fail.
+import { initials } from '../charts.js';
 import { db, html, render, $, $$, formData, act, must, toast, pill, openDrawer, fmtDate, fmtDateTime } from '../lib.js';
 import { GOAL_KIND, GOAL_STATUS, AREA_STATUS, addDays, addMonths, dayCount, goalNeeds, goalOpen, leaveWhen, ukToday } from '../work.js';
 
 const rpc = async (name, args) => must(await db.rpc(name, args));
+/** The navy panel that opens a page: its title, where else to go, and its main figures.
+ * @param {any} title @param {any} sub @param {any} links @param {any} [body] @param {any} [face] */
+export const lead = (title, sub, links, body = '', face = '') => html`<section class="wk-hero is-lead"><header><div class="wk-who">${face}<div><h1>${title}</h1><p>${sub}</p></div></div><div class="btns">${links}</div></header>${body}</section>`;
+/** A small round portrait, or initials. @param {string | null | undefined} photo @param {string} name */
+export const portrait = (photo, name) => html`<span class="wk-portrait" aria-hidden="true">${photo ? html`<img src="${photo}" alt="">` : initials(name)}</span>`;
+/** Job titles and photos of people whose profile you can open, by id. A page works without them.
+ * @param {string[]} ids @returns {Promise<Record<string, { photo?: string, job_title?: string }>>} */
+export async function facesOf(ids) {
+  if (!ids.length) return {};
+  const { data } = await db.from('work_people').select('user_id, job_title, photo').in('user_id', ids).range(0, 199);
+  return Object.fromEntries((data || []).map((p) => [p.user_id, p]));
+}
+
 export const monthName = (m) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m.slice(0, 7)}-01T12:00:00Z`));
 export const lastDay = (m) => addDays(`${addMonths(m.slice(0, 7), 1)}-01`, -1);
 const drawer = (title, body) => { const d = openDrawer(title, body); d.classList.add('wk-drawer'); return d; };
