@@ -67,6 +67,7 @@ export function eventText(e, w) {
     started: () => 'started it', blocked: () => `marked it blocked: ${e.note}`, unblocked: () => `unblocked it (${STATUS[e.to_status]})`, completed: () => 'finished it', cancelled: () => 'cancelled it',
     reopened: () => `reopened it (${STATUS[e.to_status]})`, paused: () => 'moved it back to To do', reassigned: () => `passed it from ${who(e.from_value)} to ${who(e.to_value)}`,
     due_moved: () => `moved the due date from ${day(e.from_value)} to ${day(e.to_value)}`, priority: () => `changed the priority from ${PRIORITY[e.from_value]} to ${PRIORITY[e.to_value]}`,
+    due_agreed: () => (e.to_value ? `agreed the new due date, ${day(e.to_value)}` : 'agreed that it has no due date'),
     project: () => (e.to_value ? `put it in ${e.to_value}` : `took it out of ${e.from_value}`), edited: () => (e.from_value === 'title' ? `changed the title from "${e.note}"` : `changed the ${FIELD[e.from_value] || 'task'}`),
     shared: () => 'made it visible to others', checklist: () => `${{ added: 'added the step', ticked: 'ticked', unticked: 'unticked', removed: 'removed the step' }[e.to_value]} "${e.note}"`,
     commented: () => 'commented', file_added: () => `added the file ${e.note}`, file_removed: () => `removed the file ${e.note}` }[e.kind]?.() || e.kind;
@@ -99,6 +100,7 @@ export async function openTask(w, id, changed) {
       <div class="wk-t-head"><p class="small muted">#${t.ref}${t.private ? ' · Private to you' : ''}${w.project(t.project_id) ? ` · ${w.project(t.project_id).name}` : ''}</p>
         <h3 class="wk-t-title">${t.title}</h3><p class="wk-tags">${statusOf(t)}${dueOf(t)}${priorityOf(t)}</p></div>
       ${t.status === 'blocked' ? html`<div class="banner bad"><p><strong>Blocked.</strong> ${t.blocked_reason}</p></div>` : ''}
+      ${times?.to_agree && !t.private ? html`<div class="banner warn"><p><strong>${t.due_date ? 'New due date, not agreed yet.' : 'Due date taken off, not agreed yet.'}</strong> ${times.can_agree ? `Until you agree, ${w.name(t.owner_id).split(' ')[0]}'s monthly rating goes by ${fmtDate(times.fair_date)}.` : `Monthly ratings go by ${fmtDate(times.fair_date)} until a manager agrees.`}</p>${times.can_agree ? html`<button type="button" class="btn small" id="wk-agree">${t.due_date ? `Agree ${fmtDate(t.due_date)}` : 'Agree no date'}</button>` : ''}</div>` : ''}
       ${edit ? html`<div class="seg wk-status" role="group" aria-label="Status">${Object.entries(STATUS).map(([k, v]) => html`<button type="button" class="seg-btn" data-status="${k}" aria-pressed="${String(k === t.status)}">${v}</button>`)}</div>` : ''}
       ${t.description ? html`<p class="prose">${t.description}</p>` : ''}
       <dl class="facts"><dt>For</dt><dd>${t.owner_id === w.me ? 'You' : w.name(t.owner_id)}</dd><dt>Assigned by</dt><dd>${t.assigned_by === w.me ? 'You' : w.name(t.assigned_by)}</dd>
@@ -124,6 +126,7 @@ export async function openTask(w, id, changed) {
       ${edit ? html`<details class="p-det"><summary><strong class="pl-main">History</strong></summary><ul class="wk-history">${events.map((e) => html`<li><span class="small muted">${fmtDateTime(e.at)}</span><span>${e.actor ? w.name(e.actor) : 'The system'} ${eventText(e, w)}.</span></li>`)}</ul></details>` : ''}`);
 
     $$('[data-status]', box).forEach((b) => b.addEventListener('click', () => { if (b.dataset.status !== t.status) act(b, async () => { if (await setStatus(t, b.dataset.status)) await again(); }); }));
+    $('#wk-agree', box)?.addEventListener('click', (e) => act(e.currentTarget, async () => { must(await db.rpc('work_agree_due', { p_task: t.id })); toast('New date agreed.'); await again(); }));
     $('#wk-edit', box)?.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { must(await db.rpc('work_save_task', { p_id: t.id, p: formData(e.target) })); toast('Saved.'); await again(); }); });
     $('#wk-del', box)?.addEventListener('click', (e) => { if (!confirm('Delete this private task for good?')) return; act(e.currentTarget, async () => {
       if (files.length) must(await db.storage.from('work').remove(files.map((f) => f.storage_path)));

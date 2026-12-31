@@ -32,10 +32,10 @@ const itemRow = (i) => { const s = itemState(i), done = !!i.done_at;
   return html`<li class="wk-row ${s === 'open' ? '' : 'is-closed'}">
     ${s === 'not_needed' ? html`<span class="wk-tick off" aria-hidden="true"></span>` : html`<button type="button" class="wk-tick ${done ? 'on' : ''}" data-routine-tick="${i.id}" aria-pressed="${String(done)}" aria-label="${done ? 'Untick' : 'Mark done'}: ${i.routine.title}">${raw(icon('check', 16))}</button>`}
     <button type="button" class="wk-open" data-routine="${i.routine_id}"><span class="wk-title">${i.routine.title}</span>
-      <span class="small muted">${[i.due_on !== ukToday() && `For ${day(new Date(`${i.due_on}T12:00:00Z`))}`, isLate(i) && `can be ticked until the end of ${lastDay(i)}`, i.skip_reason && `Not needed: ${i.skip_reason}`, i.routine.private && 'Private'].filter(Boolean).join(' · ') || repeats({ ...i.routine, due_time: null })}</span></button>
+      <span class="small muted">${[i.due_on !== ukToday() && `For ${day(new Date(`${i.due_on}T12:00:00Z`))}`, isLate(i) && `can be ticked until the end of ${lastDay(i)}`, i.skip_reason ? `Not needed: ${i.skip_reason}` : s === 'not_needed' && 'Off work that day', i.routine.private && 'Private'].filter(Boolean).join(' · ') || repeats({ ...i.routine, due_time: null })}</span></button>
     <span class="wk-tags">${s === 'open' && !isLate(i) ? (i.routine.due_time ? pill('blue', `By ${ukTime(i.due_at)}`, 'due') : '') : stateOf(i)}</span></li>`; };
 export const dayGroup = (items) => { if (!items.length) return '';
-  const needed = items.filter((i) => !i.skipped_at), done = needed.filter((i) => i.done_at).length, late = items.filter((i) => isLate(i)).length;
+  const needed = items.filter((i) => itemState(i) !== 'not_needed'), done = needed.filter((i) => i.done_at).length, late = items.filter((i) => isLate(i)).length;
   return sectionGroup({ title: 'Routines', meta: `${done} of ${needed.length} done`, open: done < needed.length, aside: late ? pill('red', `${late} late`, 'overdue') : '', body: html`<ul class="wk-list">${items.map(itemRow)}</ul>` }); };
 /** Clicks on the rows above. Returns true if it was one of ours. */
 export function dayClick(e, w, items, refresh) {
@@ -70,7 +70,7 @@ export async function openRoutine(w, id, who, changed) {
     const g = rates(f ? [f] : []);
     const mine = who === w.me, boss = !!w.person(who)?.mine;
     const line = (i) => { const s = itemState(i), open = Date.now() < Date.parse(i.closes_at), can = !i.done_at && (boss || (mine && open));
-      return html`<li><span><strong>${day(new Date(`${i.due_on}T12:00:00Z`))}</strong> <span class="small muted">${i.done_at ? `Ticked ${fmtDateTime(i.done_at)}` : i.skip_reason || (isLate(i) ? `Can be ticked until the end of ${lastDay(i)}` : '')}</span></span>
+      return html`<li><span><strong>${day(new Date(`${i.due_on}T12:00:00Z`))}</strong> <span class="small muted">${i.done_at ? `Ticked ${fmtDateTime(i.done_at)}` : i.skip_reason || (i.off_work ? 'Off work that day' : isLate(i) ? `Can be ticked until the end of ${lastDay(i)}` : '')}</span></span>
         <span class="wk-tags">${stateOf(i)}${can ? html`<button type="button" class="linkbtn small" data-${s === 'not_needed' ? 'back' : 'skip'}="${i.id}">${s === 'not_needed' ? 'Undo' : 'Not needed'}</button>` : ''}</span></li>`; };
     render(box, html`<div class="wk-t-head"><p class="small muted">${mine ? (r.private ? 'Private to you' : 'Your routine') : w.name(who)}${r.stopped_at ? ' · Stopped' : ''}</p><h3 class="wk-t-title">${r.title}</h3><p class="muted">${repeats(r)}</p></div>
       ${r.description ? html`<p class="prose">${r.description}</p>` : ''}

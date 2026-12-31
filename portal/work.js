@@ -255,7 +255,7 @@ export function toTasks(rows, header, map, o) {
 // -------------------------------------------------------------- routines
 
 /** @typedef {{ id: string, title: string, description?: string | null, unit: string, every: number, days: number[] | null, month_day: number | null, due_time: string | null, starts_on: string, ends_on: string | null, private: boolean, stopped_at: string | null, created_by: string | null }} Routine */
-/** @typedef {{ id: string, routine_id: string, user_id: string, private: boolean, due_on: string, due_at: string, closes_at: string, done_at: string | null, skipped_at: string | null, skip_reason: string | null }} RoutineItem */
+/** @typedef {{ id: string, routine_id: string, user_id: string, private: boolean, due_on: string, due_at: string, closes_at: string, done_at: string | null, skipped_at: string | null, skip_reason: string | null, off_work?: boolean }} RoutineItem */
 
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const ITEM_STATE = { on_time: 'On time', late: 'Done late', missed: 'Missed', not_needed: 'Not needed', open: 'To do' };
@@ -290,7 +290,8 @@ export function pattern(f) {
 /** The same rule as private.work_item_state. @param {RoutineItem} i @param {Date} [now] */
 export function itemState(i, now = new Date()) {
   if (i.skipped_at) return 'not_needed';
-  if (i.done_at) return Date.parse(i.done_at) <= Date.parse(i.due_at) ? 'on_time' : 'late';
+  if (i.done_at) return i.off_work || Date.parse(i.done_at) <= Date.parse(i.due_at) ? 'on_time' : 'late';
+  if (i.off_work) return 'not_needed';
   return now.getTime() >= Date.parse(i.closes_at) ? 'missed' : 'open';
 }
 /** Still to do, and past the time it was due. @param {RoutineItem} i @param {Date} [now] */
@@ -317,7 +318,9 @@ export const period = (k, today) => [k === 'week' ? addDays(today, 1 - weekday(t
 
 // ----------------------------------------------------------- performance
 
-/** One task's facts from work_performance. @typedef {{ id: string, ref: number, title: string, owner_id: string, project_id: string | null, priority: string, due_date: string | null, status: string, blocked_reason: string | null, assigned_at: string | null, started_at: string | null, completed_at: string | null, assigned_to_done: number | null, started_to_done: number | null, blocked: number, reopened: number, due_moves: number, due_moves_all: number, status_since: string | null, untimed: boolean }} Fact */
+/** One task's facts from work_performance. @typedef {{ id: string, ref: number, title: string, owner_id: string, project_id: string | null, priority: string, due_date: string | null, status: string, blocked_reason: string | null, assigned_at: string | null, started_at: string | null, completed_at: string | null, assigned_to_done: number | null, started_to_done: number | null, blocked: number, reopened: number, due_moves: number, due_moves_all: number, status_since: string | null, untimed: boolean, agreed_date?: string | null, fair_date?: string | null, to_agree?: boolean }} Fact */
+/** The date a rating goes by: the one agreed with a manager, or the first day back if they were off then. @param {Fact} t */
+export const fairDate = (t) => t.fair_date ?? t.due_date;
 
 export const SPANS = { week: 'This week', lastweek: 'Last week', month: 'This month', lastmonth: 'Last month', custom: 'Choose dates' };
 /** @param {string} k @param {string} today @returns {[string, string]} */
@@ -376,6 +379,7 @@ export function toRaise(facts, routines, lastMet, today) {
     const why = [];
     if (t.due_date && days(t.due_date) >= 7) why.push(`${days(t.due_date)} days late`);
     if (t.status === 'blocked' && t.status_since && days(ukToday(new Date(t.status_since))) >= 3) why.push(`blocked for ${days(ukToday(new Date(t.status_since)))} days: ${t.blocked_reason}`);
+    if (t.to_agree) why.push(t.due_date ? 'a new due date to agree' : 'due date taken off, not agreed');
     if (t.due_moves_all >= 2) why.push(`due date moved ${t.due_moves_all} times`);
     if (why.length) out.push({ task: t, title: t.title, why: why.join(', ') });
   }
@@ -418,16 +422,17 @@ export const monthSpan = (month, today) => { const end = addDays(`${addMonths(mo
  * ones due today that aren't finished, and ones they were only given after the
  * due date, are left out. A part with fewer
  * than 3 things in it is too little to go on, so it isn't used; if neither
- * can be, nothing is suggested.
+ * can be, nothing is suggested. Each task is judged on its fairDate, so moving
+ * your own due date changes nothing until a manager agrees it.
  * @param {Fact[]} facts one person's @param {Array<{ on_time: number, late: number, missed: number, not_needed: number, open: number }>} routines theirs, for the month
  * @param {string} from @param {string} to @param {string} today
  */
 export function monthRating(facts, routines, from, to, today) {
-  const kept = (t) => t.status === 'done' && !!t.completed_at && ukToday(new Date(t.completed_at)) <= /** @type {string} */ (t.due_date);
-  const inMonth = facts.filter((t) => !t.untimed && t.status !== 'cancelled' && t.due_date && t.due_date >= from && t.due_date <= to
-    && !(t.assigned_at && ukToday(new Date(t.assigned_at)) > t.due_date));
+  const within = (d) => !!d && d >= from && d <= to;
+  const kept = (t) => t.status === 'done' && !!t.completed_at && ukToday(new Date(t.completed_at)) <= /** @type {string} */ (fairDate(t));
+  const inMonth = facts.filter((t) => !t.untimed && t.status !== 'cancelled' && within(fairDate(t)) && !(t.assigned_at && ukToday(new Date(t.assigned_at)) > /** @type {string} */ (fairDate(t))));
   const blocked = inMonth.filter((t) => t.status === 'blocked');
-  const due = inMonth.filter((t) => t.status !== 'blocked' && (t.status === 'done' || /** @type {string} */ (t.due_date) < today));
+  const due = inMonth.filter((t) => t.status !== 'blocked' && (t.status === 'done' || /** @type {string} */ (fairDate(t)) < today));
   const onTime = due.filter(kept), late = due.filter((t) => !kept(t)), g = rates(routines);
   const parts = [];
   if (due.length >= RATING_RULE.least) parts.push([onTime.length / due.length, RATING_RULE.tasks]);
@@ -436,7 +441,7 @@ export function monthRating(facts, routines, from, to, today) {
   // Rounded down, so 100% always means every one. The tiny amount added undoes computer rounding (0.7 + 0.2 can come out just under 0.9).
   const percent = weight ? Math.floor(parts.reduce((n, [v, w]) => n + v * w, 0) * 100 / weight + 1e-9) : null;
   const rating = percent == null ? null : percent >= RATING_RULE[5] ? 5 : percent >= RATING_RULE[4] ? 4 : percent >= RATING_RULE[3] ? 3 : percent >= RATING_RULE[2] ? 2 : 1;
-  return { due, onTime, late, blocked, moved: due.filter((t) => t.due_moves_all > 0), routines: g, percent, rating };
+  return { due, onTime, late, blocked, moved: due.filter((t) => t.due_moves_all > 0), toAgree: due.filter((t) => t.to_agree), routines: g, percent, rating };
 }
 
 // ------------------------------------------------- profiles, goals and leave
@@ -472,5 +477,6 @@ export function exportRows(d) {
     ...d.areas.map((a) => row('Area to improve', a.created_at.slice(0, 10), a.description, a.action, AREA_STATUS[a.status])),
     ...d.allowances.map((a) => row('Leave allowance', String(a.year), dayCount(a.days), a.carried == null ? '' : `Carried over: ${dayCount(a.carried)}`)),
     ...d.leave.map((l) => row(l.kind === 'sick' ? 'Sick leave' : 'Annual leave', l.starts_on, leaveWhen(l, (x) => x), [dayCount(l.days), l.note, l.decision_note].filter(Boolean).join('. '), label[l.status])),
-    ...(d.reviews || []).flatMap((r) => [['Self review', r.self_review], ['Manager review', r.review], ['Reply', r.reply]].filter(([, t]) => t).map(([k, t]) => row(k, r.month.slice(0, 7), '', t, k === 'Manager review' && r.rating ? `${r.rating} ${RATINGS[r.rating]}` : '')))];
+    ...(d.reviews || []).flatMap((r) => [['Self review', r.self_review], ['Manager review', r.review], ['Reply', r.reply]].filter(([, t]) => t).map(([k, t]) => row(k, r.month.slice(0, 7), '', t, k === 'Manager review' && r.rating ? `${r.rating} ${RATINGS[r.rating]}` : ''))),
+    ...(d.review_versions || []).flatMap((r) => [['Earlier self review', r.self_review], ['Earlier manager review', r.review || (r.rating && 'No comment')], ['Earlier reply', r.reply]].filter(([, t]) => t).map(([k, t]) => row(k, r.month.slice(0, 7), `Replaced ${r.replaced_at.slice(0, 10)}`, t, k === 'Earlier manager review' && r.rating ? `${r.rating} ${RATINGS[r.rating]}` : '')))];
 }

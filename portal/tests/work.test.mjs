@@ -242,6 +242,18 @@ test('too little to go on gives no rating, and unfair things are left out', () =
   assert.deepEqual(monthSpan('2027-02', '2027-03-04'), ['2027-02-01', '2027-02-28']);
 });
 
+test('a rating goes by the agreed date, and leave is not held against anyone', () => {
+  const late = (o) => Array.from({ length: 5 }, () => doneFact({ due_date: '2027-01-18', completed_at: '2027-01-18T12:00:00Z', due_moves_all: 1, ...o }));
+  assert.deepEqual(grade(late({ agreed_date: '2027-01-08', fair_date: '2027-01-08', to_agree: true })), [0, 1]);
+  assert.deepEqual(grade(late({ agreed_date: '2027-01-18', fair_date: '2027-01-18', to_agree: false })), [100, 5]);
+  assert.deepEqual(grade(late({ due_date: '2027-01-12', agreed_date: '2027-01-12', fair_date: '2027-01-18' })), [100, 5]);
+  // Moving it into another month doesn't take it out of this one.
+  const g = monthRating([fact({ due_date: '2027-02-20', agreed_date: '2027-01-08', fair_date: '2027-01-08', to_agree: true })], [], '2027-01-01', '2027-01-31', '2027-02-02');
+  assert.deepEqual([g.due.length, g.late.length, g.toAgree.length], [1, 1, 1]);
+  const at = new Date('2027-01-10T12:00:00Z'), item = (o) => ({ due_at: '2027-01-06T00:00:00Z', closes_at: '2027-01-07T00:00:00Z', done_at: null, skipped_at: null, off_work: true, ...o });
+  assert.deepEqual([itemState(item({}), at), itemState(item({ done_at: '2027-01-06T09:00:00Z' }), at), itemState(item({ off_work: false }), at)], ['not_needed', 'on_time', 'missed']);
+});
+
 test('Teams days are added up, and what it shows now is only given if it is fresh', () => {
   const at = new Date('2027-01-08T12:00:00Z'), day = (o) => ({ active: 0, meeting: 0, away: 0, offline: 0, longest: 0, state: 'active', state_since: '2027-01-08T11:35:00Z', sampled_at: '2027-01-08T11:55:00Z', ...o });
   const a = activityOf([day({ active: 3600, away: 600, longest: 600 }), day({ active: 1800, meeting: 900, offline: 1200, longest: 900, state: 'away' })], at);
