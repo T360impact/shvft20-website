@@ -5,6 +5,7 @@
 //   #/work/calendar   by due date
 //   #/work/team       each person you manage
 //   #/work/routines   repeating work, and how it's going
+//   #/work/performance  figures, the weekly summary, goals and one-to-ones
 //   #/work/import     from Excel or CSV
 //   #/work/settings   people and projects
 //   #/work/t/<id>     My day with one task open (links in emails)
@@ -14,6 +15,7 @@ import { STATUS, PRIORITY, isOpen, ukToday, addDays, addMonths, byDue, groupByDu
 import { openTask, newTask, setStatus, canEdit, statusOf, priorityOf, dueOf } from './work-task.js';
 import importPage from './work-import.js';
 import settings from './work-settings.js';
+import performance from './work-performance.js';
 import routinesPage, { loadDay, dayGroup, dayClick, loadJobs } from './work-routines.js';
 
 const PAGE = 20;
@@ -68,9 +70,9 @@ export default async function work(el, parts) {
   const opened = parts[0] === 't' ? parts[1] : null;
   const view = opened || !VIEWS[parts[0]] ? 'day' : parts[0];
   const tabs = [['day', 'My day', '#/work'], ['list', 'List', '#/work/list'], ['board', 'Board', '#/work/board'], ['calendar', 'Calendar', '#/work/calendar'],
-    ['routines', 'Routines', '#/work/routines'], ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
+    ['routines', 'Routines', '#/work/routines'], ['performance', 'Performance', '#/work/performance'], ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
   render(el, html`<nav class="page-tabs wk-tabs" aria-label="Work">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view ? 'aria-current="page"' : '')}>${label}</a>`)}</nav>
-    ${['import', 'settings', 'routines'].includes(view) ? '' : quickAdd(w)}<div id="wk-body"><p class="loading">Loading…</p></div>`);
+    ${['import', 'settings', 'routines', 'performance'].includes(view) ? '' : quickAdd(w)}<div id="wk-body"><p class="loading">Loading…</p></div>`);
   const bar = $('.wk-tabs', el), on = $('[aria-current]', bar);
   if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
   const body = $('#wk-body', el);
@@ -78,6 +80,7 @@ export default async function work(el, parts) {
   const paint = async () => { [tasks, today] = await Promise.all([loadTasks(), view === 'day' ? loadDay(w) : []]); if (body.isConnected) VIEWS[view](body, w, tasks, refresh, today); };
   const refresh = () => paint().catch((e) => toast(e.message, 'error'));
   if (view === 'routines') return routinesPage(body, w);
+  if (view === 'performance') return performance(body, w, parts.slice(1));
   if (view === 'settings') { await loadJobs(w); return settings(body, w, () => work(el, parts)); }
   if (view === 'import') { tasks = await loadTasks(); return importPage(body, w, tasks); }
 
@@ -146,7 +149,8 @@ function myDay(el, w, tasks, _refresh, routines) {
     <details class="learn wk-about"><summary>What Work records about you</summary><div>
       <p>Each task keeps a history: when it was added, started, blocked, passed on or finished, and by whom. How long a task took is worked out from that history, in your working hours only, leaving out your days off and bank holidays. Open any of your tasks to see its times.</p>
       <p>You, whoever gave you the task and your managers can see those times. Private tasks are seen only by you and never counted.</p>
-      <p>Routines record when each one was ticked, or why it wasn't needed. You and your managers can see that. See <a href="#/work/routines">Routines</a> for your figures and how they're worked out.</p></div></details>`);
+      <p>Routines record when each one was ticked, or why it wasn't needed. You and your managers can see that. See <a href="#/work/routines">Routines</a> for your figures and how they're worked out.</p>
+      <p>You and your managers can see totals from these, such as how many tasks you finished and how many were on time, and your goals. One-to-one notes are read only by you and the manager you had it with. See <a href="#/work/performance">Performance</a> for yours. There is no score, and nothing is decided automatically.</p></div></details>`);
 }
 
 // ------------------------------------------------------------------ list
@@ -248,4 +252,4 @@ function team(el, w, tasks) {
     <p class="small muted" style="margin-top:16px">Private tasks aren't shown or counted here. The number of tasks doesn't say how big or urgent each one is.</p>`);
 }
 
-const VIEWS = { day: myDay, list, board, calendar, team, import: importPage, settings, routines: routinesPage };
+const VIEWS = { day: myDay, list, board, calendar, team, import: importPage, settings, routines: routinesPage, performance };

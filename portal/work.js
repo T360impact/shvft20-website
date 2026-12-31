@@ -18,7 +18,7 @@ export const addDays = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864
 /** Monday is 1. @param {string} d */
 export const weekday = (d) => new Date(`${d}T12:00:00Z`).getUTCDay() || 7;
 
-/** Soonest first, then the most important, then the oldest. @param {Task} a @param {Task} b */
+/** Soonest first, then the most important, then the oldest. @param {Pick<Task, 'due_date' | 'priority' | 'ref'>} a @param {Pick<Task, 'due_date' | 'priority' | 'ref'>} b */
 export const byDue = (a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999') || RANK[a.priority] - RANK[b.priority] || a.ref - b.ref;
 
 /** "Overdue by 3 days", "Today", "Tomorrow", "Fri 8 Jan". @param {string | null} d @param {string} today */
@@ -284,3 +284,73 @@ export function rates(rows) {
 export const PERIODS = { week: 'This week', month: 'This month', d30: 'Last 30 days', d90: 'Last 90 days' };
 /** @param {string} k @param {string} today @returns {[string, string]} */
 export const period = (k, today) => [k === 'week' ? addDays(today, 1 - weekday(today)) : k === 'month' ? `${today.slice(0, 7)}-01` : addDays(today, k === 'd90' ? -89 : -29), today];
+
+// ----------------------------------------------------------- performance
+
+/** One task's facts from work_performance. @typedef {{ id: string, ref: number, title: string, owner_id: string, project_id: string | null, priority: string, due_date: string | null, status: string, blocked_reason: string | null, assigned_at: string | null, started_at: string | null, completed_at: string | null, assigned_to_done: number | null, started_to_done: number | null, blocked: number, reopened: number, due_moves: number, due_moves_all: number, status_since: string | null, untimed: boolean }} Fact */
+
+export const SPANS = { week: 'This week', lastweek: 'Last week', month: 'This month', lastmonth: 'Last month', custom: 'Choose dates' };
+/** @param {string} k @param {string} today @returns {[string, string]} */
+export function span(k, today) {
+  const monday = addDays(today, 1 - weekday(today)), month = `${today.slice(0, 7)}-01`;
+  if (k === 'lastweek') return [addDays(monday, -7), addDays(monday, -1)];
+  if (k === 'lastmonth') return [`${addMonths(today.slice(0, 7), -1)}-01`, addDays(month, -1)];
+  return [k === 'month' ? month : monday, today];
+}
+
+/** The middle value, so one very long task doesn't skew it. @param {number[]} a */
+export function median(a) {
+  if (!a.length) return null;
+  const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
+  return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+}
+
+/**
+ * The tasks behind each figure. A figure is always worked out from its own
+ * list, so opening it shows exactly what was counted. Assigned, finished,
+ * blocked, reopened and moved are for the period; open and late are now.
+ * @param {Fact[]} facts @param {string} from @param {string} to @param {string} today
+ */
+export function measure(facts, from, to, today) {
+  const during = (iso) => { if (!iso) return false; const d = ukToday(new Date(iso)); return d >= from && d <= to; };
+  const doneOn = (t) => ukToday(new Date(t.completed_at));
+  const lists = {
+    assigned: facts.filter((t) => !t.untimed && during(t.assigned_at)),
+    done: facts.filter((t) => t.status === 'done' && during(t.completed_at)),
+    open: facts.filter(isOpen), late: facts.filter((t) => isOpen(t) && t.due_date && t.due_date < today),
+    blocked: facts.filter((t) => t.blocked > 0), reopened: facts.filter((t) => t.reopened > 0), moved: facts.filter((t) => t.due_moves > 0) };
+  const dated = lists.done.filter((t) => t.due_date);
+  const onTime = dated.filter((t) => doneOn(t) <= t.due_date);
+  const toDone = lists.done.filter((t) => t.assigned_to_done != null), going = lists.done.filter((t) => t.started_to_done != null);
+  // Rounded down, so 100% always means every one.
+  return { ...lists, dated, onTime, missed: dated.filter((t) => doneOn(t) > t.due_date), toDone, going, rate: dated.length ? Math.floor((100 * onTime.length) / dated.length) : null,
+    assignedToDone: median(toDone.map((t) => t.assigned_to_done)), startedToDone: median(going.map((t) => t.started_to_done)), blockedFor: lists.blocked.reduce((n, t) => n + t.blocked, 0) };
+}
+
+/** "1 urgent, 2 high, 5 normal". @param {Fact[]} tasks */
+export const mix = (tasks) => Object.keys(PRIORITY).map((k) => [tasks.filter((t) => t.priority === k).length, PRIORITY[k].toLowerCase()]).filter(([n]) => n).map(([n, k]) => `${n} ${k}`).join(', ');
+
+/** When someone may have too much on: said on the page, and easy to change. */
+export const HEAVY = { soon: 8, urgent: 3 };
+/** @param {Fact[]} facts one person's @param {string} today */
+export function load(facts, today) {
+  const soon = facts.filter((t) => isOpen(t) && t.due_date && t.due_date <= addDays(today, 7)).sort(byDue), urgent = facts.filter((t) => isOpen(t) && t.priority === 'urgent');
+  return { soon, urgent, heavy: soon.length >= HEAVY.soon || urgent.length >= HEAVY.urgent };
+}
+
+/** What one person might need help with, each with its reason and the task or routine it's about. Nothing here is a judgement of them. @param {Fact[]} facts one person's @param {Array<{ routine_id: string, title: string, missed: number }>} routines last week's @param {string | null | undefined} lastMet their last one-to-one, or null for never; undefined if it isn't known @param {string} today */
+export function toRaise(facts, routines, lastMet, today) {
+  const days = (d) => Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${d}T12:00:00Z`)) / 864e5);
+  const out = [];
+  for (const t of facts.filter(isOpen).sort(byDue)) {
+    const why = [];
+    if (t.due_date && days(t.due_date) >= 7) why.push(`${days(t.due_date)} days late`);
+    if (t.status === 'blocked' && t.status_since && days(ukToday(new Date(t.status_since))) >= 3) why.push(`blocked for ${days(ukToday(new Date(t.status_since)))} days: ${t.blocked_reason}`);
+    if (t.due_moves_all >= 2) why.push(`due date moved ${t.due_moves_all} times`);
+    if (why.length) out.push({ task: t, title: t.title, why: why.join(', ') });
+  }
+  for (const r of routines.filter((x) => x.missed >= 2)) out.push({ routine: r, title: r.title, why: `missed ${r.missed} times last week` });
+  if (lastMet === null) out.push({ title: 'No one-to-one yet', why: 'none recorded with you' });
+  else if (lastMet && days(lastMet) >= 28) out.push({ title: 'One-to-one', why: `the last one with you was ${days(lastMet)} days ago` });
+  return out;
+}

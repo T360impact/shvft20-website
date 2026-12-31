@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../vendor/xlsx-0.20.3.mjs';
-import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period } from '../work.js';
+import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise } from '../work.js';
 
 const T = '2027-01-08'; // a Friday
 let ref = 0;
@@ -143,4 +143,56 @@ test('routine rates leave out what is not needed or still open', () => {
   assert.equal(rates([{ on_time: 999, late: 0, missed: 1, not_needed: 0, open: 0 }]).done, 99);
   assert.deepEqual(period('week', '2027-01-10'), ['2027-01-04', '2027-01-10']);
   assert.deepEqual(period('d30', '2027-01-30'), ['2027-01-01', '2027-01-30']);
+});
+
+test('performance periods run Monday to Sunday and by calendar month', () => {
+  assert.deepEqual(span('week', '2027-01-10'), ['2027-01-04', '2027-01-10']);
+  assert.deepEqual(span('lastweek', '2027-01-04'), ['2026-12-28', '2027-01-03']);
+  assert.deepEqual(span('month', '2027-01-04'), ['2027-01-01', '2027-01-04']);
+  assert.deepEqual(span('lastmonth', '2027-03-31'), ['2027-02-01', '2027-02-28']);
+  assert.deepEqual(span('lastmonth', '2027-01-15'), ['2026-12-01', '2026-12-31']);
+});
+
+test('the median is the middle, not the average', () => {
+  assert.equal(median([]), null);
+  assert.equal(median([30, 5000, 10]), 30);
+  assert.equal(median([40, 10, 20, 9000]), 30);
+});
+
+const fact = (o) => task({ assigned_at: '2027-01-04T09:00:00Z', started_at: null, assigned_to_done: null, started_to_done: null, blocked: 0, blocked_reason: null, reopened: 0, due_moves: 0, due_moves_all: 0, status_since: null, untimed: false, ...o });
+const doneFact = (o) => fact({ status: 'done', completed_at: '2027-01-06T12:00:00Z', assigned_to_done: 100, ...o });
+test('each figure is counted from its own list', () => {
+  const list = [doneFact({ due_date: '2027-01-06' }), doneFact({ due_date: '2027-01-05', started_to_done: 60, assigned_to_done: 300 }), doneFact({}),
+    doneFact({ due_date: '2027-01-06', completed_at: '2027-01-11T00:00:00Z' }), // the day after the period
+    fact({ due_date: '2027-01-07' }), fact({ due_date: T, blocked: 30, status: 'blocked' }), fact({ status: 'cancelled', reopened: 2, blocked: 15 }),
+    fact({ status: 'done', completed_at: null, untimed: true }), fact({ assigned_at: '2026-12-01T09:00:00Z', due_moves: 3 })];
+  const m = measure(list, '2027-01-04', '2027-01-10', T);
+  assert.deepEqual([m.assigned.length, m.done.length, m.open.length, m.late.length], [7, 3, 3, 1]);
+  assert.deepEqual([m.dated.length, m.onTime.length, m.missed.length, m.rate], [2, 1, 1, 50]);
+  assert.deepEqual([m.assignedToDone, m.startedToDone, m.going.length], [100, 60, 1]);
+  assert.deepEqual([m.blocked.length, m.blockedFor, m.reopened.length, m.moved.length], [2, 45, 1, 1]);
+  assert.equal(measure([], '2027-01-04', T, T).rate, null);
+});
+
+test('a task finished late in the evening in summer counts on its UK day', () => {
+  const m = measure([doneFact({ due_date: '2027-07-01', completed_at: '2027-07-01T23:30:00Z' })], '2027-07-02', '2027-07-02', '2027-07-02');
+  assert.deepEqual([m.done.length, m.rate], [1, 0]);
+});
+
+test('workload shows priority, and says when it may be too much', () => {
+  assert.equal(mix([fact({ priority: 'low' }), fact({ priority: 'urgent' }), fact({})]), '1 urgent, 1 normal, 1 low');
+  const many = (n, o) => Array.from({ length: n }, () => fact(o));
+  assert.equal(load(many(7, { due_date: T }), T).heavy, false);
+  assert.equal(load(many(8, { due_date: '2027-01-15' }), T).heavy, true);
+  assert.equal(load(many(8, { due_date: '2027-01-16' }), T).heavy, false);
+  assert.equal(load(many(3, { priority: 'urgent' }), T).heavy, true);
+});
+
+test('what to raise gives its reason, and stays quiet otherwise', () => {
+  const list = [fact({ title: 'week late', due_date: '2027-01-01' }), fact({ title: 'day late', due_date: '2027-01-07' }), fact({ title: 'stuck', status: 'blocked', blocked_reason: 'venue', status_since: '2027-01-05T09:00:00Z' }),
+    fact({ title: 'just stuck', status: 'blocked', blocked_reason: 'x', status_since: '2027-01-07T09:00:00Z' }), fact({ title: 'moved', due_moves_all: 2 }), doneFact({ title: 'finished', due_moves_all: 5 })];
+  const out = toRaise(list, [{ routine_id: 'r', title: 'Inbox', missed: 2 }, { routine_id: 's', title: 'Once', missed: 1 }], '2026-12-11', T);
+  assert.deepEqual(out.map((x) => `${x.title}: ${x.why}`), ['week late: 7 days late', 'stuck: blocked for 3 days: venue', 'moved: due date moved 2 times', 'Inbox: missed 2 times last week', 'One-to-one: the last one with you was 28 days ago']);
+  assert.equal(toRaise([], [], null, T).length, 1);
+  assert.equal(toRaise([], [], undefined, T).length, 0);
 });
