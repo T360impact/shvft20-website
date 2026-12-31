@@ -78,7 +78,8 @@ const card = (title, info, body, cls = '') => html`<section class="wk-cd ${cls}"
 /** How much a figure changed. good: whether more is better, worse or neither. */
 const change = (now, was, unit = '', good = true) => { if (now == null || was == null) return ''; const n = now - was;
   return html`<span class="wk-chg ${!n || !good ? '' : n > 0 ? 'is-up' : 'is-down'}">${n ? html`<span aria-hidden="true">${n > 0 ? '▲' : '▼'}</span><span class="sr-only">${n > 0 ? 'up' : 'down'}</span> ${Math.abs(n)}${unit}` : 'No change'}</span>`; };
-const bar = (n, of) => html`<div class="wk-bar" aria-hidden="true"><i style="width:${of ? Math.max(n ? 3 : 0, (100 * n) / of) : 0}%"></i></div>`;
+/** Done in the brand gradient. rest: what is left is outstanding, so it shows yellow. */
+const bar = (n, of, rest = false) => html`<div class="wk-bar ${rest && of ? 'is-split' : ''}" aria-hidden="true"><i style="width:${of ? Math.max(n ? 3 : 0, (100 * n) / of) : 0}%"></i></div>`;
 /** A ring with a gap between parts. @param {Array<{ n: number, color: string }>} parts */
 function donut(parts, big, small) {
   const total = parts.reduce((a, p) => a + p.n, 0), live = parts.filter((p) => p.n), R = 42, C = 2 * Math.PI * R, gap = live.length > 1 ? 3 : 0;
@@ -95,7 +96,7 @@ function weekLine(weeks) {
   const max = Math.max(1, ...weeks.map((k) => k.tasks.length)), W = 700, H = 100;
   const pt = weeks.map((k, i) => [(i * W) / (weeks.length - 1), H - (H * k.tasks.length) / max]);
   const line = pt.map(([x, y], i) => (i ? `C${(pt[i - 1][0] + x) / 2},${pt[i - 1][1]} ${(pt[i - 1][0] + x) / 2},${y} ${x},${y}` : `M${x},${y}`)).join(' ');
-  return html`<div class="wk-line"><span class="wk-max">${max}</span><div class="wk-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wk-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wk-f1"/><stop offset="1" class="wk-f2"/></linearGradient></defs>
+  return html`<div class="wk-line"><span class="wk-max">${max}</span><div class="wk-plot"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wk-fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="wk-f1"/><stop offset="1" class="wk-f2"/></linearGradient><linearGradient id="wk-done" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0"><stop offset="0" stop-color="#1fb57a"/><stop offset=".52" stop-color="#7b4df5"/><stop offset="1" stop-color="#f2702e"/></linearGradient></defs>
       <path d="${line} L${W},${H} L0,${H} Z" fill="url(#wk-fade)"/><path d="${line}" class="wk-stroke"/></svg>
     ${weeks.map((k, i) => html`<button type="button" class="wk-pt ${i < 2 ? 'at-start' : i > 5 ? 'at-end' : ''}" data-week="${i}" style="left:${(100 * i) / (weeks.length - 1)}%" aria-label="Week of ${shortDay(k.from)}: ${k.tasks.length} finished"><i style="top:${100 - (100 * k.tasks.length) / max}%"></i><span><b>${k.tasks.length} finished</b>${shortDay(k.from)} to ${shortDay(k.to)}${k.part ? ', so far' : ''}</span></button>`)}</div>
     <div class="wk-x" aria-hidden="true"><span>${shortDay(weeks[0].from)}</span><span>${shortDay(weeks[7].from)}</span></div></div>`;
@@ -110,7 +111,7 @@ function cards(c, day) {
   const undated = m.done.length - m.dated.length;
   return html`<div class="wk-cards">
     ${card('Finished', 'Tasks finished in this period. The bar compares them with everything on the list: those finished, plus those still open today.', html`<div class="wk-top"><button type="button" class="wk-big" data-fig="done">${m.done.length}</button>${was ? change(m.done.length, was.done.length) : ''}${versus}</div>
-      ${bar(m.done.length, plate)}<p class="wk-say">${plate ? `${m.done.length} of ${plate} finished, ${m.open.length} still open.` : 'Nothing on the list yet.'}${m.done.length ? ` Finished: ${mix(m.done)}.` : ''}</p>`)}
+      ${bar(m.done.length, plate, true)}<p class="wk-say">${plate ? `${m.done.length} of ${plate} finished, ${m.open.length} still open.` : 'Nothing on the list yet.'}${m.done.length ? ` Finished: ${mix(m.done)}.` : ''}</p>`)}
     ${card('On time', 'Finished by the due date the task has now, out of finished tasks that had one. If a due date was moved, the list says so.', html`<div class="wk-ringrow">${donut([{ n: m.onTime.length, color: 'var(--viz-good)' }, { n: m.missed.length, color: 'var(--viz-late)' }, { n: undated, color: 'var(--viz-none)' }], m.rate == null ? none : `${m.rate}%`, 'on time')}
       <div>${legend([{ key: 'onTime', label: 'On time', n: m.onTime.length, color: 'var(--viz-good)' }, { key: 'missed', label: 'Late', n: m.missed.length, color: 'var(--viz-late)' }, { key: 'undated', label: 'No due date', n: undated, color: 'var(--viz-none)' }])}
         ${was && was.rate != null && m.rate != null ? html`<p class="wk-under">${change(m.rate, was.rate, ' points')}${versus}</p>` : ''}</div></div>`)}
@@ -140,15 +141,15 @@ function wireCards(el, w, c, changed) {
   el.addEventListener('click', (e) => infos.forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
 }
 
-/** People or projects as bars on one shared scale. Listed by name, never ranked. @param {string} title @param {string} info @param {Array<{ name: string, face?: string, m: any, view: any }>} list @param {string} tone */
-function bars(title, info, list, tone) {
+/** People or projects as bars on one shared scale. Listed by name, never ranked. @param {string} title @param {string} info @param {Array<{ name: string, face?: string, m: any, view: any }>} list */
+function bars(title, info, list) {
   const most = Math.max(1, ...list.map((x) => x.m.done.length + x.m.open.length)), step = most <= 4 ? 1 : most <= 10 ? 2 : most <= 25 ? 5 : most <= 50 ? 10 : Math.ceil(most / 50) * 10, top = Math.ceil(most / step) * step;
   const row = (x) => html`<li><div class="wk-b-head">${x.face ? html`<span class="avatar-sm" aria-hidden="true">${x.face}</span>` : ''}<strong>${x.name}</strong>${x.view}</div>
     <div class="wk-b-bar" aria-hidden="true"><i style="width:${(100 * x.m.done.length) / top}%"></i><i class="is-open" style="width:${(100 * x.m.open.length) / top}%"></i></div>
     ${smallFigs(x.m)}${x.m.open.length ? html`<span class="small muted">Open: ${mix(x.m.open)}</span>` : ''}</li>`;
   return card(title, info, html`<p class="wk-key"><span><i></i>Finished</span><span><i class="is-open"></i>Still open</span></p><ul class="wk-bars">${list.slice(0, 6).map(row)}</ul>
     ${list.length > 6 ? html`<details class="p-det"><summary><strong class="pl-main">${list.length - 6} more</strong></summary><ul class="wk-bars">${list.slice(6).map(row)}</ul></details>` : ''}
-    <div class="wk-x" aria-hidden="true">${Array.from({ length: top / step + 1 }, (_, i) => html`<span>${i * step}</span>`)}</div>`, tone);
+    <div class="wk-x" aria-hidden="true">${Array.from({ length: top / step + 1 }, (_, i) => html`<span>${i * step}</span>`)}</div>`);
 }
 const how = html`<details class="learn wk-about"><summary>How the figures are worked out</summary><div>
   <p>Press any figure to see the tasks it counts. A task counts for whoever has it now, from the day it became theirs. Private tasks and private routines are never counted.</p>
@@ -200,8 +201,8 @@ async function dashboard(el, w) {
     <div id="wk-tiles">${cards(c, who.length === 1 ? dayOf(w, who[0]) : 480)}</div>
     ${pick.project ? html`<p class="small muted">Routines don't belong to projects, so they aren't shown here.</p>` : ''}
     ${byPerson.length || projects.length > 1 ? html`<div class="wk-cards wk-second">
-      ${byPerson.length ? bars('Team', 'Each bar is one person\'s tasks: finished in this period, then still open today. People are listed by name, not ranked, and the bars don\'t say how big each task was.', byPerson.map(({ p, m }) => ({ name: p.active ? p.name : `${p.name} (left Work)`, face: initials(p.name), m, view: html`<a href="#/work/performance/p/${p.id}" aria-label="View ${p.name}">View</a>` })), 'is-people') : ''}
-      ${projects.length > 1 ? bars('Projects', 'Each bar is one project\'s tasks: finished in this period, then still open today.', projects.map((x) => ({ name: x.name, m: x.m, view: x.id ? html`<button type="button" class="linkbtn" data-project="${x.id}" aria-label="View ${x.name}">View</button>` : '' })), 'is-projects') : ''}</div>` : ''}
+      ${byPerson.length ? bars('Team', 'Each bar is one person\'s tasks: finished in this period, then still open today. People are listed by name, not ranked, and the bars don\'t say how big each task was.', byPerson.map(({ p, m }) => ({ name: p.active ? p.name : `${p.name} (left Work)`, face: initials(p.name), m, view: html`<a href="#/work/performance/p/${p.id}" aria-label="View ${p.name}">View</a>` }))) : ''}
+      ${projects.length > 1 ? bars('Projects', 'Each bar is one project\'s tasks: finished in this period, then still open today.', projects.map((x) => ({ name: x.name, m: x.m, view: x.id ? html`<button type="button" class="linkbtn" data-project="${x.id}" aria-label="View ${x.name}">View</button>` : '' }))) : ''}</div>` : ''}
     ${how}`);
   wirePeriod(el, again);
   wireCards(el, w, c, again);

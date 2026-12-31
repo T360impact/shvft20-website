@@ -1777,14 +1777,14 @@ fieldset.fga-q[disabled] { opacity: .55; }
    content as before; this layer only changes how it looks.
    ================================================================== */
 :root {
-  --viz-good: #1fb57a; --viz-good-2: #bfe8d6; --viz-late: #f2702e; --viz-none: #b9bfca; --viz-p1: #4a22c4; --viz-p2: #7b4df5; --viz-p3: #ab90f9; --viz-p4: #d8ccfd;
+  --viz-good: #1fb57a; --viz-done: linear-gradient(90deg, #1fb57a, #7b4df5 52%, #f2702e); --viz-open: #f7c933; --viz-late: #f2702e; --viz-none: #b9bfca; --viz-p1: #c8372d; --viz-p2: #ef8f1f; --viz-p3: #f7c933; --viz-p4: #fbe9ad;
   --calm-page: #f3f3f0;
   --calm-card: #ffffff;
   --calm-line: #ecece8;
   --calm-radius: 20px;
   --calm-shadow: 0 1px 2px rgba(17, 26, 44, .04), 0 4px 16px rgba(17, 26, 44, .04);
 }
-:root[data-theme="dark"] { --viz-good-2: #2b5f50; --viz-none: #6b7487; --viz-p1: #f0eaff; --viz-p2: #b79ffb; --viz-p3: #8259f0; --viz-p4: #4b35a0; --calm-page: #0f1522; --calm-card: #161e2e; --calm-line: #222b3d; --calm-shadow: none; }
+:root[data-theme="dark"] { --viz-none: #6b7487; --viz-p1: #e2645a; --viz-p4: #7d6a2c; --calm-page: #0f1522; --calm-card: #161e2e; --calm-line: #222b3d; --calm-shadow: none; }
 
 body, .main, main { background: var(--calm-page); }
 
@@ -2082,7 +2082,9 @@ button.wk-big:hover, .wk-rowfig:hover .wk-rf-n b { text-decoration: underline; t
 .wk-chg.is-down { color: var(--red-text); }
 .wk-vs { color: var(--text-2); font-size: 14px; }
 .wk-bar { margin-top: 18px; padding: 8px 10px; border: 1px solid var(--card-line); border-radius: 999px; background: linear-gradient(var(--track), var(--track)) content-box; }
-.wk-bar i { display: block; height: 14px; border-radius: 7px; background: var(--viz-good); }
+.wk-bar i { display: block; height: 14px; border-radius: 7px; background: var(--viz-done); }
+.wk-bar.is-split { background: linear-gradient(var(--viz-open), var(--viz-open)) content-box; }
+.wk-bar.is-split i { box-shadow: 2px 0 0 var(--calm-card); }
 .wk-say { margin-top: 14px; color: var(--text-2); font-size: 14px; }
 .wk-ringrow { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 28px; align-items: center; flex: 1; }
 .wk-donut { position: relative; width: 148px; height: 148px; }
@@ -2109,13 +2111,13 @@ button.wk-big:hover, .wk-rowfig:hover .wk-rf-n b { text-decoration: underline; t
 .wk-line { position: relative; margin-top: auto; padding-top: 22px; }
 .wk-plot { position: relative; height: 120px; margin: 0 8px; border-top: 1px dashed var(--slate-light); }
 .wk-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.wk-stroke { fill: none; stroke: var(--viz-good); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.wk-f1 { stop-color: var(--viz-good); stop-opacity: .16; }
-.wk-f2 { stop-color: var(--viz-good); stop-opacity: 0; }
+.wk-stroke { fill: none; stroke: url(#wk-done); stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.wk-f1 { stop-color: #7b4df5; stop-opacity: .14; }
+.wk-f2 { stop-color: #7b4df5; stop-opacity: 0; }
 .wk-max { position: absolute; top: 2px; right: 8px; color: var(--text-2); font-size: 12px; }
 .wk-pt { position: absolute; top: 0; bottom: 0; width: 12.5%; transform: translateX(-50%); padding: 0; border: 0; background: none; cursor: pointer; }
 .wk-pt::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px dashed var(--slate-light); opacity: 0; }
-.wk-pt i { position: absolute; left: 50%; width: 11px; height: 11px; margin: -5.5px; border: 2.5px solid var(--calm-card); border-radius: 50%; background: var(--viz-good); box-sizing: content-box; opacity: 0; }
+.wk-pt i { position: absolute; left: 50%; width: 11px; height: 11px; margin: -5.5px; border: 2.5px solid var(--calm-card); border-radius: 50%; background: #7b4df5; box-sizing: content-box; opacity: 0; }
 .wk-pt > span { position: absolute; z-index: 4; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 7px 11px; border-radius: 10px; background: var(--brand); color: var(--on-brand); font: 400 12px/1.4 var(--font); white-space: nowrap; opacity: 0; pointer-events: none; }
 .wk-pt > span b { display: block; font-size: 13px; }
 .wk-pt.at-start > span { left: 30%; transform: none; }
@@ -2124,17 +2126,15 @@ button.wk-big:hover, .wk-rowfig:hover .wk-rf-n b { text-decoration: underline; t
 .wk-x { display: flex; justify-content: space-between; margin-top: 10px; color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .wk-key { display: flex; gap: 18px; margin-bottom: 6px; color: var(--text-2); font-size: 13px; }
 .wk-key span { display: inline-flex; align-items: center; gap: 7px; }
-.wk-key i { width: 11px; height: 11px; border-radius: 50%; background: var(--bar); }
-.is-people { --bar: var(--viz-p2); --bar-open: var(--viz-p4); }
-.is-projects { --bar: var(--viz-good); --bar-open: var(--viz-good-2); }
-.wk-key i.is-open, .wk-b-bar i.is-open { background: var(--bar-open); }
+.wk-key i { width: 26px; height: 9px; border-radius: 5px; background: var(--viz-done); }
+.wk-key i.is-open, .wk-b-bar i.is-open { background: var(--viz-open); }
 .wk-bars > li { display: grid; gap: 7px; padding: 14px 0; }
 .wk-b-head { display: flex; align-items: center; gap: 10px; }
 .wk-b-head strong { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .wk-b-head .avatar-sm { width: 28px; height: 28px; margin: 0; background: var(--surface-muted); }
 .wk-b-head a, .wk-b-head .linkbtn { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; }
 .wk-b-bar { display: flex; gap: 2px; height: 10px; border-radius: 5px; background: var(--surface-muted); overflow: hidden; }
-.wk-b-bar i { background: var(--bar); border-radius: 5px; }
+.wk-b-bar i { background: var(--viz-done); border-radius: 5px; }
 .wk-who { display: flex; align-items: center; gap: 14px; }
 .wk-who .avatar { flex: none; width: 48px; height: 48px; font-size: 16px; }
 .wk-act { margin-top: 12px; }
