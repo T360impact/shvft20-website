@@ -72,7 +72,7 @@ const group = (w, title, tasks, { open = false, aside = '', o = {} } = {}) => (t
 export default async function work(el, parts) {
   const w = await loadWork();
   if (!w.in_work) {
-    if (w.admin) { await loadJobs(w); render(el, html`<div id="wk-body"></div>`); return settings($('#wk-body', el), w, () => work(el, parts)); }
+    if (w.admin) { await loadJobs(w); render(el, html`<div id="wk-body" class="wk-suite"></div>`); return settings($('#wk-body', el), w, () => work(el, parts)); }
     render(el, html`<div class="panel"><h2>Work</h2><p class="muted">Work is for Grow4mation staff who have been added to it. Ask your manager for an invitation.</p></div>`);
     return;
   }
@@ -81,7 +81,7 @@ export default async function work(el, parts) {
   const tabs = [['day', 'My day', '#/work'], ['review', 'Review', '#/work/review'], ['list', 'List', '#/work/list'], ['board', 'Board', '#/work/board'], ['calendar', 'Calendar', '#/work/calendar'],
     ['routines', 'Routines', '#/work/routines'], ['performance', 'Performance', '#/work/performance'], w.leads.length ? ['people', 'Profiles', '#/work/people'] : ['profile', 'My profile', '#/work/profile'], ['leave', 'Time off', '#/work/leave'], ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
   render(el, html`<nav class="page-tabs wk-tabs" aria-label="Work">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view || (k === 'people' && view === 'profile') ? 'aria-current="page"' : '')}>${label}${k === 'review' ? html`<span class="wk-count" id="wk-new" hidden></span>` : ''}</a>`)}</nav>
-    ${['import', 'settings', 'routines', 'performance', 'review', 'profile', 'people', 'leave'].includes(view) ? '' : quickAdd(w)}<div id="wk-body"><p class="loading">Loading…</p></div>`);
+    ${['import', 'settings', 'routines', 'performance', 'review', 'profile', 'people', 'leave'].includes(view) ? '' : quickAdd(w)}<div id="wk-body" class="wk-suite"><p class="loading">Loading…</p></div>`);
   const bar = $('.wk-tabs', el), on = $('[aria-current]', bar);
   if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
   const body = $('#wk-body', el);
