@@ -1,12 +1,14 @@
 // Work's performance pages.
 //   #/work/performance          figures for you, or your team
 //   #/work/performance/summary  the week, for managers
-//   #/work/performance/p/<id>   one person: figures, goals and one-to-ones
+//   #/work/performance/reviews  monthly grades, for managers
+//   #/work/performance/p/<id>   one person: figures, grades, goals and one-to-ones
 // The database sends the facts for each task you may see (migration
 // 20261231180000); measure() in ../work.js turns them into figures. Every
-// figure opens the list it was counted from. There is no score or ranking.
+// figure opens the list it was counted from. Grades are suggested from the
+// month's figures (monthGrade) and given by a manager. Nobody is ranked.
 import { db, html, render, $, $$, formData, act, must, toast, pill, openDrawer, sectionGroup, fmtDate, fmtDateTime } from '../lib.js';
-import { PRIORITY, SPANS, HEAVY, span, previous, measure, finishedByWeek, mix, load, toRaise, rates, workingTime, isOpen, ukToday } from '../work.js';
+import { GRADES, GRADE_RULE, monthSpan, monthGrade, addDays, addMonths, PRIORITY, SPANS, HEAVY, span, previous, measure, finishedByWeek, mix, load, toRaise, rates, workingTime, isOpen, ukToday } from '../work.js';
 import { initials } from '../charts.js';
 import { openTask, statusOf, priorityOf, dueOf } from './work-task.js';
 import { openRoutine } from './work-routines.js';
@@ -125,6 +127,12 @@ function cards(c, day) {
     ${card('What got in the way', 'Time blocked is working time in this period, added up. Reopened and moved count tasks, and the list says how many times.', html`<div class="wk-rows">${rowFig('blocked', m.blocked.length ? workingTime(m.blockedFor, day) : 0, 'Time blocked', m.blocked.length ? plural(m.blocked.length, 'task') : '')}${rowFig('reopened', m.reopened.length, 'Reopened', '')}${rowFig('moved', m.moved.length, 'Due date moved', '')}</div>`)}</div>`;
 }
 const TITLE = { assigned: 'Assigned', done: 'Finished', onTime: 'Finished on time', missed: 'Finished late', undated: 'Finished, with no due date', open: 'Open now', late: 'Late now', toDone: 'From assigned to finished', going: 'From started to finished', blocked: 'Blocked in this period', reopened: 'Reopened in this period', moved: 'Due date moved in this period' };
+/** One explanation open at a time; Escape or a click elsewhere closes it. */
+function closeInfos(el) {
+  const infos = $$('.wk-info', el);
+  infos.forEach((d) => { d.addEventListener('toggle', () => { if (d.open) infos.forEach((o) => { if (o !== d) o.open = false; }); }); d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && d.open) { d.open = false; $('summary', d).focus(); } }); });
+  el.addEventListener('click', (e) => infos.forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
+}
 function wireCards(el, w, c, changed) {
   const { m, rows, weeks } = c;
   $$('[data-fig]', el).forEach((b) => b.addEventListener('click', () => {
@@ -135,10 +143,7 @@ function wireCards(el, w, c, changed) {
     openList(w, TITLE[k], list, k === 'onTime' || k === 'missed' ? 'dated' : k === 'undated' ? 'done' : k, changed);
   }));
   $$('[data-week]', el).forEach((b) => b.addEventListener('click', () => { const k = weeks[Number(b.dataset.week)]; openList(w, `Finished ${shortDay(k.from)} to ${shortDay(k.to)}`, k.tasks, 'done', changed); }));
-  // One explanation open at a time; Escape or a click elsewhere closes it.
-  const infos = $$('.wk-info', el);
-  infos.forEach((d) => { d.addEventListener('toggle', () => { if (d.open) infos.forEach((o) => { if (o !== d) o.open = false; }); }); d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && d.open) { d.open = false; $('summary', d).focus(); } }); });
-  el.addEventListener('click', (e) => infos.forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
+  closeInfos(el);
 }
 
 /** People or projects as bars on one shared scale. Listed by name, never ranked. @param {string} title @param {string} info @param {Array<{ name: string, face?: string, m: any, view: any }>} list */
@@ -194,7 +199,7 @@ async function dashboard(el, w) {
   const projects = [...new Set(list.map((t) => t.project_id))].map((id) => ({ id, name: id ? w.project(id)?.name || 'Another project' : 'No project', m: measure(list.filter((t) => t.project_id === id), from, to, today) }))
     .filter((x) => x.m.done.length || x.m.open.length).sort((a, b) => Number(!a.id) - Number(!b.id) || a.name.localeCompare(b.name));
   render(el, html`<div class="page-head"><div><h1>${pick.who === 'me' ? 'Your figures' : pick.who ? w.name(pick.who) : 'Your team\'s figures'}</h1><p>${spanText([from, to])}</p></div>
-      <div class="btns">${w.manages ? html`<a class="btn secondary" href="#/work/performance/summary">Weekly summary</a>` : ''}<a class="btn secondary" href="#/work/performance/p/${who.length === 1 ? who[0] : w.me}">${who.length === 1 && who[0] !== w.me ? 'Goals and one-to-ones' : 'My goals and one-to-ones'}</a></div></div>
+      <div class="btns">${w.manages ? html`<a class="btn secondary" href="#/work/performance/reviews">Monthly reviews</a><a class="btn secondary" href="#/work/performance/summary">Weekly summary</a>` : ''}<a class="btn secondary" href="#/work/performance/p/${who.length === 1 ? who[0] : w.me}">${who.length === 1 && who[0] !== w.me ? 'Goals and one-to-ones' : 'My goals and one-to-ones'}</a></div></div>
     <div class="filters wk-filters">${periodFields()}
       ${w.manages ? html`<label class="f">Who<select data-p="who"><option value="">My team</option><option value="me" ${pick.who === 'me' ? 'selected' : ''}>Me</option>${team.map((p) => html`<option value="${p.id}" ${pick.who === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>` : ''}
       ${w.projects.length ? html`<label class="f">Project<select data-p="project"><option value="">All</option>${w.projects.map((p) => html`<option value="${p.id}" ${pick.project === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>` : ''}</div>
@@ -257,7 +262,8 @@ async function person(el, w, id) {
   const p = w.person(id), self = id === w.me;
   if (!p || !(self || p.mine)) { render(el, html`<div class="panel"><p class="muted">This page is for ${p ? `${p.name} and their managers` : 'someone who has left Work'}.</p><p><a class="btn secondary" href="#/work/performance">Your figures</a></p></div>`); return; }
   const [from, to] = dates(), today = ukToday(), week = span('lastweek', today);
-  const [b, before, goals, meetings, agreed] = await Promise.all([loadBoard(from, to), routineFigures(...week),
+  const thisMonth = today.slice(0, 7);
+  const [b, before, graded, soFar, goals, meetings, agreed] = await Promise.all([loadBoard(from, to), routineFigures(...week), db.from('work_reviews').select('*').eq('person_id', id).order('month', { ascending: false }).range(0, 59).then(must), monthFacts(thisMonth),
     db.from('work_goals').select('*').eq('person_id', id).order('created_at').range(0, 199).then(must), db.from('work_one_to_ones').select('*').eq('person_id', id).order('met_on', { ascending: false }).range(0, 199).then(must),
     db.rpc('work_one_to_one_agreed', { p_person: id }).then(must)]);
   if (!el.isConnected) return;
@@ -269,6 +275,9 @@ async function person(el, w, id) {
   const raise = self ? [] : toRaise(list, shared(before).filter((r) => r.user_id === id), direct ? lastMet(meetings, id, w.me) : undefined, today);
   const openGoals = goals.filter((g) => g.status === 'open'), closed = goals.filter((g) => g.status !== 'open');
   const goalRow = (g) => html`<li class="wk-row"><button type="button" class="wk-open" data-goal="${g.id}"><span class="wk-title">${g.title}</span><span class="small muted">${[g.target_date && `By ${fmtDate(g.target_date)}`, g.closed_at && `${GOAL[g.status][1]} ${ukDay(g.closed_at)}`].filter(Boolean).join(' · ')}</span></button><span class="wk-tags">${g.status === 'open' && g.target_date && g.target_date < today ? pill('amber', 'Past its date', 'due') : pill(GOAL[g.status][0], GOAL[g.status][1])}</span></li>`;
+  const now = soFar.of(id), due = reviewMonth(today);
+  const gradeRow = (g) => html`<li class="wk-row"><button type="button" class="wk-open" data-grade="${g.month}"><span class="wk-title">${monthName(g.month)}</span><span class="small muted">${g.reply ? 'Replied' : self ? 'Open to read the reason or reply' : 'No reply'}</span></button><span class="wk-tags">${gradePill(g.grade)}</span></li>`;
+  const openMonth = async (m) => openReview(w, p, m, graded.find((g) => g.month.startsWith(m)), self ? null : (await monthFacts(m)).of(id), again);
   const acts = agreed || [], todo = acts.filter(isOpen);
   const meetRow = (o) => { const n = acts.filter((a) => a.one_to_one_id === o.id); return html`<li class="wk-row"><button type="button" class="wk-open" data-meet="${o.id}"><span class="wk-title">${fmtDate(o.met_on)}</span><span class="small muted">${[o.met_on > today && 'Coming up', self && w.name(o.manager_id), n.length ? `${plural(n.length, 'action')}, ${n.filter(isOpen).length} open` : 'No actions'].filter(Boolean).join(' · ')}</span></button></li>`; };
   const actRow = (a) => html`<li class="wk-row">${a.can_open ? html`<button type="button" class="wk-open" data-pick="${a.task_id}"><span class="wk-title">${a.title}</span><span class="small muted">${w.name(a.owner_id)}</span></button>` : html`<span class="wk-open is-static"><span class="wk-title">${a.title}</span><span class="small muted">${w.name(a.owner_id)}</span></span>`}<span class="wk-tags">${statusOf(a)}${dueOf(a)}</span></li>`;
@@ -276,6 +285,9 @@ async function person(el, w, id) {
   render(el, html`<div class="page-head"><div class="wk-who"><span class="avatar" aria-hidden="true">${initials(p.name)}</span><div><h1>${self ? 'Your goals and one-to-ones' : p.name}</h1><p>${self ? (boss ? `Your manager is ${boss.name}.` : 'You don\'t have a manager in Work yet.') : 'Goals, one-to-ones and figures.'}</p></div></div><div class="btns"><a class="btn secondary" href="#/work/performance">All figures</a></div></div>
     <div class="wk-groups">
       ${raise.length ? sectionGroup({ title: 'Worth talking about', meta: plural(raise.length, 'thing'), open: true, body: html`<ul class="wk-list">${raise.slice(0, 5).map((x) => raiseLine(x, id))}</ul>${raise.length > 5 ? html`<details class="p-det wk-pad"><summary><strong class="pl-main">${raise.length - 5} more</strong></summary><ul class="wk-list">${raise.slice(5).map((x) => raiseLine(x, id))}</ul></details>` : ''}` }) : ''}
+      ${sectionGroup({ title: 'Monthly reviews', meta: graded.length ? `${monthName(graded[0].month)}: ${GRADES[graded[0].grade]}` : 'None yet', open: true, body: html`<p class="wk-pad wk-suggest">${monthName(thisMonth)} so far: ${now.grade ? html`${gradePill(now.grade)} <span class="muted">${now.percent}%, ${basis(now)}</span>` : html`<span class="muted">too little has been due yet to say.</span>`}</p>
+        ${graded.length ? html`<ul class="wk-list">${graded.slice(0, 3).map(gradeRow)}</ul>${graded.length > 3 ? html`<details class="p-det wk-pad"><summary><strong class="pl-main">Earlier (${graded.length - 3})</strong></summary><ul class="wk-list">${graded.slice(3).map(gradeRow)}</ul></details>` : ''}` : ''}
+        <div class="wk-pad">${self ? '' : add('wk-review', graded.some((g) => g.month.startsWith(due)) ? `Open the ${monthName(due)} review` : `Review ${monthName(due)}`)}<p class="small muted">Seen by ${self ? 'you and your managers' : `${p.name} and their managers`}. The figure so far is a guide, not a grade.</p></div>` })}
       ${sectionGroup({ title: 'Agreed actions', meta: acts.length ? `${todo.length} open, ${acts.length - todo.length} closed` : 'None yet', open: todo.length > 0, body: acts.length ? html`${todo.length ? html`<ul class="wk-list">${todo.map(actRow)}</ul>` : ''}${acts.length > todo.length ? html`<details class="p-det wk-pad"><summary><strong class="pl-main">Closed (${acts.length - todo.length})</strong></summary><ul class="wk-list">${acts.filter((a) => !isOpen(a)).map(actRow)}</ul></details>` : ''}` : html`<p class="muted small wk-pad">Actions you agree in a one-to-one are listed here, and added to that person's tasks.</p>` })}
       ${sectionGroup({ title: 'One-to-ones', meta: meetings.length ? plural(meetings.length, 'one-to-one') : 'None yet', open: true, body: html`${meetings.length ? html`<ul class="wk-list">${meetings.slice(0, 5).map(meetRow)}</ul>${meetings.length > 5 ? html`<details class="p-det wk-pad"><summary><strong class="pl-main">Earlier (${meetings.length - 5})</strong></summary><ul class="wk-list">${meetings.slice(5).map(meetRow)}</ul></details>` : ''}` : ''}
         <div class="wk-pad">${canMeet ? add('wk-meet', 'Add a one-to-one') : ''}<p class="small muted">Only the two people in a one-to-one can read its notes. Both can read everything written there.</p></div>` })}
@@ -284,6 +296,8 @@ async function person(el, w, id) {
     <div class="wk-perf-head"><h2>Figures, ${spanText([from, to])}</h2><div class="filters wk-filters">${periodFields()}</div></div>
     <div id="wk-tiles">${cards(c, dayOf(w, id))}</div>${how}`);
   wirePeriod(el, again); wireCards($('#wk-tiles', el), w, c, again); wireRaise(el, w, again);
+  $('#wk-review', el)?.addEventListener('click', (e) => act(e.currentTarget, () => openMonth(due)));
+  $$('[data-grade]', el).forEach((g) => g.addEventListener('click', () => act(g, () => openMonth(g.dataset.grade.slice(0, 7)))));
   $('#wk-goal', el).addEventListener('click', () => editGoal(id, null, again));
   $$('[data-goal]', el).forEach((b) => b.addEventListener('click', () => editGoal(id, goals.find((g) => g.id === b.dataset.goal), again)));
   $('#wk-meet', el)?.addEventListener('click', () => addMeeting(w, id, self ? boss : p, again));
@@ -339,9 +353,83 @@ async function openMeeting(w, id, changed) {
   try { await loadIt(); } catch (e) { render(box, html`<p class="muted">That didn't load: ${e.message}</p>`); }
 }
 
+// ------------------------------------------------------- monthly grades
+
+const GRADE_COLOR = { elite: 'var(--viz-elite)', performing: 'var(--viz-good)', average: 'var(--viz-open)', poor: 'var(--viz-p1)' };
+const gradePill = (g) => html`<span class="wk-grade is-${g}">${GRADES[g]}</span>`;
+const monthName = (m) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${m.slice(0, 7)}-01T12:00:00Z`));
+/** The month being reviewed: this one in its last week, otherwise the one before. */
+const reviewMonth = (today) => (addDays(today, 7).slice(0, 7) > today.slice(0, 7) ? today.slice(0, 7) : addMonths(today.slice(0, 7), -1));
+/** The facts for a month. Tasks can be finished well before they are due, so it looks back further than the month. */
+async function monthFacts(month) {
+  const [from, to] = monthSpan(month, ukToday()), [all, routines] = await Promise.all([facts(addDays(from, -120), from), routineFigures(from, to)]);
+  return { from, to, of: (id) => monthGrade(all.filter((t) => t.owner_id === id), shared(routines).filter((r) => r.user_id === id), from, to, ukToday()) };
+}
+const basis = (x) => [x.due.length && `${x.onTime.length} of ${plural(x.due.length, 'task')} on time`, x.routines.counted && `${x.routines.on_time} of ${plural(x.routines.counted, 'routine')} on time`].filter(Boolean).join(', ') || 'Nothing was due';
+const rule = html`<details class="learn wk-about"><summary>How grades are worked out</summary><div><p>The suggestion looks at what was due in the month and how much of it was done on time. Tasks count for ${GRADE_RULE.tasks}% and routines for ${GRADE_RULE.routines}%. If there were fewer than ${GRADE_RULE.least} of either, only the other is used. If there were fewer than ${GRADE_RULE.least} of both, nothing is suggested.</p>
+  <p><strong>Elite executor</strong> is ${GRADE_RULE.elite}% or more, <strong>Performing</strong> is ${GRADE_RULE.performing}% to ${GRADE_RULE.elite - 1}%, <strong>Average</strong> is ${GRADE_RULE.average}% to ${GRADE_RULE.performing - 1}% and <strong>Poor</strong> is below ${GRADE_RULE.average}%.</p>
+  <p>Tasks that are blocked, cancelled, private, or were handed over after their due date are left out. Annual leave and sickness aren't known here, and neither is how hard each task was, so a manager always decides. The person can see their grade, the reason and these figures, and can reply.</p></div></details>`;
+
+let month = '';
+async function reviews(el, w) {
+  const today = ukToday(); month ||= reviewMonth(today);
+  const [x, given] = await Promise.all([monthFacts(month), db.from('work_reviews').select('*').eq('month', `${month}-01`).range(0, 999).then(must)]);
+  if (!el.isConnected) return;
+  const again = () => reviews(el, w).catch((e) => toast(e.message, 'error'));
+  const people = w.people.filter((p) => p.mine && (p.active || given.some((g) => g.person_id === p.id))).map((p) => ({ p, s: x.of(p.id), r: given.find((g) => g.person_id === p.id) }));
+  const done = people.filter((q) => q.r), todo = people.filter((q) => !q.r), good = done.filter((q) => q.r.grade === 'elite' || q.r.grade === 'performing');
+  const help = done.filter((q) => !good.includes(q));
+  const months = Array.from({ length: 12 }, (_, i) => addMonths(today.slice(0, 7), -i));
+  const row = ({ p, s, r }) => html`<li class="wk-row"><button type="button" class="wk-open" data-review="${p.id}"><span class="wk-title">${p.name}</span><span class="small muted">${basis(s)}${s.blocked.length ? `, ${s.blocked.length} blocked` : ''}</span>${r?.reply ? html`<span class="small">Replied</span>` : ''}</button>
+    <span class="wk-tags">${r ? gradePill(r.grade) : s.grade ? html`<span class="small muted">Suggested</span>${gradePill(s.grade)}` : html`<span class="small muted">Not enough to suggest</span>`}</span></li>`;
+  const list = (rows) => html`<ul class="wk-list">${rows.slice(0, 12).map(row)}</ul>${rows.length > 12 ? html`<details class="p-det wk-pad"><summary><strong class="pl-main">${rows.length - 12} more</strong></summary><ul class="wk-list">${rows.slice(12).map(row)}</ul></details>` : ''}`;
+  render(el, html`<div class="page-head"><div><h1>Monthly reviews</h1><p>${monthName(month)}${x.to === today ? ', so far' : ''}</p></div><div class="btns"><a class="btn secondary" href="#/work/performance">All figures</a></div></div>
+    <div class="filters wk-filters"><label class="f">Month<select id="wk-month">${months.map((m) => html`<option value="${m}" ${m === month ? 'selected' : ''}>${monthName(m)}</option>`)}</select></label></div>
+    <div class="wk-cards">
+      ${card('Grades given', 'The grades managers have given for this month. Suggestions aren\'t counted until they are confirmed.', html`<div class="wk-ringrow">${donut(Object.keys(GRADES).map((k) => ({ n: done.filter((q) => q.r.grade === k).length, color: GRADE_COLOR[k] })), `${done.length}/${people.length}`, 'reviewed')}
+        <ul class="wk-legend is-plain">${Object.entries(GRADES).map(([k, label]) => html`<li><i style="background:${GRADE_COLOR[k]}" aria-hidden="true"></i><span>${label}</span><b>${done.filter((q) => q.r.grade === k).length}</b></li>`)}</ul></div>`)}
+      ${card('Aim: everyone Performing or Elite executor', 'Out of the people reviewed so far this month.', html`<div class="wk-top"><span class="wk-big is-text">${done.length ? `${good.length} of ${done.length}` : '–'}</span><span class="wk-vs">at Performing or above</span></div>${bar(good.length, done.length, true)}
+        <p class="wk-say">${!done.length ? 'Nobody has been reviewed yet.' : help.length ? `Agree what would help with ${new Intl.ListFormat('en-GB').format(help.map((q) => q.p.name))}.` : 'Everyone reviewed so far is there.'}</p>`)}</div>
+    <div class="wk-groups wk-second">
+      ${sectionGroup({ title: 'To review', meta: todo.length ? plural(todo.length, 'person', 'people') : 'All done', open: todo.length > 0, body: todo.length ? list(todo) : html`<p class="muted small wk-pad">Everyone has been reviewed for this month.</p>` })}
+      ${done.length ? sectionGroup({ title: 'Reviewed', meta: plural(done.length, 'person', 'people'), open: true, body: list(done) }) : ''}</div>${rule}`);
+  $('#wk-month', el).addEventListener('change', (e) => { month = e.target.value; again(); });
+  $$('[data-review]', el).forEach((b) => b.addEventListener('click', () => { const q = people.find((y) => y.p.id === b.dataset.review); openReview(w, q.p, month, q.r, q.s, again); }));
+  closeInfos(el);
+}
+
+/** One person's month. Their manager gives the grade; they read it and reply. s is null when only the saved figures are needed. */
+function openReview(w, p, m, r, s, changed) {
+  const self = p.id === w.me, f = r?.figures || {}, name = p.name.split(' ')[0];
+  const saved = [f.tasks_due != null && f.tasks_due > 0 && `${f.tasks_on_time} of ${plural(f.tasks_due, 'task')} on time`, f.routines_due > 0 && `${f.routines_on_time} of ${plural(f.routines_due, 'routine')} on time`, f.percent != null && `${f.percent}% overall`].filter(Boolean).join(', ');
+  const fig = (key, value, label, sub) => rowFig(key, value, label, sub);
+  const d = openDrawer(`${monthName(m)} review`, html`<div class="wk-t-head"><p class="small muted">${self ? 'Your review' : p.name}</p>${r ? html`<h3 class="wk-t-title">${gradePill(r.grade)}</h3><p class="small muted">Given by ${w.name(r.reviewed_by)}, ${fmtDateTime(r.updated_at)}${saved ? `. Based on ${saved}` : ''}.</p>` : ''}</div>
+    ${r?.note && self ? html`<section><h3>Why</h3><p class="prose">${r.note}</p></section>` : ''}
+    ${s ? html`<section><h3>${self ? 'Your figures' : 'Figures'}</h3><div class="wk-rows">${fig('onTime', `${s.onTime.length} of ${s.due.length}`, 'Tasks on time', 'Due this month')}${s.late.length ? fig('late', s.late.length, 'Late or missed', '') : ''}${s.blocked.length ? fig('blocked', s.blocked.length, 'Blocked now', 'Left out') : ''}${s.moved.length ? fig('moved', s.moved.length, 'Due date moved', 'Worth asking about') : ''}
+        ${s.routines.counted ? html`<div class="wk-rowfig is-still"><span class="wk-rf-n"><b>${s.routines.on_time} of ${s.routines.counted}</b></span><span class="wk-rf-l">Routines on time<small>${s.routines.missed} missed</small></span></div>` : ''}</div>
+      <p class="wk-suggest">${s.grade ? html`Suggested: ${gradePill(s.grade)} <span class="muted">${s.percent}%</span>` : html`<span class="muted">Too little was due this month to suggest a grade.</span>`}</p></section>` : ''}
+    ${self ? '' : html`${r?.reply ? html`<section><h3>${name}'s reply</h3><p class="prose">${r.reply}</p></section>` : ''}
+      <form class="form" id="wk-gr"><fieldset class="wk-pick"><legend>Grade</legend>${Object.entries(GRADES).map(([k, label]) => html`<label class="is-${k}"><input type="radio" name="grade" value="${k}" required ${r?.grade === k ? 'checked' : ''}><span>${label}</span></label>`)}</fieldset>
+        <label class="f"><span id="wk-why">Why</span><textarea name="note" rows="5" maxlength="4000" placeholder="What went well, and what would help next month">${r?.note || ''}</textarea></label>
+        <p class="small muted">${name} will see the grade, the reason and these figures, and can reply. Think about leave, sickness and how hard the work was before you confirm.</p><div class="btns"><button class="btn">${r ? 'Save changes' : 'Confirm grade'}</button></div></form>`}
+    ${self && r ? html`<form class="form" id="wk-re"><label class="f">Your reply (optional)<textarea name="reply" rows="5" maxlength="4000" placeholder="Anything you'd like to add or disagree with">${r.reply || ''}</textarea></label><p class="small muted">Your managers can read this.</p><div class="btns"><button class="btn">${r.reply ? 'Save reply' : 'Send reply'}</button></div></form>` : ''}`);
+  d.classList.add('wk-drawer');
+  $$('[data-fig]', d).forEach((b) => b.addEventListener('click', () => { const k = b.dataset.fig; openList(w, { onTime: 'Finished on time', late: 'Late or missed', blocked: 'Blocked now', moved: 'Due date moved' }[k], s[k], k === 'onTime' ? 'dated' : 'open', changed); }));
+  const g = $('#wk-gr', d);
+  if (g) {
+    const need = () => { const v = formData(g).grade, must = v && (v === 'poor' || v === 'average' || v !== s?.grade); g.note.required = !!must; $('#wk-why', g).textContent = must ? (v === s?.grade || v === 'poor' || v === 'average' ? 'Why, and what would help next month' : 'Why it differs from the suggestion') : 'Why (optional)'; };
+    g.addEventListener('change', need); need();
+    g.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { const v = formData(g);
+      must(await db.rpc('work_save_review', { p_person: p.id, p_month: `${m}-01`, p_grade: v.grade, p_suggested: s?.grade || null, p_note: v.note, p_figures: s ? { tasks_due: s.due.length, tasks_on_time: s.onTime.length, routines_due: s.routines.counted, routines_on_time: s.routines.on_time, blocked: s.blocked.length, moved: s.moved.length, ...(s.percent == null ? {} : { percent: s.percent }) } : {} }));
+      toast(`${name} can now see this review.`); d.close(); changed(); }); });
+  }
+  $('#wk-re', d)?.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { must(await db.rpc('work_reply_review', { p_id: r.id, p_reply: formData(e.target).reply })); toast('Reply saved.'); d.close(); changed(); }); });
+}
+
 /** @param {any} el @param {any} w @param {string[]} parts what comes after #/work/performance */
 export default async function performance(el, w, parts) {
   if (parts[0] === 'p' && parts[1]) return person(el, w, parts[1]);
+  if (parts[0] === 'reviews' && w.manages) return reviews(el, w);
   if (parts[0] === 'summary' && w.manages) return summary(el, w);
   return dashboard(el, w);
 }

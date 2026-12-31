@@ -372,3 +372,39 @@ export function finishedByWeek(facts, to) {
   const done = facts.filter((t) => t.status === 'done' && t.completed_at).map((t) => ({ t, on: ukToday(new Date(/** @type {string} */ (t.completed_at))) }));
   return Array.from({ length: 8 }, (_, i) => { const from = addDays(last, (i - 7) * 7), end = addDays(from, 6), until = end < to ? end : to; return { from, to: until, part: until < end, tasks: done.filter((d) => d.on >= from && d.on <= until).map((d) => d.t) }; });
 }
+
+// ------------------------------------------------------- monthly grades
+
+export const GRADES = { elite: 'Elite executor', performing: 'Performing', average: 'Average', poor: 'Poor' };
+/** The lowest percentage for each grade, and how the parts are weighed: said on the page, and easy to change. */
+export const GRADE_RULE = { elite: 90, performing: 75, average: 55, tasks: 70, routines: 30, least: 3 };
+
+/** The first and last day of a month, stopping at today. @param {string} month YYYY-MM @param {string} today @returns {[string, string]} */
+export const monthSpan = (month, today) => { const end = addDays(`${addMonths(month, 1)}-01`, -1); return [`${month}-01`, end < today ? end : today]; };
+
+/**
+ * What a month's suggested grade is based on: tasks that were due and
+ * routines that were due, and how many were done on time. Tasks blocked now,
+ * ones due today that aren't finished, and ones they were only given after the
+ * due date, are left out. A part with fewer
+ * than 3 things in it is too little to go on, so it isn't used; if neither
+ * can be, nothing is suggested.
+ * @param {Fact[]} facts one person's @param {Array<{ on_time: number, late: number, missed: number, not_needed: number, open: number }>} routines theirs, for the month
+ * @param {string} from @param {string} to @param {string} today
+ */
+export function monthGrade(facts, routines, from, to, today) {
+  const kept = (t) => t.status === 'done' && !!t.completed_at && ukToday(new Date(t.completed_at)) <= /** @type {string} */ (t.due_date);
+  const inMonth = facts.filter((t) => !t.untimed && t.status !== 'cancelled' && t.due_date && t.due_date >= from && t.due_date <= to
+    && !(t.assigned_at && ukToday(new Date(t.assigned_at)) > t.due_date));
+  const blocked = inMonth.filter((t) => t.status === 'blocked');
+  const due = inMonth.filter((t) => t.status !== 'blocked' && (t.status === 'done' || /** @type {string} */ (t.due_date) < today));
+  const onTime = due.filter(kept), late = due.filter((t) => !kept(t)), g = rates(routines);
+  const parts = [];
+  if (due.length >= GRADE_RULE.least) parts.push([onTime.length / due.length, GRADE_RULE.tasks]);
+  if (g.counted >= GRADE_RULE.least) parts.push([g.on_time / g.counted, GRADE_RULE.routines]);
+  const weight = parts.reduce((n, [, w]) => n + w, 0);
+  // Rounded down, so 100% always means every one. The tiny amount added undoes computer rounding (0.7 + 0.2 can come out just under 0.9).
+  const percent = weight ? Math.floor(parts.reduce((n, [v, w]) => n + v * w, 0) * 100 / weight + 1e-9) : null;
+  const grade = percent == null ? null : percent >= GRADE_RULE.elite ? 'elite' : percent >= GRADE_RULE.performing ? 'performing' : percent >= GRADE_RULE.average ? 'average' : 'poor';
+  return { due, onTime, late, blocked, moved: due.filter((t) => t.due_moves_all > 0), routines: g, percent, grade };
+}
