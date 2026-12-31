@@ -2,6 +2,7 @@
 //   #/work/performance          figures for you, or your team
 //   #/work/performance/summary  the week, for managers
 //   #/work/performance/reviews  monthly grades, for managers
+//   #/work/performance/activity Teams activity (work-activity.js)
 //   #/work/performance/p/<id>   one person: figures, grades, goals and one-to-ones
 // The database sends the facts for each task you may see (migration
 // 20261231180000); measure() in ../work.js turns them into figures. Every
@@ -12,6 +13,7 @@ import { GRADES, GRADE_RULE, monthSpan, monthGrade, addDays, addMonths, PRIORITY
 import { initials } from '../charts.js';
 import { openTask, statusOf, priorityOf, dueOf } from './work-task.js';
 import { openRoutine } from './work-routines.js';
+import activity from './work-activity.js';
 
 const minutes = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 /** How long this person's working day is; 8 hours for a team. */
@@ -199,7 +201,7 @@ async function dashboard(el, w) {
   const projects = [...new Set(list.map((t) => t.project_id))].map((id) => ({ id, name: id ? w.project(id)?.name || 'Another project' : 'No project', m: measure(list.filter((t) => t.project_id === id), from, to, today) }))
     .filter((x) => x.m.done.length || x.m.open.length).sort((a, b) => Number(!a.id) - Number(!b.id) || a.name.localeCompare(b.name));
   render(el, html`<div class="page-head"><div><h1>${pick.who === 'me' ? 'Your figures' : pick.who ? w.name(pick.who) : 'Your team\'s figures'}</h1><p>${spanText([from, to])}</p></div>
-      <div class="btns">${w.manages ? html`<a class="btn secondary" href="#/work/performance/reviews">Monthly reviews</a><a class="btn secondary" href="#/work/performance/summary">Weekly summary</a>` : ''}<a class="btn secondary" href="#/work/performance/p/${who.length === 1 ? who[0] : w.me}">${who.length === 1 && who[0] !== w.me ? 'Goals and one-to-ones' : 'My goals and one-to-ones'}</a></div></div>
+      <div class="btns">${w.manages ? html`<a class="btn secondary" href="#/work/performance/reviews">Monthly reviews</a><a class="btn secondary" href="#/work/performance/summary">Weekly summary</a>` : ''}<a class="btn secondary" href="#/work/performance/activity">Teams activity</a><a class="btn secondary" href="#/work/performance/p/${who.length === 1 ? who[0] : w.me}">${who.length === 1 && who[0] !== w.me ? 'Goals and one-to-ones' : 'My goals and one-to-ones'}</a></div></div>
     <div class="filters wk-filters">${periodFields()}
       ${w.manages ? html`<label class="f">Who<select data-p="who"><option value="">My team</option><option value="me" ${pick.who === 'me' ? 'selected' : ''}>Me</option>${team.map((p) => html`<option value="${p.id}" ${pick.who === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>` : ''}
       ${w.projects.length ? html`<label class="f">Project<select data-p="project"><option value="">All</option>${w.projects.map((p) => html`<option value="${p.id}" ${pick.project === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>` : ''}</div>
@@ -429,6 +431,7 @@ function openReview(w, p, m, r, s, changed) {
 /** @param {any} el @param {any} w @param {string[]} parts what comes after #/work/performance */
 export default async function performance(el, w, parts) {
   if (parts[0] === 'p' && parts[1]) return person(el, w, parts[1]);
+  if (parts[0] === 'activity') return activity(el, w);
   if (parts[0] === 'reviews' && w.manages) return reviews(el, w);
   if (parts[0] === 'summary' && w.manages) return summary(el, w);
   return dashboard(el, w);

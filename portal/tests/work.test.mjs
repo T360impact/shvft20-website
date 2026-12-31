@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../vendor/xlsx-0.20.3.mjs';
-import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthGrade, monthSpan } from '../work.js';
+import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthGrade, monthSpan, clockTime, activityOf, sameAction } from '../work.js';
 
 const T = '2027-01-08'; // a Friday
 let ref = 0;
@@ -239,4 +239,18 @@ test('too little to go on gives no grade, and unfair things are left out', () =>
   const g = monthGrade([doneFact({ due_date: '2027-01-05', completed_at: '2026-12-20T12:00:00Z' }), fact({ due_date: T, status: 'todo' })], [], ...monthSpan('2027-01', T), T);
   assert.deepEqual([g.due.length, g.onTime.length], [1, 1]);
   assert.deepEqual(monthSpan('2027-02', '2027-03-04'), ['2027-02-01', '2027-02-28']);
+});
+
+test('Teams days are added up, and what it shows now is only given if it is fresh', () => {
+  const at = new Date('2027-01-08T12:00:00Z'), day = (o) => ({ active: 0, meeting: 0, away: 0, offline: 0, longest: 0, state: 'active', state_since: '2027-01-08T11:35:00Z', sampled_at: '2027-01-08T11:55:00Z', ...o });
+  const a = activityOf([day({ active: 3600, away: 600, longest: 600 }), day({ active: 1800, meeting: 900, offline: 1200, longest: 900, state: 'away' })], at);
+  assert.deepEqual([a.active, a.meeting, a.inactive, a.total, a.longest, a.days], [5400, 900, 1800, 8100, 900, 2]);
+  assert.deepEqual(a.now, { state: 'away', seconds: 1500 });
+  assert.equal(activityOf([day({ sampled_at: '2027-01-08T11:49:00Z' })], at).now, null);
+  assert.deepEqual([activityOf([], at).total, activityOf([], at).now], [0, null]);
+  assert.deepEqual([0, 1500, 3600, 3660, 27000].map(clockTime), ['0 min', '25 min', '1 hr', '1 hr 1 min', '7 hrs 30 min']);
+});
+test('the same job in different words is pointed out; different jobs are not', () => {
+  for (const [a, b] of [['Book the hall', 'Please book hall'], ['Send Sam the invoice', 'Send the invoice to Sam'], ['Update the training slides', 'Update training slide'], ['Get a quote for printing', 'Get printing quotes']]) assert.ok(sameAction(a, b), `${a} / ${b}`);
+  for (const [a, b] of [['Book the hall', 'Book the train'], ['Pay invoice 12', 'Pay invoice 13'], ['Call the venue', 'Call the venue manager about parking and the fire doors'], ['', ''], ['Send it', 'Book it'], ['Budget', 'Budget for the spring event']]) assert.ok(!sameAction(a, b), `${a} / ${b}`);
 });

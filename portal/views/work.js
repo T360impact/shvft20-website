@@ -6,7 +6,8 @@
 //   #/work/team       each person you manage
 //   #/work/routines   repeating work, and how it's going
 //   #/work/performance  figures, the weekly summary, goals and one-to-ones
-//   #/work/import     from Excel or CSV
+//   #/work/review     suggestions from your email, and Microsoft 365
+//   #/work/import     from Excel, CSV or To Do
 //   #/work/settings   people and projects
 //   #/work/t/<id>     My day with one task open (links in emails)
 // Who sees which task is decided by the database (migration 20261231120000).
@@ -14,6 +15,8 @@ import { db, html, raw, render, $, $$, act, must, toast, icon, pill, openDrawer,
 import { STATUS, PRIORITY, isOpen, ukToday, addDays, addMonths, byDue, groupByDue, workload, monthGrid } from '../work.js';
 import { openTask, newTask, setStatus, canEdit, statusOf, priorityOf, dueOf } from './work-task.js';
 import importPage from './work-import.js';
+import review, { countNew } from './work-review.js';
+import { showMeetings } from './work-microsoft.js';
 import settings from './work-settings.js';
 import performance from './work-performance.js';
 import routinesPage, { loadDay, dayGroup, dayClick, loadJobs } from './work-routines.js';
@@ -69,19 +72,23 @@ export default async function work(el, parts) {
   }
   const opened = parts[0] === 't' ? parts[1] : null;
   const view = opened || !VIEWS[parts[0]] ? 'day' : parts[0];
-  const tabs = [['day', 'My day', '#/work'], ['list', 'List', '#/work/list'], ['board', 'Board', '#/work/board'], ['calendar', 'Calendar', '#/work/calendar'],
+  const tabs = [['day', 'My day', '#/work'], ['review', 'Review', '#/work/review'], ['list', 'List', '#/work/list'], ['board', 'Board', '#/work/board'], ['calendar', 'Calendar', '#/work/calendar'],
     ['routines', 'Routines', '#/work/routines'], ['performance', 'Performance', '#/work/performance'], ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
-  render(el, html`<nav class="page-tabs wk-tabs" aria-label="Work">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view ? 'aria-current="page"' : '')}>${label}</a>`)}</nav>
-    ${['import', 'settings', 'routines', 'performance'].includes(view) ? '' : quickAdd(w)}<div id="wk-body"><p class="loading">Loading…</p></div>`);
+  render(el, html`<nav class="page-tabs wk-tabs" aria-label="Work">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view ? 'aria-current="page"' : '')}>${label}${k === 'review' ? html`<span class="wk-count" id="wk-new" hidden></span>` : ''}</a>`)}</nav>
+    ${['import', 'settings', 'routines', 'performance', 'review'].includes(view) ? '' : quickAdd(w)}<div id="wk-body"><p class="loading">Loading…</p></div>`);
   const bar = $('.wk-tabs', el), on = $('[aria-current]', bar);
   if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
   const body = $('#wk-body', el);
+  // How many suggestions are waiting. The page doesn't wait for it, or fail without it.
+  const recount = () => countNew().then((n) => { const c = $('#wk-new', el); if (c) { c.hidden = !n; render(c, html`${n}<span class="sr-only"> to check</span>`); } }).catch(() => {});
+  recount();
   let tasks = [], today = [];
   const paint = async () => { [tasks, today] = await Promise.all([loadTasks(), view === 'day' ? loadDay(w) : []]); if (body.isConnected) VIEWS[view](body, w, tasks, refresh, today); };
   const refresh = () => paint().catch((e) => toast(e.message, 'error'));
   if (view === 'routines') return routinesPage(body, w);
   if (view === 'performance') return performance(body, w, parts.slice(1));
   if (view === 'settings') { await loadJobs(w); return settings(body, w, () => work(el, parts)); }
+  if (view === 'review') { tasks = await loadTasks(); return review(body, w, tasks, recount); }
   if (view === 'import') { tasks = await loadTasks(); return importPage(body, w, tasks); }
 
   // One set of listeners for every row and card, whichever view is showing.
@@ -136,6 +143,7 @@ function myDay(el, w, tasks, _refresh, routines) {
   const first = (w.name(w.me) || '').split(' ')[0];
   const say = g.overdue.length ? `${g.overdue.length} late, ${g.today.length || 'nothing'} due today.` : g.today.length ? `${g.today.length} due today.` : 'Nothing due today.';
   render(el, html`<div class="page-head"><div><h1>${new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</h1><p>${first ? `${first}, ` : ''}${first ? say.charAt(0).toLowerCase() + say.slice(1) : say}</p></div></div>
+    <div id="wk-meet" hidden></div>
     ${mine.some(isOpen) || doneToday.length || routines.length ? html`<div class="wk-groups">
       ${group(w, 'Late', g.overdue, { open: true, aside: pill('red', 'Do first'), o })}
       ${dayGroup(routines)}
@@ -150,7 +158,9 @@ function myDay(el, w, tasks, _refresh, routines) {
       <p>Each task keeps a history: when it was added, started, blocked, passed on or finished, and by whom. How long a task took is worked out from that history, in your working hours only, leaving out your days off and bank holidays. Open any of your tasks to see its times.</p>
       <p>You, whoever gave you the task and your managers can see those times. Private tasks are seen only by you and never counted.</p>
       <p>Routines record when each one was ticked, or why it wasn't needed. You and your managers can see that. See <a href="#/work/routines">Routines</a> for your figures and how they're worked out.</p>
-      <p>You and your managers can see totals from these, such as how many tasks you finished and how many were on time, and your goals. One-to-one notes are read only by you and the manager you had it with. See <a href="#/work/performance">Performance</a> for yours. Each month your manager gives you one of four grades: Poor, Average, Performing or Elite executor. Work suggests one from your tasks and routines, but your manager decides, and you can read it and reply. Nothing is decided automatically.</p></div></details>`);
+      <p>You and your managers can see totals from these, such as how many tasks you finished and how many were on time, and your goals. One-to-one notes are read only by you and the manager you had it with. See <a href="#/work/performance">Performance</a> for yours. Each month your manager gives you one of four grades: Poor, Average, Performing or Elite executor. Work suggests one from your tasks and routines, but your manager decides, and you can read it and reply. Nothing is decided automatically.</p>
+      <p>If you connect Microsoft 365, only you see the tasks it suggests, and your meetings are shown but never stored. If a Work admin has turned on Teams activity, you and your managers can see how long Teams showed you as active or away in your working hours. See <a href="#/work/performance/activity">Teams activity</a>.</p></div></details>`);
+  showMeetings($('#wk-meet', el), w).catch(() => {});
 }
 
 // ------------------------------------------------------------------ list
@@ -252,4 +262,4 @@ function team(el, w, tasks) {
     <p class="small muted" style="margin-top:16px">Private tasks aren't shown or counted here. The number of tasks doesn't say how big or urgent each one is.</p>`);
 }
 
-const VIEWS = { day: myDay, list, board, calendar, team, import: importPage, settings, routines: routinesPage, performance };
+const VIEWS = { day: myDay, review, list, board, calendar, team, import: importPage, settings, routines: routinesPage, performance };

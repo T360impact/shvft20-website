@@ -1,8 +1,9 @@
-// Bring tasks into Work from Excel or CSV: choose the file, check which
+// Bring tasks into Work from Excel, CSV or Microsoft To Do: choose the file, check which
 // column is which and who each name is, look at every task, then import.
 // The file is read in the browser and never uploaded; nothing is saved
 // until the last button.
 import { db, html, render, $, $$, act, must, pill, sectionGroup, fmtDate, toast } from '../lib.js';
+import { ms, chooseLists } from './work-microsoft.js';
 import { COLUMNS, STATUS, PRIORITY, readSheets, guessColumns, matchPerson, toTasks, ukToday } from '../work.js';
 
 const XLSX_URL = '/portal/vendor/xlsx-0.20.3.mjs';
@@ -10,9 +11,12 @@ const LIMIT = 1000;
 
 /** @param {any} el @param {any} w @param {any[]} tasks */
 export default function importPage(el, w, tasks) {
-  render(el, html`<div class="page-head"><div><h1>Import tasks</h1><p>From Excel or a CSV file. You check everything before it's saved. Dates are read day first, as in the UK.</p></div></div>
+  render(el, html`<div class="page-head"><div><h1>Import tasks</h1><p>From Excel, a CSV file or Microsoft To Do. You check everything before it's saved. Dates are read day first, as in the UK.</p></div></div>
     <section class="panel"><label class="f">Excel or CSV file<span class="hint">One task per row, with headings. The file is read on this device and isn't kept.</span><input type="file" id="wk-up" accept=".xlsx,.xls,.csv"></label></section>
+    <section class="panel wk-todo"><div><h2>Microsoft To Do</h2><p class="muted">Bring your open tasks across once. Connect To Do in <a href="#/work/review">Review</a> first.</p></div><button type="button" class="btn secondary" id="wk-todo">Choose lists</button></section>
     <div id="wk-steps"></div>`);
+  $('#wk-todo', el).addEventListener('click', (e) => act(e.currentTarget, async () => { const { lists } = await ms('todo');
+    chooseLists(lists, (sheet) => { check($('#wk-steps', el), w, tasks, sheet.name, [sheet], 0, w.me); $('#wk-steps', el).scrollIntoView({ block: 'start' }); }); }));
   $('#wk-up', el).addEventListener('change', (e) => { const file = e.target.files[0]; if (file) act(null, async () => {
     render($('#wk-steps', el), html`<p class="loading">Reading ${file.name}…</p>`);
     try {
@@ -25,7 +29,8 @@ export default function importPage(el, w, tasks) {
   }); });
 }
 
-function check(el, w, tasks, fileName, sheets, at) {
+/** @param {any} el @param {any} w @param {any[]} tasks @param {string} fileName @param {any[]} sheets @param {number} at @param {string} [forWho] who rows with no name are for, if known */
+function check(el, w, tasks, fileName, sheets, at, forWho = '') {
   const rows = sheets[at].rows;
   const { header, map } = guessColumns(rows);
   const heads = rows[header] || [];
@@ -48,7 +53,7 @@ function check(el, w, tasks, fileName, sheets, at) {
 
   const paintWho = () => {
     const list = names();
-    for (const n of list) if (!(n.toLowerCase() in who)) who[n.toLowerCase()] = matchPerson(n, people) || '';
+    for (const n of list) if (!(n.toLowerCase() in who)) who[n.toLowerCase()] = (n ? matchPerson(n, people) : forWho) || '';
     render($('#wk-who', el), html`<div class="fields">${list.map((n) => html`<label class="f">${n || (map.owner == null ? 'Every task is for' : 'Rows with no name are for')}<select data-who="${n.toLowerCase()}">${options(who[n.toLowerCase()], n ? 'Leave these out' : 'Choose…')}</select></label>`)}</div>
       ${w.role === 'member' ? html`<p class="small muted" style="margin-top:8px">You can import your own tasks. Your manager can import for the team.</p>` : ''}`);
     $$('[data-who]', el).forEach((s) => s.addEventListener('change', () => { who[s.dataset.who] = s.value; paint(); }));

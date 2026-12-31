@@ -74,6 +74,36 @@ export function workingTime(mins, day = 480) {
   return `${days} working day${days === 1 ? '' : 's'}`;
 }
 
+/** Seconds as hours and minutes on the clock, not working days. @param {number} seconds */
+export function clockTime(seconds) {
+  const m = Math.round(seconds / 60), h = Math.floor(m / 60);
+  return h ? `${h} hr${h === 1 ? '' : 's'}${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
+}
+
+/**
+ * One person's Teams days added up. now is what Teams showed at the last
+ * look, only if that was within ten minutes.
+ * @param {any[]} rows their work_activity rows, oldest first @param {Date} [at]
+ */
+export function activityOf(rows, at = new Date()) {
+  const sum = (k) => rows.reduce((n, r) => n + r[k], 0);
+  const active = sum('active'), meeting = sum('meeting'), inactive = sum('away') + sum('offline');
+  const last = rows[rows.length - 1], fresh = last && at.getTime() - Date.parse(last.sampled_at) <= 6e5;
+  return { active, meeting, inactive, total: active + meeting + inactive, longest: rows.reduce((n, r) => Math.max(n, r.longest), 0), days: rows.length,
+    now: fresh ? { state: last.state, seconds: Math.max(0, (at.getTime() - Date.parse(last.state_since)) / 1000) } : null };
+}
+
+const SMALL = new Set('a an and the to of for from in on at by with is it its be your you our we my me this that please re can could will up about'.split(' '));
+const words = (s) => new Set(String(s || '').toLowerCase().replace(/[’']/g, '').split(/[^a-z0-9]+/).filter((x) => x && !SMALL.has(x)).map((x) => (x.length > 3 ? x.replace(/s$/, '').replace(/e$/, '') : x)));
+/** Do two titles look like the same job? Only ever used to point it out, never to drop one. @param {string} a @param {string} b */
+export function sameAction(a, b) {
+  const x = words(a), y = words(b), both = [...x].filter((k) => y.has(k)).length, small = Math.min(x.size, y.size);
+  if (!small) return false;
+  // Different numbers mean different jobs: "Pay invoice 12" and "Pay invoice 13".
+  const nums = (z) => [...z].filter((k) => /\d/.test(k)).sort().join(); if (nums(x) !== nums(y)) return false;
+  return small === 1 ? x.size === y.size && both === 1 : both / small >= 0.75 && both / Math.max(x.size, y.size) >= 0.5;
+}
+
 // ------------------------------------------------------ reading a spreadsheet
 
 /** What each column can be, with the headings that usually mean it. */
