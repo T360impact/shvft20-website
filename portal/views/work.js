@@ -270,7 +270,7 @@ function team(el, w, tasks) {
   const fig = (n, label, tone) => html`<span class="wk-fig ${n && tone ? `is-${tone}` : ''}"><b>${n}</b> ${label}</span>`;
   render(el, html`<div class="page-head"><div><h1>Your team</h1><p>${people.length} ${people.length === 1 ? 'person' : 'people'}, ${sum('open')} open task${sum('open') === 1 ? '' : 's'}${sum('overdue') ? `, ${sum('overdue')} late` : ''}${sum('blocked') ? `, ${sum('blocked')} blocked` : ''}.</p></div></div>
     <div class="wk-groups">${people.map(({ p, l }) => { const open = tasks.filter((x) => x.owner_id === p.id && isOpen(x)).sort(byDue);
-      return sectionGroup({ title: p.active ? p.name : `${p.name} (left Athlete Lab)`, meta: l.now.length ? `Now: ${l.now[0].title}${l.now.length > 1 ? ` and ${l.now.length - 1} more` : ''}` : l.open ? 'Nothing in progress' : 'No open tasks',
+      return sectionGroup({ title: !p.active ? `${p.name} (left Athlete Lab)` : p.waiting ? `${p.name} (still to join)` : p.name, meta: l.now.length ? `Now: ${l.now[0].title}${l.now.length > 1 ? ` and ${l.now.length - 1} more` : ''}` : l.open ? 'Nothing in progress' : 'No open tasks',
         aside: html`<span class="wk-figs">${fig(l.open, 'open')}${fig(l.overdue, 'late', 'red')}${fig(l.blocked, 'blocked', 'red')}${fig(l.week, 'due this week')}${fig(l.done, 'done in 7 days')}</span>`,
         body: open.length ? rowList(w, open, { who: false }) : html`<p class="muted small" style="padding:12px">No open tasks.</p>` }); })}</div>
     <p class="small muted" style="margin-top:16px">Private tasks aren't shown or counted here. The number of tasks doesn't say how big or urgent each one is.</p>`);
