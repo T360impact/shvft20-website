@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../vendor/xlsx-0.20.3.mjs';
-import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthRating, goalNeeds, goalRate, reviewMonth, leaveWhen, dayCount, exportRows, monthSpan, clockTime, activityOf, sameAction } from '../work.js';
+import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthRating, goalNeeds, goalRate, reviewMonth, leaveWhen, dayCount, exportRows, monthSpan, clockTime, activityOf, sameAction, valueFor } from '../work.js';
 
 const T = '2027-01-08'; // a Friday
 let ref = 0;
@@ -290,4 +290,10 @@ test('an export says nothing about reviews or sickness unless they were asked fo
   assert.ok(plain.every((r) => Object.keys(r).join() === 'Part,When,What,Details,Status'));
   const full = exportRows({ ...d, leave: [{ kind: 'sick', status: 'recorded', starts_on: '2027-01-04', ends_on: '2027-01-04', days: 1 }], reviews: [{ month: '2027-01-01', rating: 4, review: 'Strong', self_review: null, reply: null }] });
   assert.deepEqual(full.slice(-2).map((r) => [r.Part, r.Status]), [['Sick leave', 'Recorded'], ['Manager review', '4 Performing']]);
+});
+
+test('each of the four values takes its turn, the same for everyone that day', () => {
+  const four = ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'].map((d) => valueFor(d).key);
+  assert.equal(new Set(four).size, 4);
+  assert.equal(valueFor('2027-01-05').key, four[0]);
 });

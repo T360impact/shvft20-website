@@ -1,5 +1,5 @@
 // Asking each person to connect Microsoft 365 and Fathom: a panel at the top
-// of My day until both are done or put off, and a section on their own
+// of the front page until both are done or put off, and a section on their own
 // profile. Nobody else can connect for them: each account says yes itself.
 // What is read and kept is set out in full on the Review page.
 import { html, render, $, $$, act, pill, sectionGroup } from '../lib.js';
@@ -27,7 +27,7 @@ function wire(box, w, list, from, again) {
   $$('[data-later]', box).forEach((b) => b.addEventListener('click', () => { try { localStorage.setItem(later(w, b.dataset.later), String(Date.now())); } catch { /* it will just ask again */ } again(); }));
 }
 
-/** At the top of My day: only what still needs connecting. A "Not now" lasts a week on this device. */
+/** On the front page: only what still needs connecting. A "Not now" lasts a week on this device. */
 export async function askToConnect(box, w) {
   const all = await load(w), list = all.filter((s) => !s.ok && !putOff(w, s.key));
   if (!box.isConnected) return;
