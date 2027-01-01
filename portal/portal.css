@@ -2508,19 +2508,53 @@ body:has(.wk-suite) .drawer .wk-row { padding-inline: 0; }
 #wk-see .wk-filters { align-items: flex-end; }
 #wk-see .btn { align-self: flex-end; }
 
-/* Home: one card for each application the person can open. */
-.app-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--s5); margin-top: var(--s6); }
-.app-tile { position: relative; display: flex; flex-direction: column; gap: 20px; min-height: 248px; padding: 28px; border: 1px solid var(--card-line); border-radius: 20px; background: var(--calm-card);
-  box-shadow: var(--calm-shadow); color: var(--text); text-decoration: none; overflow: hidden; transition: transform .2s ease, border-color .2s ease; }
-.app-tile::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--journey); opacity: 0; transition: opacity .2s ease; }
-.app-tile:hover { border-color: var(--text); transform: translateY(-2px); }
-.app-tile:hover::before, .app-tile:focus-visible::before { opacity: 1; }
-.app-ico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--calm-line); color: var(--text); }
-.app-words { display: grid; gap: 6px; }
-.app-words strong { font-size: 22px; letter-spacing: -.01em; }
-.app-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; font-weight: 600; font-size: 14px; }
-@media (max-width: 640px) { .app-tiles { gap: var(--s4); } .app-tile { min-height: 0; padding: 22px; } }
-@media (prefers-reduced-motion: reduce) { .app-tile { transition: none; } .app-tile:hover { transform: none; } }
+/* Home: one door for each application the person can open. Athlete Lab is the
+   navy stage; Consortium and Bids are quieter, each with its own drawing. */
+.platform-main:has(> .land) { max-width: 1440px; padding: 0 clamp(16px, 3.4vw, 56px); }
+.land { display: flex; flex-direction: column; min-height: calc(100dvh - 70px); padding: clamp(28px, 5vh, 64px) 0 clamp(24px, 4vh, 48px); }
+.land .home-head h1 { margin: 0; font-size: clamp(38px, 5.2vw, 76px); font-weight: 600; line-height: 1.04; letter-spacing: -.045em; }
+.land .home-head .grad { padding-right: .06em; }
+.land .home-head p { margin-top: 12px; font-size: 19px; }
+.app-tiles { display: grid; flex: 1; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; max-height: 760px; margin-top: clamp(24px, 4.4vh, 48px); }
+.app-tiles.has-3 .is-lab { grid-row: span 2; }
+.app-tiles.has-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 560px; }
+.app-tile { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 20px; min-height: 250px; padding: 32px; border-radius: 28px; background: var(--calm-card); box-shadow: var(--calm-shadow); color: var(--text); text-decoration: none; overflow: hidden; transition: box-shadow .3s ease; }
+.app-tile:hover { box-shadow: 0 2px 4px rgba(17, 26, 44, .05), 0 18px 48px rgba(17, 26, 44, .12); }
+.app-tile:focus-visible { outline: 3px solid #7b4df5; outline-offset: 4px; }
+.app-words { display: grid; gap: 10px; max-width: 17.5em; color: var(--text-2); font-size: 16px; line-height: 1.5; text-wrap: pretty; }
+.app-words strong { color: var(--text); font-size: clamp(28px, 2.5vw, 36px); font-weight: 600; line-height: 1.1; letter-spacing: -.035em; }
+.app-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: auto; font-weight: 600; font-size: 16px; }
+.app-tile.is-lab { min-height: 520px; padding: clamp(28px, 3.2vw, 48px); background: #111a2c; color: #fafaf8; }
+.is-lab .app-words { order: 1; margin-top: auto; color: #e3e7ee; font-size: 19px; max-width: 20em; }
+.is-lab .app-words strong { color: #fafaf8; font-size: clamp(44px, 4.6vw, 72px); line-height: 1; letter-spacing: -.045em; }
+.is-lab .app-foot { order: 2; margin-top: 0; }
+.is-lab .wh-run { top: 28px; right: 8px; width: auto; max-width: 100%; height: calc(100% - 252px); }
+.app-tile .wh-body { animation: wh-in .9s cubic-bezier(.16, 1, .3, 1) both; }
+.app-art { position: absolute; z-index: -1; right: 0; bottom: 0; width: auto; height: min(100%, 330px); max-width: 74%; }
+.app-art path { fill: none; stroke-linecap: round; }
+.app-art .art-line { stroke: var(--border); stroke-width: 1.5; }
+.app-art .art-bar { stroke: var(--text); stroke-width: 4; }
+.app-art .art-mat { fill: var(--calm-line); }
+.app-art .art-go { stroke-width: 9; transition: stroke-dashoffset .9s cubic-bezier(.16, 1, .3, 1); }
+.is-lanes .art-go { stroke: url(#al-g); stroke-dasharray: 26 200; stroke-dashoffset: -36; }
+.is-lanes .is-1 { stroke-dashoffset: -44; } .is-lanes .is-2 { stroke-dashoffset: -50; } .is-lanes .is-3 { stroke-dashoffset: -40; }
+.app-tile:hover .is-lanes .art-go, .app-tile:focus-visible .is-lanes .art-go { stroke-dashoffset: -60; }
+.is-jump .art-go { stroke: url(#aj-g); stroke-dasharray: 100 200; }
+.app-tile:hover .is-jump .art-go, .app-tile:focus-visible .is-jump .art-go { animation: art-jump 1s cubic-bezier(.3, .1, .2, 1); }
+@keyframes art-jump { from { stroke-dasharray: 0 200; } }
+:root[data-theme="dark"] .app-tile { box-shadow: inset 0 0 0 1px var(--card-line); }
+@media (max-width: 1320px) { .app-tiles.has-3 .app-words { max-width: 16em; } .has-3 .app-art { height: 138px; } }
+@media (max-width: 900px) {
+  .land { min-height: 0; }
+  .app-tiles, .app-tiles.has-2 { grid-template-columns: minmax(0, 1fr); max-height: none; gap: 16px; }
+  .app-tile { min-height: 272px; padding: 24px; border-radius: 24px; }
+  .app-tile.is-lab { min-height: 460px; padding: 24px; }
+  .is-lab .app-words { font-size: 17px; }
+  .is-lab .wh-run { top: 20px; right: 50%; height: auto; width: min(104%, 440px); translate: 50%; }
+  .app-tile:not(.is-lab) .app-foot { flex-direction: column; align-items: flex-start; }
+  .app-art { height: 132px; max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) { .app-tile, .app-art .art-go { transition: none; } .app-tile .wh-body, .app-tile .art-go { animation: none !important; } }
 .app-back { margin-bottom: var(--s3); }
 .app-back a { color: var(--text-2); text-decoration: none; }
 .app-back a:hover { color: var(--text); text-decoration: underline; }

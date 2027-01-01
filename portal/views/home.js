@@ -11,6 +11,7 @@
 import { db, html, raw, render, $, $$, must, act, toast, icon, pill, duePill, statusPill, emptyState, openDrawer, fmtMonth, fmtDate, daysUntil, segControl, bindSegments, sectionGroup, ROLE_LABEL } from '../lib.js';
 import { ring } from './profile.js';
 import { adminCall } from './team.js';
+import { runner, lanes, jump } from './brand-art.js';
 import { scoreBand } from '../calc.js';
 import { ukToday } from '../work.js';
 
@@ -51,10 +52,10 @@ const closedCard = (w) => html`<a class="ws-card" href="#/c/${w.id}"><div class=
 // Home's applications. A bid that is won becomes a consortium and moves across.
 const isBid = (w) => ['bid', 'submitted', 'lost'].includes(w.stage);
 const APPS = {
-  consortium: { title: 'Consortium', icon: 'governance', href: '#/consortium', about: 'Funded programmes: partners, targets, returns, budgets and documents.', tab: 'live', tabName: 'Live', mine: (w) => !isBid(w), card: liveCard, kinds: ['returns', 'finance', 'risks'],
+  consortium: { title: 'Consortium', icon: 'governance', art: lanes, href: '#/consortium', about: 'Funded programmes: partners, targets, returns, budgets and documents.', tab: 'live', tabName: 'Live', mine: (w) => !isBid(w), card: liveCard, kinds: ['returns', 'finance', 'risks'],
     count: (n) => (n ? `${n} live` : 'None live yet'), none: 'No live consortia',
     start: ['#/new/consortium', 'Set up a consortium', 'From a won bid or from scratch: partners, documents, targets, then publish the Summary.'] },
-  bids: { title: 'Bids', icon: 'bids', href: '#/bids', about: 'Funding applications: deadlines, the form, documents and partners.', tab: 'bids', tabName: 'In progress', mine: isBid, card: bidCard, kinds: ['bids'],
+  bids: { title: 'Bids', icon: 'bids', art: jump, href: '#/bids', about: 'Funding applications: deadlines, the form, documents and partners.', tab: 'bids', tabName: 'In progress', mine: isBid, card: bidCard, kinds: ['bids'],
     count: (n) => (n ? `${n} in progress` : 'None in progress'), none: 'No bids in progress',
     start: ['#/new/bid', 'Start a bid', 'Funder profile, deadline, the application form and guidance, then invite partners.'] },
 };
@@ -68,15 +69,15 @@ export default async function home(main, state) {
   if (apps.length === 1) { location.replace(apps[0] === 'lab' ? '#/work' : APPS[apps[0]].href); return; }
   const first = (state.profile.full_name || '').split(' ')[0];
   const hour = new Date().getHours();
-  const tile = (k, a, count) => html`<a class="app-tile" href="${a.href}"><span class="app-ico">${raw(icon(a.icon, 26))}</span>
-    <span class="app-words"><strong>${a.title}</strong><span class="muted">${a.about}</span></span>
+  const tile = (k, a, count) => html`<a class="app-tile is-${k}" href="${a.href}">${a.art}
+    <span class="app-words"><strong>${a.title}</strong><span>${a.about}</span></span>
     <span class="app-foot"><span>${count}</span><span data-wait="${k}"></span></span></a>`;
   render(main, html`
-    <div class="home-head"><h1>${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${first ? html`, <span class="grad">${first}</span>` : ''}</h1>
+    <div class="land"><div class="home-head"><h1>${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}${first ? html`, <span class="grad">${first}</span>` : ''}</h1>
       ${apps.length ? html`<p class="muted">Where would you like to go?</p>` : ''}</div>
-    ${apps.length ? html`<div class="app-tiles">${apps.map((k) => (k === 'lab' ? tile(k, { title: 'Athlete Lab', icon: 'requirements', href: '#/work', about: 'Your tasks, routines, goals and performance.' }, 'Your day')
+    ${apps.length ? html`<div class="app-tiles has-${apps.length}">${apps.map((k) => (k === 'lab' ? tile(k, { title: 'Athlete Lab', art: runner, href: '#/work', about: 'Your tasks, routines, goals and performance.' }, 'Your day')
       : tile(k, APPS[k], APPS[k].count(h.workspaces.filter((w) => w.tab === APPS[k].tab && (!w.is_demo || h.workspaces.every((x) => x.is_demo))).length))))}</div>`
-      : html`<section class="panel">${emptyState('partners', 'You\'re not part of a bid or consortium yet. Your consortium lead sends you an invitation.')}</section>`}`);
+      : html`<section class="panel">${emptyState('partners', 'You\'re not part of a bid or consortium yet. Your consortium lead sends you an invitation.')}</section>`}</div>`);
   // How much is waiting in each. The page doesn't wait for it, or fail without it.
   const show = (k, n) => { const el = $(`[data-wait="${k}"]`, main); if (el && n) render(el, pill('amber', `${n} waiting for you`)); };
   if (h.workspaces.length) waitingFor(state, h.workspaces).then((t) => Object.keys(APPS).forEach((k) => show(k, APPS[k].kinds.reduce((n, m) => n + t[m].length, 0)))).catch(() => {});
