@@ -2696,3 +2696,132 @@ button.wh-next:hover { border-color: #fff; }
   .pj .is-one .ws-card h3 { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) { .pj-hero .art-go { animation: none !important; } .pj .ws-card { transition: none; } }
+
+/* Inside a project. Every page shares one frame: a strong heading, roomy white
+   cards and round controls. The Dashboard and a bid's overview open on the
+   navy stage. Only project pages use .main-col; :where() keeps these as light
+   as the rules they replace, so a part's own style still wins. */
+.main-col { --calm-radius: 24px; }
+:where(.main-col) main { max-width: 1240px; }
+:where(.main-col) :is(.panel, .dcard, .stat, .theme-panel, .clock, .ed-card) { padding: 32px; }
+:where(.main-col) :is(.panel, .dcard) :is(.panel, .dcard) { padding: 24px; }
+.main-col .dcard.bare { padding: 0; }
+.main-col .rv-bar { padding: 16px 24px; border-radius: 20px; }
+:root[data-theme="dark"] .main-col :is(.panel, .dcard, .stat, .g-big, .in-stage) { box-shadow: inset 0 0 0 1px var(--card-line); }
+
+.main-col .page-head { margin-bottom: 36px; }
+.main-col .page-head h1, .main-col .org-head h1 { font-size: clamp(34px, 4vw, 50px); line-height: 1.04; letter-spacing: -.04em; text-wrap: balance; overflow-wrap: anywhere; }
+.main-col .page-head .eyebrow, .main-col .org-head .eyebrow { display: block; margin-bottom: 8px; font-size: 15px; }
+.main-col .page-head p { max-width: 44em; font-size: 16px; line-height: 1.55; text-wrap: pretty; }
+.main-col .page-head p.small, .main-col .page-head p.meta-line { font-size: 14px; }
+.main-col .page-head .btns .btn:not(.small) { min-height: 48px; padding-inline: 22px; }
+.main-col .part-two .page-head h1 { font-size: 30px; letter-spacing: -.03em; }
+.main-col .org-head .p-face { width: 72px; height: 72px; font-size: 22px; background: #111a2c; color: #fafaf8; }
+:root[data-theme="dark"] .main-col .org-head .p-face { background: #26314a; }
+
+.main-col .btn { border-radius: 999px; }
+.main-col .btn.small { padding-inline: 16px; }
+.main-col :is(.panel > h2, .panel header h2, .dcard-head h2, .sec-head h2:not(.display)) { font-size: 22px; line-height: 1.25; letter-spacing: -.025em; }
+.main-col :is(.panel, .dcard) :is(.panel, .dcard) :is(h2, header h2) { font-size: 18px; }
+.main-col .sec-head .display { font-size: clamp(28px, 3vw, 36px); letter-spacing: -.035em; }
+.main-col .dcard-head p { font-size: 15px; }
+
+/* Figures: the number first, its label plain and never cut short. */
+.main-col .stat-icon { display: none; }
+.main-col .stat .stat-label { overflow: visible; font-size: 15px; line-height: 1.35; white-space: normal; }
+.main-col .stat .stat-value b, .main-col .g-num { font-size: 44px; font-weight: 500; line-height: 1.05; letter-spacing: -.04em; }
+.main-col .stat .stat-value b { overflow-wrap: anywhere; }
+.main-col .stat .stat-foot { border-top: 0; padding-top: 0; font-size: 14px; }
+.main-col .g-big { padding: 28px 32px; }
+.main-col :is(.stats, .g-bigs, .dgrid, .grid2, .p-two, .themes) { gap: 20px; }
+.main-col .dgrid { margin-top: 20px; }
+
+/* Tabs and switches, as on the Consortium and Bids pages. */
+.main-col .page-tabs { border-radius: 999px; scrollbar-width: none; }
+.main-col .page-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 20px; border-radius: 999px; font-size: 15px; }
+.main-col .seg { background: var(--calm-line); }
+.main-col .seg-btn { min-height: 40px; padding-inline: 18px; font-size: 14px; }
+
+/* Lists and tables */
+.main-col details.tgroup { border: 0; border-top: 1px solid var(--calm-line); border-radius: 0; background: none; }
+.main-col details.tgroup + details.tgroup { margin-top: 0; }
+.main-col details.tgroup > summary { min-height: 60px; padding-inline: 12px; margin-inline: -12px; border: 0; border-radius: 12px; }
+.main-col .tg-title { font-size: 16px; }
+.main-col .tg-body { padding: 0 0 20px; }
+.main-col table:not(.matrix):not(.entry) thead th { font-size: 13px; }
+.main-col .p-list a { padding-block: 20px; }
+.main-col .p-list .pl-main > strong, .main-col .pl-main > strong { font-size: 17px; letter-spacing: -.01em; }
+.main-col .g-track { height: 10px; }
+.main-col .g-bar-name { font-size: 16px; }
+.main-col .banner, .main-col .lead-banner { padding: 18px 24px; border: 0; border-radius: 20px; font-size: 15px; }
+.main-col .banners { gap: 12px; }
+.main-col .banners .lead-banner { box-shadow: var(--calm-shadow); background: var(--calm-card); }
+.main-col .lead-banner { background: var(--calm-line); }
+.main-col .rtile, .main-col .risk-detail { border-radius: 20px; }
+.main-col .summary-page > .sec:not(.bare) { padding: 32px; border: 0; border-radius: 24px; background: var(--calm-card); box-shadow: var(--calm-shadow); margin-top: 20px; }
+.main-col .theme-panel[class*="hue-"] > header { margin: -32px -32px 20px; padding: 24px 32px; }
+
+/* The menu */
+.app:not(.top-only) .side { gap: 28px; padding-inline: 20px; }
+.app:not(.top-only) .ws-name strong { font-size: 20px; line-height: 1.2; letter-spacing: -.025em; }
+.app:not(.top-only) .side nav a { min-height: 46px; padding-inline: 14px; border-radius: 14px; font-size: 15px; }
+
+/* The stage */
+.in-stage { display: block; min-height: 340px; margin-bottom: 20px; }
+.main-col .in-stage .eyebrow { color: var(--on-navy-2); font-size: 16px; }
+.main-col .in-stage h1 { margin: 12px 0 20px; color: inherit; font-size: clamp(38px, 5vw, 68px); line-height: 1; letter-spacing: -.045em; text-wrap: balance; }
+.in-stage .g-say { margin: 0; color: #e3e7ee; font-size: 19px; }
+.in-stage .g-say strong { color: #fafaf8; }
+.in-stage .g-clock { max-width: 440px; margin-top: 44px; }
+.in-stage .g-clock .g-track { height: 8px; background: rgba(255, 255, 255, .16); }
+.in-stage .g-clock .g-fill { min-width: 8px; background: var(--journey); }
+.in-stage .muted { color: var(--on-navy-2); font-size: 14px; }
+.in-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
+.in-stage .app-art { bottom: 0; height: 100%; max-width: 50%; }
+.in-stage .app-art .art-line { stroke: rgba(255, 255, 255, .2); }
+.in-stage .app-art .art-bar { stroke: #fafaf8; }
+.in-stage .app-art .art-mat { fill: #26314a; }
+@media (max-width: 1100px) { .main-col .stats-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  :where(.main-col) :is(.panel, .dcard, .stat, .theme-panel, .clock, .ed-card) { padding: 24px 20px; }
+  :where(.main-col) :is(.panel, .dcard) :is(.panel, .dcard) { padding: 20px 16px; }
+  .main-col .summary-page > .sec:not(.bare) { padding: 24px 20px; }
+  .main-col .theme-panel[class*="hue-"] > header { margin: -24px -20px 16px; padding: 20px; }
+  .main-col .page-head { margin-bottom: 28px; }
+  .main-col .org-head .p-face { width: 56px; height: 56px; font-size: 18px; }
+  .main-col .g-big { padding: 20px; }
+  .main-col .stat .stat-value b, .main-col .g-num { font-size: 34px; }
+  .in-stage { min-height: 0; padding-top: 190px; }
+  .in-stage .app-art { top: 0; bottom: auto; height: 190px; max-width: none; }
+  .in-stage .g-say { flex-wrap: wrap; font-size: 17px; }
+  .in-stage .g-clock { margin-top: 28px; }
+}
+@media (prefers-reduced-motion: reduce) { .in-stage .art-go { animation: none !important; } }
+.main-col .theme-panel[class*="hue-"] { border-top: 0; }
+.main-col .banner:is(.warn, .bad, .ok, .info) { background: var(--calm-card); box-shadow: var(--calm-shadow); }
+.main-col .p-list .avatar-sm, .main-col .people .avatar-sm { width: 44px; height: 44px; margin: 0; background: var(--calm-page); color: var(--text); font-size: 14px; }
+.main-col :is(.page-head, .summary-page > .btns) .btn.secondary { background: var(--calm-card); box-shadow: var(--calm-shadow); }
+.main-col :is(.page-head, .summary-page > .btns) .btn.secondary:hover { background: var(--brand-tint); }
+.app:not(.top-only) .side-sec nav a, .app:not(.top-only) .side-sec a { min-height: 42px; font-size: 14px; }
+/* A folded group standing on the page itself is its own card. */
+.main-col details.tgroup:not(:is(.panel, .dcard, .sec) *) { padding: 6px 32px; border: 0; border-radius: 20px; background: var(--calm-card); box-shadow: var(--calm-shadow); }
+.main-col details.tgroup:not(:is(.panel, .dcard, .sec) *) + details.tgroup { margin-top: 12px; }
+@media (max-width: 760px) { .main-col details.tgroup:not(:is(.panel, .dcard, .sec) *) { padding-inline: 20px; } }
+.main-col .stats + :is(section, .panel, .dcard, details, .seg, .filters, .group-tools) { margin-top: 20px; }
+.main-col .stat .stat-foot { align-items: flex-start; }
+.main-col .stat .stat-foot .icon { margin-top: 4px; }
+@media (max-width: 760px) {
+  .main-col .page-tabs { border-radius: 26px; }
+  .main-col .page-tabs a { padding-inline: 16px; }
+}
+/* Pale tiles that carry light text in dark mode. */
+:root[data-theme="dark"] .main-col :is(.chip-neutral, .rtile-icon, .avatar-sm) { background: #26314a; color: #eef0f2; }
+:root[data-theme="dark"] .main-col i.s-none { background: #4a556c; }
+:root[data-theme="dark"] .main-col circle.s-none { background: none; }
+/* Long money figures stay on one line. */
+.main-col .stat { padding-inline: 24px; }
+.main-col .stat .stat-value b { font-size: 38px; }
+@media (max-width: 760px) { .main-col .stat { padding-inline: 18px; } .main-col .stat .stat-value b { font-size: 26px; } }
+/* Cards side by side start level; the grid's gap spaces them. */
+.main-col :is(.grid2, .p-two, .dgrid) > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+.main-col .lw-weekdue + .lw-trackers { margin-top: 0; }

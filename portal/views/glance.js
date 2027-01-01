@@ -10,6 +10,7 @@ import { targetBar, started, stateBar, periodNow, inPeriod } from './bars.js';
 import { clearNames } from '../calc.js';
 import { loadLines, partnerRows } from './partner.js';
 import { loadVoice, drawVoice } from './voice.js';
+import { lanes } from './brand-art.js';
 
 const fromReports = (p) => p.reported?.any && !p.totals.reached && !p.totals.sessions && !p.totals.attendances;
 const figure = (p, k) => (fromReports(p) ? p.reported?.[k] : p.totals?.[k]);
@@ -68,12 +69,12 @@ export default async function glance(ctx, el) {
   const needLine = needs.length ? `${needs.length} thing${needs.length === 1 ? ' needs' : 's need'} you` : 'Nothing needs you today';
 
   render(el, html`
-    <section class="g-hero">
+    <section class="g-hero wh-hero in-stage ${el.querySelector('.in-stage') ? '' : 'is-new'}">${lanes}<div class="wh-words">
       <span class="eyebrow">${['Dashboard', c.funder, c.programme].filter(Boolean).join(' · ')}</span><h1>${c.name}</h1>
       <p class="g-say"><span class="g-dot tone-${statusTone}"></span><strong>${status}.</strong> ${needLine}.</p>
       ${t.months ? html`<div class="g-clock"><strong>${t.month ? `Month ${t.month} of ${t.months}` : `Starts ${fmtDate(t.start)}`}</strong>
         <span class="g-track"><span class="g-fill tone-brand" style="width:${Math.min(100, (100 * (t.month || 0)) / t.months)}%"></span></span>
-        <span class="small muted">${fmtDate(t.start)} to ${fmtDate(t.end)}</span></div>` : ''}
+        <span class="small muted">${fmtDate(t.start)} to ${fmtDate(t.end)}</span></div>` : ''}</div>
     </section>
 
     ${needs.length ? html`<section class="panel g-needs"><header><h2>Needs you</h2>${needs.length > 3 ? html`<a class="small" href="${moreHref}">See all ${needs.length}</a>` : ''}</header>

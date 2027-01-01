@@ -4,6 +4,7 @@
 // reviews uploads and converts the workspace when the bid is won.
 import { db, html, raw, render, $, $$, formData, toast, act, must, icon, pill, duePill, countdown, statCard, emptyState, fmtDate, fmtDateTime, fmtMoney, statusPill, daysUntil, uploadFile, openFile, today } from '../lib.js';
 import { chart, ring, stackedBars } from '../charts.js';
+import { jump } from './brand-art.js';
 
 // Standard reasons for returning an item, so the same quality bar applies
 // to every partner and every bid.
@@ -60,10 +61,10 @@ export default async function bid(ctx, el, [itemId] = []) {
   const pct = summary.pct ?? 0;
 
   render(el, html`
-    <div class="page-head"><div><span class="eyebrow m-bids">${raw(icon('bids', 16))}${c.stage === 'live' ? 'Bid record' : 'Bid workspace'} · ${c.funder || 'Funder to confirm'}</span><h1>${c.name}</h1>
-      <p style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">${statusPill(c.stage)}${open ? countdown(c.bid_deadline) : ''}
-        ${c.bid_deadline ? html`<span class="small muted">Deadline ${fmtDate(c.bid_deadline)}${c.grant_value ? ` · ${fmtMoney(c.grant_value)}` : ''}</span>` : ''}</p></div>
-      ${ctx.manages && open ? html`<div class="btns"><a class="btn" href="#add-item-card">${raw(icon('add', 18))}Add item</a></div>` : ''}</div>
+    <section class="wh-hero in-stage ${$('.in-stage', el) ? '' : 'is-new'}">${jump}<div class="wh-words"><span class="eyebrow m-bids">${raw(icon('bids', 16))}${c.stage === 'live' ? 'Bid record' : 'Bid workspace'} · ${c.funder || 'Funder to confirm'}</span><h1>${c.name}</h1>
+      <p class="in-facts">${statusPill(c.stage)}${open ? countdown(c.bid_deadline) : ''}
+        ${c.bid_deadline ? html`<span class="small muted">Deadline ${fmtDate(c.bid_deadline)}${c.grant_value ? ` · ${fmtMoney(c.grant_value)}` : ''}</span>` : ''}</p>
+      ${ctx.manages && open ? html`<div class="btns"><a class="btn" href="#add-item-card">${raw(icon('add', 18))}Add item</a></div>` : ''}</div></section>
 
     <div class="grid2 split" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr)">
       <section class="panel m-bids" style="display:grid;justify-items:center;gap:12px;text-align:center">
