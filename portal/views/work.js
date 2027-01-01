@@ -1,5 +1,6 @@
 // Athlete Lab: Grow4mation's own tasks. Staff only.
-//   #/work            My day
+//   #/work            the front page: hello, today, our values (work-home.js)
+//   #/work/day        My day
 //   #/work/list       every task you can see, with filters
 //   #/work/board      by status, drag or tap to move
 //   #/work/calendar   by due date
@@ -20,7 +21,7 @@ import { openTask, newTask, setStatus, canEdit, statusOf, priorityOf, dueOf } fr
 import importPage from './work-import.js';
 import review, { countNew } from './work-review.js';
 import { showMeetings } from './work-microsoft.js';
-import { askToConnect } from './work-connect.js';
+import labHome from './work-home.js';
 import settings from './work-settings.js';
 import performance from './work-performance.js';
 import profile, { people } from './work-profile.js';
@@ -78,11 +79,11 @@ export default async function work(el, parts) {
     return;
   }
   const opened = parts[0] === 't' ? parts[1] : null;
-  const view = opened || !VIEWS[parts[0]] ? 'day' : parts[0];
-  const tabs = [['day', 'My day', '#/work'], ['review', 'Review', '#/work/review'], ['list', 'List', '#/work/list'], ['board', 'Board', '#/work/board'], ['calendar', 'Calendar', '#/work/calendar'],
+  const view = opened ? 'day' : !parts[0] ? 'home' : VIEWS[parts[0]] ? parts[0] : 'day';
+  const tabs = [['home', 'Home', '#/work'], ['day', 'My day', '#/work/day'], ['review', 'Review', '#/work/review'], ['list', 'List', '#/work/list'], ['board', 'Board', '#/work/board'], ['calendar', 'Calendar', '#/work/calendar'],
     ['routines', 'Routines', '#/work/routines'], ['performance', 'Performance', '#/work/performance'], w.leads.length ? ['people', 'Profiles', '#/work/people'] : ['profile', 'My profile', '#/work/profile'], ['leave', 'Time off', '#/work/leave'], ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
   render(el, html`<nav class="page-tabs wk-tabs" aria-label="Athlete Lab">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view || (k === 'people' && view === 'profile') ? 'aria-current="page"' : '')}>${label}${k === 'review' ? html`<span class="wk-count" id="wk-new" hidden></span>` : ''}</a>`)}</nav>
-    ${['import', 'settings', 'routines', 'performance', 'review', 'profile', 'people', 'leave'].includes(view) ? '' : quickAdd(w)}<div id="wk-body" class="wk-suite"><p class="loading">Loading…</p></div>`);
+    ${['home', 'import', 'settings', 'routines', 'performance', 'review', 'profile', 'people', 'leave'].includes(view) ? '' : quickAdd(w)}<div id="wk-body" class="wk-suite"><p class="loading">Loading…</p></div>`);
   const bar = $('.wk-tabs', el), on = $('[aria-current]', bar);
   if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
   const body = $('#wk-body', el);
@@ -90,7 +91,7 @@ export default async function work(el, parts) {
   const recount = () => countNew().then((n) => { const c = $('#wk-new', el); if (c) { c.hidden = !n; render(c, html`${n}<span class="sr-only"> to check</span>`); } }).catch(() => {});
   recount();
   let tasks = [], today = [];
-  const paint = async () => { [tasks, today] = await Promise.all([loadTasks(), view === 'day' ? loadDay(w) : []]); if (body.isConnected) VIEWS[view](body, w, tasks, refresh, today); };
+  const paint = async () => { [tasks, today] = await Promise.all([loadTasks(), view === 'day' || view === 'home' ? loadDay(w) : []]); if (body.isConnected) VIEWS[view](body, w, tasks, refresh, today); };
   const refresh = () => paint().catch((e) => toast(e.message, 'error'));
   if (view === 'routines') return routinesPage(body, w);
   if (view === 'performance') return performance(body, w, parts.slice(1));
@@ -153,7 +154,7 @@ function myDay(el, w, tasks, _refresh, routines) {
   const first = (w.name(w.me) || '').split(' ')[0];
   const say = g.overdue.length ? `${g.overdue.length} late, ${g.today.length || 'nothing'} due today.` : g.today.length ? `${g.today.length} due today.` : 'Nothing due today.';
   render(el, html`<div class="page-head"><div><h1>${new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</h1><p>${first ? `${first}, ` : ''}${first ? say.charAt(0).toLowerCase() + say.slice(1) : say}</p></div></div>
-    <div id="wk-ask" hidden></div><div id="wk-meet" hidden></div>
+    <div id="wk-meet" hidden></div>
     ${mine.some(isOpen) || doneToday.length || routines.length ? html`<div class="wk-groups">
       ${group(w, 'Late', g.overdue, { open: true, aside: pill('red', 'Do first'), o })}
       ${dayGroup(routines)}
@@ -172,7 +173,6 @@ function myDay(el, w, tasks, _refresh, routines) {
       <p>Your <a href="#/work/profile">profile</a> holds your monthly goals, areas to improve, annual leave, monthly reviews and your photo, if you add one. You, your managers and the platform's owner can see them. Athlete Lab admins can also see your photo, introduction and job details. Each month you can write a short self review, and your manager rates the month from 1 (Poor) to 5 (Elite executor). Athlete Lab suggests a rating from your tasks and routines, but your manager decides, and you can read it and reply. Nothing is decided automatically.</p>
       <p>Sick leave is seen only by you, your own manager and the platform's owner, and you never have to give a reason. Colleagues in your team see that you're off, not why. Your profile lists who has looked at your reviews and sick leave, and lets you download your data.</p>
       <p>If you connect Microsoft 365, only you see the tasks it suggests, and your meetings are shown but never stored. The same goes for tasks suggested from Fathom: only you see them, and transcripts are never stored. If the platform's owner has turned on Teams activity, you, your managers, the owner and anyone the owner allows can see how long Teams showed you as active or away in your working hours. See <a href="#/work/performance/activity">Teams activity</a>.</p></div></details>`);
-  askToConnect($('#wk-ask', el), w).catch(() => {});
   showMeetings($('#wk-meet', el), w).catch(() => {});
 }
 
@@ -275,4 +275,4 @@ function team(el, w, tasks) {
     <p class="small muted" style="margin-top:16px">Private tasks aren't shown or counted here. The number of tasks doesn't say how big or urgent each one is.</p>`);
 }
 
-const VIEWS = { day: myDay, review, list, board, calendar, team, import: importPage, settings, routines: routinesPage, performance, profile, people, leave };
+const VIEWS = { home: labHome, day: myDay, review, list, board, calendar, team, import: importPage, settings, routines: routinesPage, performance, profile, people, leave };
