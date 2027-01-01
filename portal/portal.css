@@ -2502,3 +2502,7 @@ body:has(.wk-suite) .drawer .wk-row { padding-inline: 0; }
 .wk-link .small { max-width: 62ch; }
 .wk-ask .wk-pad, #wk-accounts .wk-pad { padding: 12px 0 0; }
 @media (max-width: 720px) { .wk-link { padding-bottom: 6px; } }
+/* Teams activity: the owner's choices sit clear of the figures, with the button level with the boxes. */
+.wk-suite .wk-cd + .tgroup { margin-top: var(--s5); }
+#wk-see .wk-filters { align-items: flex-end; }
+#wk-see .btn { align-self: flex-end; }

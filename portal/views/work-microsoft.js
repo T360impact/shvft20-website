@@ -45,7 +45,7 @@ const connectForm = (a) => html`<form class="form" id="wk-ms-form">
 const privacy = html`<details class="learn wk-about"><summary>What is read and kept</summary><div>
   <p><strong>Email.</strong> Only emails you flag and folders you choose are read. Work looks for sentences that ask for something, using fixed rules and no AI. It keeps that one sentence, the subject, who sent it and a link, and never the email. When you add or turn down a suggestion, those words are deleted from your Review inbox; a task you add keeps the subject, the link and whatever is in its details. Suggestions you don't deal with are deleted after 45 days.</p>
   <p><strong>Who sees it.</strong> Suggestions are seen only by you, not your manager. A task you add from one follows the usual rules.</p>
-  <p><strong>Teams.</strong> If a Work admin turns on Teams activity, connecting also means Work adds up how long Teams shows you as active or away in your working hours. You would be told first. See <a href="#/work/performance/activity">Teams activity</a>.</p>
+  <p><strong>Teams.</strong> If the platform's owner turns on Teams activity, connecting also means Work adds up how long Teams shows you as active or away in your working hours. You would be told first. See <a href="#/work/performance/activity">Teams activity</a>.</p>
   <p><strong>Leaving.</strong> Disconnecting deletes the sign-in and every email suggestion. Tasks you already added stay, and Teams totals already recorded are deleted after 90 days.</p></div></details>`;
 
 /** The Microsoft 365 section of the Review page. */
