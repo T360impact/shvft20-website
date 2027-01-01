@@ -198,6 +198,6 @@ export const teamOrg = (orgs) => { const t = orgs.filter((o) => o.relationship =
 export function landing(profile, memberships, work = false) {
   if (isConvenor(profile, memberships) || (memberships || []).some((m) => m.role === 'lead')) return null;
   const ids = [...new Set((memberships || []).map((m) => m.consortium_id))];
-  // Staff who are only in Work go straight to their day.
-  return ids.length === 1 ? `#/c/${ids[0]}` : !ids.length && work ? '#/work' : null;
+  // Staff who are only in Athlete Lab go straight to their day; with a project too, they choose on Home.
+  return work ? (ids.length ? null : '#/work') : ids.length === 1 ? `#/c/${ids[0]}` : null;
 }

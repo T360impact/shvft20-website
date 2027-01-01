@@ -1,4 +1,4 @@
-// Work's routines: things done again and again, kept apart from tasks.
+// Athlete Lab's routines: things done again and again, kept apart from tasks.
 //   My day shows today's (dayGroup); #/work/routines shows how they're going,
 //   for you and the people you manage, and is where they are set up.
 // The database decides who sees and does what (migration 20261231150000).
@@ -15,7 +15,7 @@ const lastDay = (i) => day(new Date(Date.parse(i.closes_at) - 1));
 const loadRoutines = async () => must(await db.from('work_routines').select('*').order('title').range(0, 999));
 /** Job roles and who holds them. */
 export async function loadJobs(w) {
-  // What a Work admin sets up for profiles and leave. Nobody else can load it.
+  // What an Athlete Lab admin sets up for profiles and leave. Nobody else can load it.
   if (w.admin) w.setup = must(await db.rpc('work_staff_setup'));
   const [jobs, held] = await Promise.all([db.from('work_job_roles').select('id, name').order('name').then(must), db.from('work_job_role_people').select('role_id, user_id').range(0, 999).then(must)]);
   w.jobs = jobs.map((j) => ({ ...j, members: held.filter((h) => h.role_id === j.id).map((h) => h.user_id) }));
@@ -163,7 +163,7 @@ export default async function routines(el, w) {
       <div class="btns"><select id="wk-period" aria-label="Period">${Object.entries(PERIODS).map(([k, v]) => html`<option value="${k}" ${k === shown ? 'selected' : ''}>${v}</option>`)}</select><button type="button" class="btn" id="wk-add-r">Add a routine</button></div></div>
     ${list.length ? html`<div class="wk-groups">
       ${mine.length ? sectionGroup({ title: 'How yours are going', meta: count(mine.length), open: true, aside: summary(mine.filter((f) => !f.private)), body: html`<ul class="wk-list">${mine.map(row)}</ul>` }) : ''}
-      ${team.map(({ p, rows }) => sectionGroup({ title: p.active ? p.name : `${p.name} (left Work)`, meta: count(rows.length), aside: summary(rows), body: html`<ul class="wk-list">${rows.map(row)}</ul>` }))}
+      ${team.map(({ p, rows }) => sectionGroup({ title: p.active ? p.name : `${p.name} (left Athlete Lab)`, meta: count(rows.length), aside: summary(rows), body: html`<ul class="wk-list">${rows.map(row)}</ul>` }))}
       ${live.length ? sectionGroup({ title: 'Routines set up', meta: count(live.length), open: !mine.length && !team.length, body: html`<ul class="wk-list">${live.map(setRow)}</ul>` }) : ''}
       ${stopped.length ? sectionGroup({ title: 'Stopped', meta: count(stopped.length), body: html`<ul class="wk-list">${stopped.map(setRow)}</ul>` }) : ''}</div>`
     : html`<section class="panel">${emptyState('empty', 'No routines yet. Add something you do every day, week or month, and it will be in My day whenever it\'s due.')}</section>`}

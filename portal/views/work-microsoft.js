@@ -1,4 +1,4 @@
-// Microsoft 365 in Work: connecting your own account, choosing what is
+// Microsoft 365 in Athlete Lab: connecting your own account, choosing what is
 // read, today's meetings, and bringing tasks in from To Do. The edge
 // function work-microsoft talks to Microsoft; sign-in tokens never reach
 // the browser. Everything here is about the person signed in.
@@ -40,12 +40,12 @@ const connectForm = (a) => html`<form class="form" id="wk-ms-form">
     <label class="check"><input type="checkbox" name="mail" ${!a || a.mail ? 'checked' : ''}><span><strong>Email</strong><small>Suggests tasks from emails you flag, or folders you choose.</small></span></label>
     <label class="check"><input type="checkbox" name="calendar" ${!a || a.calendar ? 'checked' : ''}><span><strong>Calendar</strong><small>Shows today's meetings in My day. They are never stored here.</small></span></label>
     <label class="check"><input type="checkbox" name="todo"><span><strong>Microsoft To Do</strong><small>Lets you bring your open tasks in, once, from the Import page.</small></span></label></fieldset>
-  <p class="small muted">You sign in on Microsoft's own page. Work can only read: it can't send, change or delete anything in your account.</p>
+  <p class="small muted">You sign in on Microsoft's own page. Athlete Lab can only read: it can't send, change or delete anything in your account.</p>
   <div class="btns"><button class="btn">${a ? 'Connect again' : 'Connect Microsoft 365'}</button></div></form>`;
 const privacy = html`<details class="learn wk-about"><summary>What is read and kept</summary><div>
-  <p><strong>Email.</strong> Only emails you flag and folders you choose are read. Work looks for sentences that ask for something, using fixed rules and no AI. It keeps that one sentence, the subject, who sent it and a link, and never the email. When you add or turn down a suggestion, those words are deleted from your Review inbox; a task you add keeps the subject, the link and whatever is in its details. Suggestions you don't deal with are deleted after 45 days.</p>
+  <p><strong>Email.</strong> Only emails you flag and folders you choose are read. Athlete Lab looks for sentences that ask for something, using fixed rules and no AI. It keeps that one sentence, the subject, who sent it and a link, and never the email. When you add or turn down a suggestion, those words are deleted from your Review inbox; a task you add keeps the subject, the link and whatever is in its details. Suggestions you don't deal with are deleted after 45 days.</p>
   <p><strong>Who sees it.</strong> Suggestions are seen only by you, not your manager. A task you add from one follows the usual rules.</p>
-  <p><strong>Teams.</strong> If a Work admin turns on Teams activity, connecting also means Work adds up how long Teams shows you as active or away in your working hours. You would be told first. See <a href="#/work/performance/activity">Teams activity</a>.</p>
+  <p><strong>Teams.</strong> If the platform's owner turns on Teams activity, connecting also means Athlete Lab adds up how long Teams shows you as active or away in your working hours. You would be told first. See <a href="#/work/performance/activity">Teams activity</a>.</p>
   <p><strong>Leaving.</strong> Disconnecting deletes the sign-in and every email suggestion. Tasks you already added stay, and Teams totals already recorded are deleted after 90 days.</p></div></details>`;
 
 /** The Microsoft 365 section of the Review page. */

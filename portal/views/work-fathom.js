@@ -1,4 +1,4 @@
-// Fathom in Work: connecting your own account with your own key, choosing
+// Fathom in Athlete Lab: connecting your own account with your own key, choosing
 // which meetings are read, and disconnecting. The key goes straight to the
 // edge function work-fathom, which checks and encrypts it: it is never kept
 // in the browser or shown again. Meetings are read by work-sync.
@@ -18,12 +18,12 @@ const connectForm = (a) => html`<form class="form" id="wk-fa-form" autocomplete=
   <ol class="wk-how"><li>In Fathom, open <a href="https://fathom.video/customize#api-access-header" target="_blank" rel="noopener noreferrer">User Settings, then API Access</a>.</li><li>Create a key and copy it.</li><li>Paste it here.</li></ol>
   <label class="f">Your Fathom key<input type="password" name="key" required minlength="10" maxlength="500" autocomplete="off" spellcheck="false"></label>
   <label class="f">The email address you use in Fathom<input type="email" name="email" required maxlength="320" autocomplete="email" value="${a?.email || ''}"></label>
-  <p class="small muted">Treat the key like a password and never send it to anyone. It is encrypted here and can't be shown again. Work only reads from Fathom.</p>
+  <p class="small muted">Treat the key like a password and never send it to anyone. It is encrypted here and can't be shown again. Athlete Lab only reads from Fathom.</p>
   <div class="btns"><button class="btn">${a ? 'Connect again' : 'Connect Fathom'}</button></div></form>`;
 const privacy = html`<details class="learn wk-about"><summary>What is read and kept</summary><div>
   <p><strong>Meetings.</strong> To begin with, only meetings you recorded yourself. You can include meetings shared with you. Any meeting with one of your "leave out" words in its title is skipped, and its actions and transcript are never used.</p>
   <p><strong>Coaching calls are private.</strong> When "coach" or "coaching" is in the title, only your own actions come here. No words, names or link are kept, and the transcript is never read.</p>
-  <p><strong>What is kept.</strong> Fathom writes the actions. Work finds the words that were said at that moment, using fixed rules and no AI, and keeps those words, the action, who said it, the meeting's title and a link. The transcript is read and let go, never stored.</p>
+  <p><strong>What is kept.</strong> Fathom writes the actions. Athlete Lab finds the words that were said at that moment, using fixed rules and no AI, and keeps those words, the action, who said it, the meeting's title and a link. The transcript is read and let go, never stored.</p>
   <p><strong>Who sees it.</strong> Suggestions are seen only by you, not your manager. If someone in the same meeting already has an action, it isn't suggested to you as well. Suggestions you don't deal with are deleted after 45 days.</p>
   <p><strong>Other people.</strong> Tell people when a meeting is being recorded, and that actions from it may become tasks.</p>
   <p><strong>Leaving.</strong> Disconnecting deletes the key and every meeting suggestion. Tasks you already added stay. Delete the key in Fathom too.</p></div></details>`;

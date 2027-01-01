@@ -21,7 +21,7 @@ test('the portal reads ?admin_invite= and keeps it apart from project invitation
   assert.match(app, /pendingKind\(\) === 'project' \? inviteView : staffInviteView/);
 });
 
-test('staff admin and Work invitations each use their own functions, never the project ones', () => {
+test('staff admin and Athlete Lab invitations each use their own functions, never the project ones', () => {
   const kinds = app.slice(app.indexOf('const STAFF_INVITE = {'), app.indexOf('async function staffInviteView'));
   const admin = kinds.slice(0, kinds.indexOf('  work: {')), work = kinds.slice(kinds.indexOf('  work: {'));
   for (const k of ["info: 'admin_invitation_info'", "accept: 'accept_admin_invitation'", "call: 'accept_admin_new'"]) assert.ok(admin.includes(k), k);
@@ -32,7 +32,7 @@ test('staff admin and Work invitations each use their own functions, never the p
   assert.doesNotMatch(app.slice(start, app.indexOf('} else if (pendingInvite())', start)), /'accept_invitation'/);
 });
 
-test('Work\'s page builds the ?work_invite= link the portal reads', () => {
+test('Athlete Lab\'s page builds the ?work_invite= link the portal reads', () => {
   assert.match(read('views/work-settings.js'), /\/portal\/\?work_invite=\$\{encodeURIComponent\(token\)\}/);
   assert.match(app, /startParams\.get\('work_invite'\)/);
 });

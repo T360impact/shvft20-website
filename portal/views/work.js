@@ -1,4 +1,4 @@
-// Work: Grow4mation's own tasks. Staff only.
+// Athlete Lab: Grow4mation's own tasks. Staff only.
 //   #/work            My day
 //   #/work/list       every task you can see, with filters
 //   #/work/board      by status, drag or tap to move
@@ -44,7 +44,7 @@ export async function loadTasks() {
   return [...open, ...closed];
 }
 
-/** Who you are in Work, everyone's names and your projects, with lookups. */
+/** Who you are in Athlete Lab, everyone's names and your projects, with lookups. */
 export async function loadWork() {
   const [w, leads] = await Promise.all([db.rpc('work_me').then(must), db.rpc('work_led').then(must)]);
   w.leads = leads || [];
@@ -74,14 +74,14 @@ export default async function work(el, parts) {
   const w = await loadWork();
   if (!w.in_work) {
     if (w.admin) { await loadJobs(w); render(el, html`<div id="wk-body" class="wk-suite"></div>`); return settings($('#wk-body', el), w, () => work(el, parts)); }
-    render(el, html`<div class="panel"><h2>Work</h2><p class="muted">Work is for Grow4mation staff who have been added to it. Ask your manager for an invitation.</p></div>`);
+    render(el, html`<div class="panel"><h2>Athlete Lab</h2><p class="muted">Athlete Lab is for Grow4mation staff who have been added to it. Ask your manager for an invitation.</p></div>`);
     return;
   }
   const opened = parts[0] === 't' ? parts[1] : null;
   const view = opened || !VIEWS[parts[0]] ? 'day' : parts[0];
   const tabs = [['day', 'My day', '#/work'], ['review', 'Review', '#/work/review'], ['list', 'List', '#/work/list'], ['board', 'Board', '#/work/board'], ['calendar', 'Calendar', '#/work/calendar'],
     ['routines', 'Routines', '#/work/routines'], ['performance', 'Performance', '#/work/performance'], w.leads.length ? ['people', 'Profiles', '#/work/people'] : ['profile', 'My profile', '#/work/profile'], ['leave', 'Time off', '#/work/leave'], ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
-  render(el, html`<nav class="page-tabs wk-tabs" aria-label="Work">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view || (k === 'people' && view === 'profile') ? 'aria-current="page"' : '')}>${label}${k === 'review' ? html`<span class="wk-count" id="wk-new" hidden></span>` : ''}</a>`)}</nav>
+  render(el, html`<nav class="page-tabs wk-tabs" aria-label="Athlete Lab">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view || (k === 'people' && view === 'profile') ? 'aria-current="page"' : '')}>${label}${k === 'review' ? html`<span class="wk-count" id="wk-new" hidden></span>` : ''}</a>`)}</nav>
     ${['import', 'settings', 'routines', 'performance', 'review', 'profile', 'people', 'leave'].includes(view) ? '' : quickAdd(w)}<div id="wk-body" class="wk-suite"><p class="loading">Loading…</p></div>`);
   const bar = $('.wk-tabs', el), on = $('[aria-current]', bar);
   if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
@@ -164,14 +164,14 @@ function myDay(el, w, tasks, _refresh, routines) {
       ${group(w, 'No date', rest(g.none), { open: !g.overdue.length && !g.today.length && !g.soon.length, o })}
       ${group(w, 'Done today', doneToday, { o })}</div>`
     : html`<section class="panel">${emptyState('approved', 'You have no open tasks. Add one above, or bring yours in from a spreadsheet.', html`<a class="btn secondary" href="#/work/import">Import tasks</a>`)}</section>`}
-    <details class="learn wk-about"><summary>What Work records about you</summary><div>
+    <details class="learn wk-about"><summary>What Athlete Lab records about you</summary><div>
       <p>Each task keeps a history: when it was added, started, blocked, passed on or finished, and by whom. How long a task took is worked out from that history, in your working hours only, leaving out your days off and bank holidays. Open any of your tasks to see its times.</p>
       <p>You, whoever gave you the task and your managers can see those times. Private tasks are seen only by you and never counted.</p>
       <p>Routines record when each one was ticked, or why it wasn't needed. You and your managers can see that. See <a href="#/work/routines">Routines</a> for your figures and how they're worked out.</p>
       <p>You and your managers can see totals from these, such as how many tasks you finished and how many were on time. One-to-one notes are read only by you and the manager you had it with. See <a href="#/work/performance">Performance</a> for yours. </p>
-      <p>Your <a href="#/work/profile">profile</a> holds your monthly goals, areas to improve, annual leave, monthly reviews and your photo, if you add one. You, your managers and the platform's owner can see them. Work admins can also see your photo, introduction and job details. Each month you can write a short self review, and your manager rates the month from 1 (Poor) to 5 (Elite executor). Work suggests a rating from your tasks and routines, but your manager decides, and you can read it and reply. Nothing is decided automatically.</p>
+      <p>Your <a href="#/work/profile">profile</a> holds your monthly goals, areas to improve, annual leave, monthly reviews and your photo, if you add one. You, your managers and the platform's owner can see them. Athlete Lab admins can also see your photo, introduction and job details. Each month you can write a short self review, and your manager rates the month from 1 (Poor) to 5 (Elite executor). Athlete Lab suggests a rating from your tasks and routines, but your manager decides, and you can read it and reply. Nothing is decided automatically.</p>
       <p>Sick leave is seen only by you, your own manager and the platform's owner, and you never have to give a reason. Colleagues in your team see that you're off, not why. Your profile lists who has looked at your reviews and sick leave, and lets you download your data.</p>
-      <p>If you connect Microsoft 365, only you see the tasks it suggests, and your meetings are shown but never stored. The same goes for tasks suggested from Fathom: only you see them, and transcripts are never stored. If a Work admin has turned on Teams activity, you and your managers can see how long Teams showed you as active or away in your working hours. See <a href="#/work/performance/activity">Teams activity</a>.</p></div></details>`);
+      <p>If you connect Microsoft 365, only you see the tasks it suggests, and your meetings are shown but never stored. The same goes for tasks suggested from Fathom: only you see them, and transcripts are never stored. If the platform's owner has turned on Teams activity, you, your managers, the owner and anyone the owner allows can see how long Teams showed you as active or away in your working hours. See <a href="#/work/performance/activity">Teams activity</a>.</p></div></details>`);
   askToConnect($('#wk-ask', el), w).catch(() => {});
   showMeetings($('#wk-meet', el), w).catch(() => {});
 }
@@ -269,7 +269,7 @@ function team(el, w, tasks) {
   const fig = (n, label, tone) => html`<span class="wk-fig ${n && tone ? `is-${tone}` : ''}"><b>${n}</b> ${label}</span>`;
   render(el, html`<div class="page-head"><div><h1>Your team</h1><p>${people.length} ${people.length === 1 ? 'person' : 'people'}, ${sum('open')} open task${sum('open') === 1 ? '' : 's'}${sum('overdue') ? `, ${sum('overdue')} late` : ''}${sum('blocked') ? `, ${sum('blocked')} blocked` : ''}.</p></div></div>
     <div class="wk-groups">${people.map(({ p, l }) => { const open = tasks.filter((x) => x.owner_id === p.id && isOpen(x)).sort(byDue);
-      return sectionGroup({ title: p.active ? p.name : `${p.name} (left Work)`, meta: l.now.length ? `Now: ${l.now[0].title}${l.now.length > 1 ? ` and ${l.now.length - 1} more` : ''}` : l.open ? 'Nothing in progress' : 'No open tasks',
+      return sectionGroup({ title: p.active ? p.name : `${p.name} (left Athlete Lab)`, meta: l.now.length ? `Now: ${l.now[0].title}${l.now.length > 1 ? ` and ${l.now.length - 1} more` : ''}` : l.open ? 'Nothing in progress' : 'No open tasks',
         aside: html`<span class="wk-figs">${fig(l.open, 'open')}${fig(l.overdue, 'late', 'red')}${fig(l.blocked, 'blocked', 'red')}${fig(l.week, 'due this week')}${fig(l.done, 'done in 7 days')}</span>`,
         body: open.length ? rowList(w, open, { who: false }) : html`<p class="muted small" style="padding:12px">No open tasks.</p>` }); })}</div>
     <p class="small muted" style="margin-top:16px">Private tasks aren't shown or counted here. The number of tasks doesn't say how big or urgent each one is.</p>`);

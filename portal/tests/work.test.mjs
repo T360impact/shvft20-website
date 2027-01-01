@@ -1,4 +1,4 @@
-// Work's rules: dates, grouping, and reading spreadsheets. Run: node --test 'portal/tests/*.test.mjs'
+// Athlete Lab's rules: dates, grouping, and reading spreadsheets. Run: node --test 'portal/tests/*.test.mjs'
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../vendor/xlsx-0.20.3.mjs';
@@ -91,7 +91,7 @@ test('a CSV saved by Excel in the older Windows format is read too', () => {
   assert.equal(s.rows[1][0], 'Café booking £20');
 });
 
-test('"Task owner" is a person, not the task; a task already in Work is a repeat', () => {
+test('"Task owner" is a person, not the task; a task already in Athlete Lab is a repeat', () => {
   const { map } = guessColumns([['Task owner', 'Task name', 'Date due']]);
   assert.deepEqual([map.owner, map.title, map.due], [0, 1, 2]);
   const [t] = toTasks([['x'], ['Send the form']], 0, { title: 0 }, { who: { '': 'a' }, projects: [], tasks: [task({ title: 'send the form ' })], today: T });
