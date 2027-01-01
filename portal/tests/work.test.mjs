@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../vendor/xlsx-0.20.3.mjs';
+import { QUOTES, quoteFor } from '../quotes.js';
 import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthRating, goalNeeds, goalRate, reviewMonth, leaveWhen, dayCount, exportRows, monthSpan, clockTime, activityOf, sameAction, valueFor } from '../work.js';
 
 const T = '2027-01-08'; // a Friday
@@ -315,4 +316,13 @@ test('each of the four values takes its turn, the same for everyone that day', (
   const four = ['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'].map((d) => valueFor(d).key);
   assert.equal(new Set(four).size, 4);
   assert.equal(valueFor('2027-01-05').key, four[0]);
+});
+
+test('a different quote each day, the same for everyone, and each says who and where', () => {
+  const days = QUOTES.map((_, i) => quoteFor(addDays('2027-01-01', i)));
+  assert.equal(new Set(days).size, QUOTES.length);
+  assert.equal(quoteFor(addDays('2027-01-01', QUOTES.length)), days[0]);
+  assert.equal(new Set(QUOTES.map((q) => q.words)).size, QUOTES.length);
+  for (const q of QUOTES) assert.ok(q.words.endsWith('.') && q.who && q.role && q.from && !/[\u2013\u2014]/.test(Object.values(q).join()), q.words);
+  days.forEach((q, i) => assert.notEqual(q.who, days[(i + 1) % days.length].who));
 });

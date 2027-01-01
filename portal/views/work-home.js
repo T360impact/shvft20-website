@@ -1,4 +1,4 @@
-// The front page of Athlete Lab: hello, what today holds, Grow4mation's four
+// The front page of Athlete Lab: hello, what today holds, a quote, Grow4mation's four
 // values and how to run a good day. The values speak to the person reading
 // (VALUES in work.js). "Ask for help" adds an
 // ordinary task for whoever you ask, so they are told and it can't get lost.
@@ -6,6 +6,7 @@ import { db, html, render, $, $$, formData, act, must, toast, openDrawer } from 
 import { VALUES, valueFor, groupByDue, isOpen, ukToday } from '../work.js';
 import { askToConnect } from './work-connect.js';
 import { newTask } from './work-task.js';
+import { dayQuote } from './work-staff.js';
 import { runner } from './brand-art.js';
 
 const count = (n, one, many, href) => html`<a class="wh-fig" href="${href}"><b>${n}</b><span>${n === 1 ? one : many}</span></a>`;
@@ -32,6 +33,7 @@ export default function labHome(el, w, tasks, refresh, routines) {
       ${next ? html`<button type="button" class="wh-next" data-task="${next.id}"><span>Start with</span><b>${next.title}</b></button>` : g.overdue.length + g.today.length ? html`<button type="button" class="wh-next" data-help><span>What's due is blocked.</span><b>Ask for help with it.</b></button>` : html`<p class="wh-next"><span>Nothing is due.</span><b>A good day to get ahead.</b></p>`}
     </section>
     <div id="wk-ask" hidden></div>
+    ${dayQuote(t)}
     <section class="wh-values" aria-labelledby="wh-v"><h2 id="wh-v">How you show up</h2>
       <div class="wh-vals"><div class="wh-names">${VALUES.map((v) => html`<button type="button" data-value="${v.key}" aria-pressed="${String(v === today)}">${v.name}</button>`)}</div>
         <div class="wh-value" id="wh-value" aria-live="polite"></div></div></section>

@@ -15,7 +15,7 @@ import { initials } from '../charts.js';
 import { openTask, statusOf, priorityOf, dueOf } from './work-task.js';
 import { openRoutine } from './work-routines.js';
 import activity from './work-activity.js';
-import { editArea, goalPill, lead, monthName, facesOf, portrait } from './work-staff.js';
+import { dayQuote, editArea, goalPill, lead, monthName, facesOf, portrait } from './work-staff.js';
 
 const minutes = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 /** How long this person's working day is; 8 hours for a team. */
@@ -211,6 +211,7 @@ async function dashboard(el, w) {
       ${w.manages ? html`<label class="f">Who<select data-p="who"><option value="">My team</option><option value="me" ${pick.who === 'me' ? 'selected' : ''}>Me</option>${team.map((p) => html`<option value="${p.id}" ${pick.who === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>` : ''}
       ${w.projects.length ? html`<label class="f">Project<select data-p="project"><option value="">All</option>${w.projects.map((p) => html`<option value="${p.id}" ${pick.project === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>` : ''}</div>
     ${fig.first}`)}
+    ${dayQuote(today)}
     ${fig.rest}
     ${pick.project ? html`<p class="small muted">Routines don't belong to projects, so they aren't shown here.</p>` : ''}
     ${byPerson.length || projects.length > 1 ? html`<div class="wk-cards wk-second">
