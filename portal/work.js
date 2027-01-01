@@ -1,4 +1,4 @@
-// Work's rules that need no page or database: dates in UK time, how tasks
+// Athlete Lab's rules that need no page or database: dates in UK time, how tasks
 // are grouped, and reading tasks out of a spreadsheet. Tested in
 // tests/work.test.mjs.
 

@@ -59,7 +59,7 @@ const DOCUMENT_TYPES = {
 export const UPLOAD_RULES = {
   documents: { max: 25 * MB, types: DOCUMENT_TYPES, label: 'PDF, Word, Excel, CSV, PowerPoint, OpenDocument, text or a photo' },
   'lead-workspace': { max: 25 * MB, types: DOCUMENT_TYPES, label: 'PDF, Word, Excel, CSV, PowerPoint, OpenDocument, text or a photo' },
-  // Files on a task in Work (migration 20261231120000).
+  // Files on a task in Athlete Lab (migration 20261231120000).
   work: { max: 25 * MB, types: DOCUMENT_TYPES, label: 'PDF, Word, Excel, CSV, PowerPoint, OpenDocument, text or a photo' },
   library: { max: 25 * MB, types: { ...DOCUMENT_TYPES, svg: 'image/svg+xml' }, label: 'PDF, Word, Excel, CSV, PowerPoint, OpenDocument, text or an image' },
   // Agreements to sign: a PDF, or a Word file the server converts (migration 20261105100000).

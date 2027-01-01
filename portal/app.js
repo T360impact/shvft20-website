@@ -3,7 +3,7 @@
 // consortium and the signed-in person's role in it.
 import { db, html, render, raw, $, $$, formData, toast, errorText, act, must, icon, pill, statusPill } from './lib.js';
 import { PD_ROLES, PAGES, allowed, sidebar, menu, tabsFor, parentOf, landing, isConvenor as convenorOf, teamOrg } from './nav.js';
-import homePage from './views/home.js';
+import homePage, { projects } from './views/home.js';
 import hub from './views/hub.js';
 import agreements from './views/agreements.js';
 import signing from './views/esign.js';
@@ -44,7 +44,7 @@ const app = $('#app');
 // what kind of link this was before it clears it.
 const startHash = location.hash;
 // An invitation link (?invite=... to a project, ?admin_invite=... to be a
-// staff admin, ?work_invite=... to Work) is kept until it has been accepted, so it survives signing in
+// staff admin, ?work_invite=... to Athlete Lab) is kept until it has been accepted, so it survives signing in
 // or setting up an account.
 const INVITE_KEY = 'portal-invite';
 const startParams = new URLSearchParams(location.search);
@@ -146,12 +146,12 @@ async function inviteView(token) {
   }));
 }
 
-// A staff admin or Work invitation link, before signing in.
+// A staff admin or Athlete Lab invitation link, before signing in.
 const STAFF_INVITE = {
   admin: { info: 'admin_invitation_info', accept: 'accept_admin_invitation', call: 'accept_admin_new', ask: 'a Grow4mation owner', to: '#/admin', welcome: 'You\'re now a Grow4mation staff admin. Welcome.', name: 'the staff admin invitation',
     what: html`to be a <strong>staff admin</strong> on the Grow4mation Consortium Portal. You'll be able to work in every project, build bids and consortia, and use Funding gap.` },
-  work: { info: 'work_invitation_info', accept: 'accept_work_invitation', call: 'accept_work_new', ask: 'your manager', to: '#/work', welcome: 'Welcome to Work.', name: 'the invitation to Work',
-    what: html`to <strong>Work</strong>, where the Grow4mation team keeps its tasks.` },
+  work: { info: 'work_invitation_info', accept: 'accept_work_invitation', call: 'accept_work_new', ask: 'your manager', to: '#/work', welcome: 'Welcome to Athlete Lab.', name: 'the invitation to Athlete Lab',
+    what: html`to <strong>Athlete Lab</strong>, where the Grow4mation team keeps its tasks.` },
 };
 async function staffInviteView(token) {
   const k = STAFF_INVITE[pendingKind()];
@@ -320,7 +320,7 @@ async function boot(skipLink = false) {
   state.memberships = must(await db.from('memberships')
     .select('id, role, onboarding, consortium_id, organisation_id, consortia(name, stage, bid_deadline), organisations(name)')
     .eq('user_id', session.user.id).eq('active', true));
-  // Anyone added to Work. (No table yet means the database hasn't got Work: no link.)
+  // Anyone added to Athlete Lab. (No table yet means the database hasn't got Athlete Lab: no link.)
   state.work = !!(await db.from('work_people').select('role').eq('user_id', session.user.id).eq('active', true).maybeSingle()).data;
   await loadProjects();
   state.ready = true;
@@ -401,11 +401,11 @@ function topShell(active) {
       <header class="platform-bar">
         <a class="wordmark" href="#/"><span class="wm-name">GROW<span class="two">4</span>MATION</span><small>Portal</small></a>
         <div class="platform-bar-right">
-          ${state.work ? html`<a class="bar-link" href="#/work" ${raw(active === 'work' ? 'aria-current="page"' : '')}>${raw(icon('requirements', 18))}Work</a>` : ''}
+          ${state.work && active !== 'home' ? html`<a class="bar-link" href="#/work" ${raw(active === 'work' ? 'aria-current="page"' : '')}>${raw(icon('requirements', 18))}Athlete Lab</a>` : ''}
           <button type="button" class="icon-btn" data-notifs aria-label="Notifications">${notifIcon(state.unread)}</button>
           <details class="account-menu"><summary aria-label="Account menu"><span class="avatar">${(state.profile.full_name || state.user.email || '?').slice(0, 1).toUpperCase()}</span></summary>
             <div class="account-pop"><p class="small"><strong>${state.profile.full_name || ''}</strong><br><span class="muted">${state.user.email}</span></p>
-              <a href="#/" ${raw(active === 'home' ? 'aria-current="page"' : '')}>${raw(icon('home', 18))}All projects</a>
+              <a href="#/" ${raw(active === 'home' ? 'aria-current="page"' : '')}>${raw(icon('home', 18))}Home</a>
               ${isConvenor() ? html`<a href="#/library">${raw(icon('library', 18))}Library</a>` : ''}
               ${state.profile.is_platform_admin ? html`<a href="#/fga" ${raw(active === 'fga' ? 'aria-current="page"' : '')}>${raw(icon('finance', 18))}Funding gap</a>
                 <a href="#/admin">${raw(icon('admin', 18))}Admin</a>` : ''}
@@ -427,6 +427,7 @@ function shell(ctx, active) {
   const c = ctx.consortium;
   const groups = sidebar(ctx);
   const closed = closedGroups();
+  const up = ['bid', 'submitted', 'lost'].includes(c.stage) ? ['#/bids', 'All bids'] : ['#/consortium', 'All consortia'];
   const current = parentOf(active, ctx);
   const lwSub = active === 'lw' ? `lw/${location.hash.split('/')[4] || 'week'}` : '';
   const isOn = (i) => i.key === current || i.key === lwSub;
@@ -434,7 +435,7 @@ function shell(ctx, active) {
   const mine = [...new Map([...state.memberships, ...state.projects].map((m) => [m.consortium_id, m])).values()];
   const switcher = mine.length > 1 || !mine.some((m) => m.consortium_id === c.id) ? html`<label class="ws-switch"><span class="sr-only">Switch workspace</span>
     <select id="ws-switch">${[...(mine.some((m) => m.consortium_id === c.id) ? [] : [{ consortium_id: c.id, consortia: { name: c.name } }]), ...mine].map((m) => html`<option value="${m.consortium_id}" ${m.consortium_id === c.id ? 'selected' : ''}>${m.consortia?.name}</option>`)}</select></label>` : '';
-  const extras = html`${state.work ? html`<a href="#/work">${raw(icon('requirements', 20))}<span>Work</span></a>` : ''}<button type="button" data-notifs>${notifIcon(state.unread)}</button>
+  const extras = html`${state.work ? html`<a href="#/work">${raw(icon('requirements', 20))}<span>Athlete Lab</span></a>` : ''}<button type="button" data-notifs>${notifIcon(state.unread)}</button>
     ${isConvenor() ? html`<a href="#/library">${raw(icon('library', 20))}<span>Library</span></a>` : ''}
     ${state.profile.is_platform_admin ? html`<a href="#/fga">${raw(icon('finance', 20))}<span>Funding gap</span></a><a href="#/admin">${raw(icon('admin', 20))}<span>Admin</span></a>` : ''}
     <a href="#/account">${raw(icon('people', 20))}<span>Account</span></a>`;
@@ -445,7 +446,7 @@ function shell(ctx, active) {
     <div class="app">
       <aside class="side">
         <a class="wordmark" href="#/"><span class="wm-name">GROW<span class="two">4</span>MATION</span><small>Portal</small></a>
-        <div class="ws-head"><a class="all-projects" href="#/">${raw(icon('home', 16))}All projects</a>
+        <div class="ws-head"><a class="all-projects" href="${up[0]}">← ${up[1]}</a>
           <p class="ws-name"><strong>${c.name}</strong></p>
           <p class="ws-meta">${statusPill(c.stage)}${c.is_demo ? pill('grey', 'Demo') : ''}${ctx.orgName ? html`<span class="small muted">${ctx.orgName}</span>` : ''}</p>
           ${switcher}</div>
@@ -458,7 +459,7 @@ function shell(ctx, active) {
         ${dbsBanner(ctx)}
         <main id="main"></main>
       </div>
-      <nav class="tabbar" aria-label="Portal shortcuts"><a href="#/" class="m-brand">${raw(icon('home', 20))}<span>All</span></a>${tabs.map((i) => link(i, true))}
+      <nav class="tabbar" aria-label="Portal shortcuts"><a href="#/" class="m-brand">${raw(icon('home', 20))}<span>Home</span></a>${tabs.map((i) => link(i, true))}
         <button type="button" id="more" aria-haspopup="dialog">${raw(icon('more', 20))}<span>More</span></button></nav>
       <dialog class="more-sheet" id="more-sheet" aria-label="More pages"><ul>
         ${groups.map((g) => html`${g.label ? html`<li class="sheet-group">${g.label}</li>` : ''}${g.items.map((i) => html`<li>${link(i)}</li>`)}`)}
@@ -587,6 +588,7 @@ async function route() {
       if (to) { location.replace(to); return; }
       return await home();
     }
+    if (parts[0] === 'consortium' || parts[0] === 'bids') return await projects(topShell(parts[0]), state, parts[0]);
     if (parts[0] === 'account') return await account();
     if (parts[0] === 'new' && isConvenor()) return await wizard(topShell('new'), state, parts.slice(1), created);
     if (parts[0] === 'admin' && state.profile.is_platform_admin) return await admin(topShell('admin'), state.profile);

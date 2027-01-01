@@ -1,4 +1,4 @@
-// One task in Work, in a side drawer: its details, checklist, comments,
+// One task in Athlete Lab, in a side drawer: its details, checklist, comments,
 // files, history and (for its owner, whoever assigned it and their
 // managers) how long it took. The database decides who may do what; this
 // only hides buttons that wouldn't work.

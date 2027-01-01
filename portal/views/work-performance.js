@@ -1,4 +1,4 @@
-// Work's performance pages.
+// Athlete Lab's performance pages.
 //   #/work/performance          figures for you, or your team
 //   #/work/performance/summary  the week, for managers
 //   #/work/performance/reviews  monthly reviews, for managers
@@ -74,7 +74,7 @@ async function loadBoard(from, to) {
 /** The same choice of people and project applied to all of it. @param {any} b @param {(t: any) => boolean} task @param {(r: any) => boolean} routine */
 function choose(b, task, routine) {
   const today = ukToday(), past = b.history.filter(task);
-  // Nothing at all in the period before (Work was not in use yet, say) is not a fair comparison, so none is shown.
+  // Nothing at all in the period before (Athlete Lab was not in use yet, say) is not a fair comparison, so none is shown.
   const then = b.before ? measure(past, b.before.from, b.before.to, today) : null, was = then && (then.done.length || then.assigned.length) ? then : null;
   return { m: measure(b.all.filter(task), b.from, b.to, today), was, weeks: finishedByWeek(past, b.to),
     rows: shared(b.routines).filter(routine), rowsBefore: shared(b.routinesBefore).filter(routine), vs: was ? b.before.label : '', vsRoutines: b.before?.label || '' };
@@ -214,7 +214,7 @@ async function dashboard(el, w) {
     ${fig.rest}
     ${pick.project ? html`<p class="small muted">Routines don't belong to projects, so they aren't shown here.</p>` : ''}
     ${byPerson.length || projects.length > 1 ? html`<div class="wk-cards wk-second">
-      ${byPerson.length ? bars('Team', 'Each bar is one person\'s tasks: finished in this period, then still open today. People are listed by name, not ranked, and the bars don\'t say how big each task was.', byPerson.map(({ p, m }) => ({ name: p.active ? p.name : `${p.name} (left Work)`, face: initials(p.name), m, view: html`<a href="#/work/performance/p/${p.id}" aria-label="View ${p.name}">View</a>` }))) : ''}
+      ${byPerson.length ? bars('Team', 'Each bar is one person\'s tasks: finished in this period, then still open today. People are listed by name, not ranked, and the bars don\'t say how big each task was.', byPerson.map(({ p, m }) => ({ name: p.active ? p.name : `${p.name} (left Athlete Lab)`, face: initials(p.name), m, view: html`<a href="#/work/performance/p/${p.id}" aria-label="View ${p.name}">View</a>` }))) : ''}
       ${projects.length > 1 ? bars('Projects', 'Each bar is one project\'s tasks: finished in this period, then still open today.', projects.map((x) => ({ name: x.name, m: x.m, view: x.id ? html`<button type="button" class="linkbtn" data-project="${x.id}" aria-label="View ${x.name}">View</button>` : '' }))) : ''}</div>` : ''}
     ${how}`);
   wirePeriod(el, again);
@@ -267,7 +267,7 @@ function wireRaise(el, w, again) {
 
 async function person(el, w, id) {
   const p = w.person(id), self = id === w.me;
-  if (!p || !(self || p.mine)) { render(el, html`<div class="panel"><p class="muted">This page is for ${p ? `${p.name} and their managers` : 'someone who has left Work'}.</p><p><a class="btn secondary" href="#/work/performance">Your figures</a></p></div>`); return; }
+  if (!p || !(self || p.mine)) { render(el, html`<div class="panel"><p class="muted">This page is for ${p ? `${p.name} and their managers` : 'someone who has left Athlete Lab'}.</p><p><a class="btn secondary" href="#/work/performance">Your figures</a></p></div>`); return; }
   const [from, to] = dates(), today = ukToday(), week = span('lastweek', today);
   const thisMonth = today.slice(0, 7);
   const [faces, b, before, soFar, meetings, agreed] = await Promise.all([facesOf([id]), loadBoard(from, to), routineFigures(...week), monthFacts(thisMonth), db.from('work_one_to_ones').select('*').eq('person_id', id).order('met_on', { ascending: false }).range(0, 199).then(must),
@@ -285,7 +285,7 @@ async function person(el, w, id) {
   const actRow = (a) => html`<li class="wk-row">${a.can_open ? html`<button type="button" class="wk-open" data-pick="${a.task_id}"><span class="wk-title">${a.title}</span><span class="small muted">${w.name(a.owner_id)}</span></button>` : html`<span class="wk-open is-static"><span class="wk-title">${a.title}</span><span class="small muted">${w.name(a.owner_id)}</span></span>`}<span class="wk-tags">${statusOf(a)}${dueOf(a)}</span></li>`;
   const add = (key, label) => html`<button type="button" class="btn secondary small" id="${key}">${label}</button>`;
   const fig = cards(c, dayOf(w, id));
-  render(el, html`${lead(self ? 'Your one-to-ones and figures' : p.name, self ? (boss ? `Your manager is ${boss.name}.` : 'You don\'t have a manager in Work yet.') : 'One-to-ones and figures', html`<a href="#/work/profile/${id}">Goals, reviews and leave</a><a href="#/work/performance">All figures</a>`, '', portrait(faces[id]?.photo, p.name))}
+  render(el, html`${lead(self ? 'Your one-to-ones and figures' : p.name, self ? (boss ? `Your manager is ${boss.name}.` : 'You don\'t have a manager in Athlete Lab yet.') : 'One-to-ones and figures', html`<a href="#/work/profile/${id}">Goals, reviews and leave</a><a href="#/work/performance">All figures</a>`, '', portrait(faces[id]?.photo, p.name))}
     <div class="wk-groups">
       ${raise.length ? sectionGroup({ title: 'Worth talking about', meta: plural(raise.length, 'thing'), open: true, body: html`<ul class="wk-list">${raise.slice(0, 5).map((x) => raiseLine(x, id))}</ul>${raise.length > 5 ? html`<details class="p-det wk-pad"><summary><strong class="pl-main">${raise.length - 5} more</strong></summary><ul class="wk-list">${raise.slice(5).map((x) => raiseLine(x, id))}</ul></details>` : ''}` }) : ''}
       ${sectionGroup({ title: `${monthName(thisMonth)} so far`, meta: now.rating ? `Suggested rating: ${now.rating}, ${RATINGS[now.rating]}` : 'Too early to say', open: true, body: html`<p class="wk-pad wk-suggest">${now.rating ? html`${ratingPill(now.rating)} <span class="muted">${now.percent}%, ${basis(now)}</span>` : html`<span class="muted">Too little has been due yet to say.</span>`}</p><p class="small muted wk-pad">This is a guide, not a rating. Goals and monthly reviews are on ${self ? 'your' : 'their'} <a href="#/work/profile/${id}">profile</a>.</p>` })}

@@ -17,7 +17,7 @@ const SERVICES = [
 const load = (w) => Promise.all(SERVICES.map(async (s) => { const a = await s.load(w); return { ...s, account: a, ok: a?.status === 'ok' }; }));
 const row = (s, skip) => html`<li class="wk-row wk-link"><span class="wk-open is-static"><span class="wk-title">${s.name}</span><span class="small muted">${s.ok ? s.account.email : s.account ? 'The connection has ended, so nothing new is coming in.' : s.why}</span></span>
   <span class="wk-tags">${s.ok ? pill('green', 'Connected', 'approved') : html`<button type="button" class="btn small" data-link="${s.key}" aria-label="${s.account ? 'Connect again' : 'Connect'}: ${s.name}">${s.account ? 'Connect again' : 'Connect'}</button>${skip ? html`<button type="button" class="linkbtn small" data-later="${s.key}" aria-label="Not now: ${s.name}">Not now</button>` : ''}`}</span></li>`;
-const note = html`<p class="small muted wk-pad">Work only reads from these accounts, and only you see the tasks it suggests. <a href="#/work/review">See what is read and kept</a></p>`;
+const note = html`<p class="small muted wk-pad">Athlete Lab only reads from these accounts, and only you see the tasks it suggests. <a href="#/work/review">See what is read and kept</a></p>`;
 
 function wire(box, w, list, from, again) {
   $$('[data-link]', box).forEach((b) => b.addEventListener('click', () => { const s = list.find((x) => x.key === b.dataset.link);

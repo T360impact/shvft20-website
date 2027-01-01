@@ -1,4 +1,4 @@
-// Bring tasks into Work from Excel, CSV or Microsoft To Do: choose the file, check which
+// Bring tasks into Athlete Lab from Excel, CSV or Microsoft To Do: choose the file, check which
 // column is which and who each name is, look at every task, then import.
 // The file is read in the browser and never uploaded; nothing is saved
 // until the last button.
@@ -34,7 +34,7 @@ function check(el, w, tasks, fileName, sheets, at, forWho = '') {
   const rows = sheets[at].rows;
   const { header, map } = guessColumns(rows);
   const heads = rows[header] || [];
-  // People you can bring tasks in for: you, your team, and everyone if you're a Work admin.
+  // People you can bring tasks in for: you, your team, and everyone if you're an Athlete Lab admin.
   const people = w.people.filter((p) => p.active && (p.id === w.me || p.mine || w.role === 'admin'));
   const projects = w.projects.filter((p) => !p.archived);
   /** @type {Record<string, string>} */

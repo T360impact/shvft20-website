@@ -2253,6 +2253,7 @@ label.f:has(#wk-up) { display: grid; grid-template-columns: minmax(0, 1fr); }
   .wk-quick .btn { flex: 1 1 auto; }
   .bar-link { padding: 0 10px; font-size: 14px; }
   .bar-link .icon { display: none; }
+  .bar-link { white-space: nowrap; }
   .wk-drawer .wk-t-title { font-size: 20px; }
   .wk-quick { margin-bottom: 20px; }
   .wk-row .wk-tick { width: 26px; height: 26px; }
@@ -2506,3 +2507,20 @@ body:has(.wk-suite) .drawer .wk-row { padding-inline: 0; }
 .wk-suite .wk-cd + .tgroup { margin-top: var(--s5); }
 #wk-see .wk-filters { align-items: flex-end; }
 #wk-see .btn { align-self: flex-end; }
+
+/* Home: one card for each application the person can open. */
+.app-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--s5); margin-top: var(--s6); }
+.app-tile { position: relative; display: flex; flex-direction: column; gap: 20px; min-height: 248px; padding: 28px; border: 1px solid var(--card-line); border-radius: 20px; background: var(--calm-card);
+  box-shadow: var(--calm-shadow); color: var(--text); text-decoration: none; overflow: hidden; transition: transform .2s ease, border-color .2s ease; }
+.app-tile::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--journey); opacity: 0; transition: opacity .2s ease; }
+.app-tile:hover { border-color: var(--text); transform: translateY(-2px); }
+.app-tile:hover::before, .app-tile:focus-visible::before { opacity: 1; }
+.app-ico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--calm-line); color: var(--text); }
+.app-words { display: grid; gap: 6px; }
+.app-words strong { font-size: 22px; letter-spacing: -.01em; }
+.app-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; font-weight: 600; font-size: 14px; }
+@media (max-width: 640px) { .app-tiles { gap: var(--s4); } .app-tile { min-height: 0; padding: 22px; } }
+@media (prefers-reduced-motion: reduce) { .app-tile { transition: none; } .app-tile:hover { transform: none; } }
+.app-back { margin-bottom: var(--s3); }
+.app-back a { color: var(--text-2); text-decoration: none; }
+.app-back a:hover { color: var(--text); text-decoration: underline; }

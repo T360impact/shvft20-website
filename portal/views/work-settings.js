@@ -1,11 +1,12 @@
-// Work's people and projects. Managers and Work admins set up projects;
-// only Work admins (and the platform's owner) add people, choose their role,
+// Athlete Lab's people and projects. Managers and Athlete Lab admins set up projects;
+// only Athlete Lab admins (and the platform's owner) add people, choose their role
+// (only the owner makes someone an admin),
 // manager, working hours, team, country and leave allowance, or take them
 // out. None of that shows them anyone's goals, reviews or leave.
 import { db, html, render, $, $$, formData, act, must, toast, pill, openDrawer, sectionGroup, fmtDate } from '../lib.js';
 import { adminCall, linkBox } from './team.js';
 
-const ROLE = { admin: 'Work admin', manager: 'Manager', member: 'Team member' };
+const ROLE = { admin: 'Athlete Lab admin', manager: 'Manager', member: 'Team member' };
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const inviteLink = (token) => `${location.origin}/portal/?work_invite=${encodeURIComponent(token)}`;
 const pattern = (p) => `${p.work_days.length === 5 && p.work_days.every((d, i) => d === i + 1) ? 'Monday to Friday' : p.work_days.map((d) => DAYS[d - 1]).join(', ')}, ${p.day_start} to ${p.day_end}`;
@@ -17,14 +18,16 @@ export default function settings(el, w, again) {
   const year = (y) => (s.settings.leave_month === 1 ? `${y}` : `${y} to ${y + 1}`);
   const unset = s ? w.people.filter((p) => p.active && !s.people[p.id]?.allowances.length) : [];
   const managers = (not) => w.people.filter((p) => p.active && p.role !== 'member' && p.id !== not);
-  const roleSelect = (r) => html`<label class="f">Role<select name="role">${Object.entries(ROLE).map(([k, v]) => html`<option value="${k}" ${k === r ? 'selected' : ''}>${v}</option>`)}</select></label>`;
+  // Only the platform's owner chooses the admins, so nobody else is offered it, or can change one.
+  const fixed = (r) => !w.owner && r === 'admin';
+  const roleSelect = (r) => html`<label class="f">Role<select name="role">${Object.entries(ROLE).filter(([k]) => w.owner || (k === 'admin') === (r === 'admin')).map(([k, v]) => html`<option value="${k}" ${k === r ? 'selected' : ''}>${v}</option>`)}</select>${fixed(r) ? html`<span class="hint">Only the platform's owner can change an admin's role.</span>` : ''}</label>`;
   const managerSelect = (m, not) => html`<label class="f">Their manager<select name="manager_id"><option value="">Nobody</option>${managers(not).map((p) => html`<option value="${p.id}" ${p.id === m ? 'selected' : ''}>${p.name}</option>`)}</select></label>`;
   const person = (p) => html`<li class="lw-row static"><span class="lw-row-main"><strong>${p.name}${p.id === w.me ? ' (you)' : ''}</strong>
       <span class="muted small">${[s?.people[p.id]?.job_title, p.manager_id ? `Managed by ${w.name(p.manager_id)}` : 'No manager', s?.people[p.id]?.country, p.work_days && pattern(p), s && (s.people[p.id]?.allowances.length ? '' : 'no leave allowance')].filter(Boolean).join(' · ')}</span></span>
     <span class="lw-row-tags">${p.active ? pill(p.role === 'member' ? 'grey' : 'blue', ROLE[p.role]) : pill('grey', 'Taken out')}<button type="button" class="btn secondary small" data-person="${p.id}">Change</button></span></li>`;
   const active = w.people.filter((p) => p.active);
   const gone = w.people.filter((p) => !p.active);
-  const project = (p) => html`<li class="lw-row static"><span class="lw-row-main"><strong>${p.name}</strong><span class="muted small">${p.everyone ? 'Shared with everyone in Work' : `Shared with ${p.members.map((m) => w.name(m)).join(', ') || 'nobody yet'}`}</span></span>
+  const project = (p) => html`<li class="lw-row static"><span class="lw-row-main"><strong>${p.name}</strong><span class="muted small">${p.everyone ? 'Shared with everyone in Athlete Lab' : `Shared with ${p.members.map((m) => w.name(m)).join(', ') || 'nobody yet'}`}</span></span>
     <span class="lw-row-tags">${p.archived ? pill('grey', 'Archived') : ''}${w.lead ? html`<button type="button" class="btn secondary small" data-project="${p.id}">Change</button>` : ''}</span></li>`;
   const live = w.projects.filter((p) => !p.archived);
   const old = w.projects.filter((p) => p.archived);
@@ -39,8 +42,8 @@ export default function settings(el, w, again) {
       ${sectionGroup({ title: 'Add someone', meta: 'By email, or from the staff admins you already have', body: html`<div class="wk-pad">
         <form class="form" id="wk-invite" autocomplete="off"><div class="fields"><label class="f">Full name<input name="full_name" required maxlength="120"></label><label class="f">Email<input type="email" name="email" required></label></div>
           <div class="fields">${roleSelect('member')}${managerSelect(w.in_work && w.lead ? w.me : '')}</div>
-          <p class="small muted">They get a login for Work only: no projects, bids or partner information.</p><div class="btns"><button class="btn">Send invitation</button></div></form>
-        ${w.addable.length ? html`<form class="form" id="wk-add" style="margin-top:24px"><div class="fields"><label class="f">Or add a staff admin<select name="user">${w.addable.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>${roleSelect('member')}${managerSelect('')}</div><div class="btns"><button class="btn secondary">Add to Work</button></div></form>` : ''}</div>` })}</div>` : ''}
+          <p class="small muted">They get a login for Athlete Lab only: no projects, bids or partner information.</p><div class="btns"><button class="btn">Send invitation</button></div></form>
+        ${w.addable.length ? html`<form class="form" id="wk-add" style="margin-top:24px"><div class="fields"><label class="f">Or add a staff admin<select name="user">${w.addable.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>${roleSelect('member')}${managerSelect('')}</div><div class="btns"><button class="btn secondary">Add to Athlete Lab</button></div></form>` : ''}</div>` })}</div>` : ''}
     ${w.admin ? html`<div class="wk-groups" style="margin-top:20px">${sectionGroup({ title: 'Job roles', meta: `${w.jobs.length}`, body: html`${w.jobs.length ? html`<ul class="lw-list">${w.jobs.map((j) => html`<li class="lw-row static"><span class="lw-row-main"><strong>${j.name}</strong><span class="muted small">${j.members.map((m) => w.name(m)).join(', ') || 'Nobody yet'}</span></span><span class="lw-row-tags"><button type="button" class="btn secondary small" data-job="${j.id}">Change</button></span></li>`)}</ul>` : html`<p class="empty" style="padding:12px">No job roles yet. Give a routine to a job role and whoever holds it gets it.</p>`}<div class="wk-pad"><button type="button" class="btn secondary small" id="wk-job">Add a job role</button></div>` })}</div>` : ''}
     ${s ? html`<div class="wk-groups" style="margin-top:20px">${sectionGroup({ title: 'Leave and profiles', meta: unset.length ? `${unset.length} without an allowance` : `Leave year starts in ${months[s.settings.leave_month - 1]}`, open: unset.length > 0, body: html`<div class="wk-pad">
           ${unset.length ? html`<div class="banner warn"><p>${new Intl.ListFormat('en-GB').format(unset.map((p) => p.name))} ${unset.length === 1 ? 'has' : 'have'} no leave allowance, so they can't book annual leave. Press Change beside each name in People to set it.</p></div>` : ''}
@@ -65,7 +68,7 @@ export default function settings(el, w, again) {
     again();
   };
   $('#wk-invite', el)?.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { const f = formData(e.target); await deliver(must(await db.rpc('create_work_invitation', { p_email: f.email, p_full_name: f.full_name, p_role: f.role, p_manager: f.manager_id })), f.full_name); }); });
-  $('#wk-add', el)?.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { const { user, ...p } = formData(e.target); must(await db.rpc('work_save_person', { p_user: user, p })); toast('Added to Work.'); again(); }); });
+  $('#wk-add', el)?.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { const { user, ...p } = formData(e.target); must(await db.rpc('work_save_person', { p_user: user, p })); toast('Added to Athlete Lab.'); again(); }); });
   $$('[data-resend]', el).forEach((b) => b.addEventListener('click', () => act(b, async () => { const i = w.invitations.find((x) => x.id === b.dataset.resend); await deliver(must(await db.rpc('resend_work_invitation', { p_invitation: i.id })), i.full_name); })));
   $$('[data-cancel]', el).forEach((b) => b.addEventListener('click', () => act(b, async () => { must(await db.rpc('cancel_work_invitation', { p_invitation: b.dataset.cancel })); toast('Invitation cancelled.'); again(); })));
 
@@ -80,7 +83,7 @@ export default function settings(el, w, again) {
       <div class="fields"><label class="f">Starts<input type="time" name="day_start" value="${p.day_start}" required></label><label class="f">Finishes<input type="time" name="day_end" value="${p.day_end}" required></label></div>
       <p class="small muted">These are UK times. Task times count these hours only, and leave out their public holidays. A change also applies to tasks already done, and to leave from today.</p>
       <fieldset><legend>Annual leave allowance</legend>${allowance(s.year)}${allowance(s.year + 1)}<p class="small muted">Leave next year empty to keep the same number. Carried over is worked out from what's left, up to ${Number(s.settings.carry_limit)}, unless you type it in.</p></fieldset>
-      <div class="btns"><button class="btn">Save</button>${p.active ? html`<button type="button" class="btn danger" id="wk-out-of">Take out of Work</button>` : html`<button type="button" class="btn secondary" id="wk-back">Put back in Work</button>`}</div></form>`);
+      <div class="btns"><button class="btn">Save</button>${fixed(p.role) ? '' : p.active ? html`<button type="button" class="btn danger" id="wk-out-of">Take out of Athlete Lab</button>` : html`<button type="button" class="btn secondary" id="wk-back">Put back in Athlete Lab</button>`}</div></form>`);
     const save = (btn, body, said) => act(btn, async () => { must(await db.rpc('work_save_person', { p_user: p.id, p: body })); toast(said); d.close(); again(); });
     $('#wk-p', d).addEventListener('submit', (e) => { e.preventDefault(); const v = formData(e.target); act(e.submitter, async () => {
       for (const y of [s.year, s.year + 1]) if (v[`days_${y}`] == null && v[`carried_${y}`] != null) throw new Error(`Add the number of days in ${year(y)} as well as what was carried over.`);
@@ -89,8 +92,8 @@ export default function settings(el, w, again) {
       for (const y of [s.year, s.year + 1]) { const days = v[`days_${y}`], carried = v[`carried_${y}`], was = has(y);
         if (days !== (was ? Number(was.days) : null) || carried !== (was?.carried == null ? null : Number(was.carried))) must(await db.rpc('work_save_allowance', { p_person: p.id, p_year: y, p_days: days, p_carried: carried })); }
       toast('Saved.'); d.close(); again(); }); });
-    $('#wk-out-of', d)?.addEventListener('click', (e) => { if (confirm(`Take ${p.name} out of Work? They can no longer open it. Their tasks and history stay with their manager.`)) save(e.currentTarget, { active: false }, `${p.name} no longer has Work.`); });
-    $('#wk-back', d)?.addEventListener('click', (e) => save(e.currentTarget, { active: true }, `${p.name} is back in Work.`));
+    $('#wk-out-of', d)?.addEventListener('click', (e) => { if (confirm(`Take ${p.name} out of Athlete Lab? They can no longer open it. Their tasks and history stay with their manager.`)) save(e.currentTarget, { active: false }, `${p.name} no longer has Athlete Lab.`); });
+    $('#wk-back', d)?.addEventListener('click', (e) => save(e.currentTarget, { active: true }, `${p.name} is back in Athlete Lab.`));
   }));
 
   const call = (btn, name, args, said) => act(btn, async () => { must(await db.rpc(name, args)); toast(said); again(); });
@@ -103,7 +106,7 @@ export default function settings(el, w, again) {
     const d = openDrawer(t ? t.name : 'Add a team', html`<form class="form" id="wk-tm"><label class="f">Name<input name="name" required maxlength="80" value="${t?.name || ''}"></label><p class="small muted">Choose who is in it from each person's details.</p><div class="btns"><button class="btn">Save</button>${t ? html`<button type="button" class="btn danger" id="wk-tm-del">Delete</button>` : ''}</div></form>`);
     const save = (btn, name, said) => act(btn, async () => { must(await db.rpc('work_save_team', { p_id: t?.id || null, p_name: name })); toast(said); d.close(); again(); });
     $('#wk-tm', d).addEventListener('submit', (e) => { e.preventDefault(); save(e.submitter, formData(e.target).name, 'Saved.'); });
-    $('#wk-tm-del', d)?.addEventListener('click', (e) => { if (confirm(`Delete the team ${t.name}? The people in it stay in Work.`)) save(e.currentTarget, null, 'Deleted.'); });
+    $('#wk-tm-del', d)?.addEventListener('click', (e) => { if (confirm(`Delete the team ${t.name}? The people in it stay in Athlete Lab.`)) save(e.currentTarget, null, 'Deleted.'); });
   };
   $('#wk-team', el)?.addEventListener('click', () => editTeam(null));
   $$('[data-team]', el).forEach((b) => b.addEventListener('click', () => editTeam(s.teams.find((t) => t.id === b.dataset.team))));
@@ -121,7 +124,7 @@ export default function settings(el, w, again) {
 
   const editProject = (p) => {
     const d = openDrawer(p ? p.name : 'Add a project', html`<form class="form" id="wk-j"><label class="f">Name<input name="name" required maxlength="120" value="${p?.name || ''}"></label>
-      <label class="check"><input type="checkbox" name="everyone" ${p?.everyone ? 'checked' : ''}> Share with everyone in Work</label>
+      <label class="check"><input type="checkbox" name="everyone" ${p?.everyone ? 'checked' : ''}> Share with everyone in Athlete Lab</label>
       <fieldset><legend>Or share with</legend><div class="checks">${active.map((x) => html`<label class="check"><input type="checkbox" name="members" data-multi="1" value="${x.id}" ${p?.members.includes(x.id) || (!p && x.id === w.me) ? 'checked' : ''}> ${x.name}</label>`)}</div></fieldset>
       <p class="small muted">People in a project see all of its tasks and can comment. Only each task's owner, their manager and whoever assigned it can change it or see how long it took.</p>
       ${p ? html`<label class="check"><input type="checkbox" name="archived" ${p.archived ? 'checked' : ''}> Archived</label>` : ''}<div class="btns"><button class="btn">Save</button></div></form>`);

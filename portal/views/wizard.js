@@ -19,20 +19,20 @@ export default async function wizard(el, state, [kind, fromId], created) {
     <select name="funder_profile"><option value="">None</option>${profiles.map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>`;
   const demo = html`<label class="check small"><input type="checkbox" name="is_demo"> A demo workspace, for practice or training</label>`;
   if (kind === 'bid') {
-    render(el, html`<div class="wiz"><p class="small"><a href="#/">← All projects</a></p><h1>Start a bid</h1>${steps(0, BID_STEPS)}
+    render(el, html`<div class="wiz"><p class="small"><a href="#/bids">← All bids</a></p><h1>Start a bid</h1>${steps(0, BID_STEPS)}
       <form class="form panel" id="wiz-form">
         ${profileSelect}
         <label class="f">Bid name<input name="name" required maxlength="120" placeholder="for example: Tottenham youth clubs 2027"></label>
         <div class="fields"><label class="f">Funder<input name="funder" maxlength="120"></label><label class="f">Value (£)<input type="number" name="value" min="0" step="1"></label></div>
         <label class="f">Deadline<input type="date" name="deadline" required min="${new Date().toISOString().slice(0, 10)}"></label>
         ${demo}
-        <div class="btns"><button class="btn">${raw(icon('bids', 16))}Create the bid workspace</button><a class="btn secondary" href="#/">Cancel</a></div>
+        <div class="btns"><button class="btn">${raw(icon('bids', 16))}Create the bid workspace</button><a class="btn secondary" href="#/bids">Cancel</a></div>
         <p class="small muted">Next: upload the application form and guidance, invite partners, and read the documents for the funder's requirements.</p></form></div>`);
   } else {
     const home = must(await db.rpc('platform_home'));
     const bids = home.workspaces.filter((w) => w.tab === 'bids' && (w.role === 'lead' || state.profile.is_platform_admin));
     const won = fromId && bids.some((b) => b.id === fromId);
-    render(el, html`<div class="wiz"><p class="small"><a href="#/">← All projects</a></p><h1>Set up a consortium</h1>${steps(0, CON_STEPS)}
+    render(el, html`<div class="wiz"><p class="small"><a href="#/consortium">← All consortia</a></p><h1>Set up a consortium</h1>${steps(0, CON_STEPS)}
       <form class="form panel" id="wiz-form">
         <fieldset><legend>Start from</legend><div class="checks">
           <label class="check"><input type="radio" name="from" value="bid" ${won || (bids.length && !fromId) ? 'checked' : ''} ${bids.length ? '' : 'disabled'}> A won bid${bids.length ? '' : ' (you have no bids in progress)'}</label>
@@ -46,7 +46,7 @@ export default async function wizard(el, state, [kind, fromId], created) {
         <div class="fields"><label class="f">Value (£)<input type="number" name="value" min="0" step="1"></label>
           <label class="f">Starts<input type="date" name="start" required></label><label class="f">Ends<input type="date" name="end" required></label></div>
         ${dbsFields({})}
-        <div class="btns"><button class="btn">${raw(icon('governance', 16))}Set up the consortium</button><a class="btn secondary" href="#/">Cancel</a></div>
+        <div class="btns"><button class="btn">${raw(icon('governance', 16))}Set up the consortium</button><a class="btn secondary" href="#/consortium">Cancel</a></div>
         <p class="small muted">Next: settings, partners and their roles, documents to read, targets and budget to confirm, then publish the Summary.</p></form></div>`);
     const sync = () => { const fromBid = $('[name=from]:checked', el)?.value === 'bid'; $('#from-bid', el).hidden = !fromBid; $('#from-scratch', el).hidden = fromBid; $('[name=name]', el).required = !fromBid; };
     $$('[name=from]', el).forEach((r) => r.addEventListener('change', sync)); sync();
