@@ -483,11 +483,11 @@ export function exportRows(d) {
 
 // ------------------------------------------------------------- our values
 
-/** Grow4mation's four values, in the words of the brand values document, each with something small to try. */
+/** Grow4mation's four values, said to the person reading: how they show up, not what we do for clients. Each has something small to try. */
 export const VALUES = [
-  { key: 'brave', name: 'Brave', words: 'We show up even in the face of fear, embracing discomfort and acting with courage. True growth happens when we step beyond our comfort zones and face challenges head-on.', today: 'Do the thing you\'ve been putting off, and do it first.' },
-  { key: 'transformation', name: 'Transformation', words: 'We create meaningful change, ensuring every interaction leaves people, teams, and organisations in a better place by unlocking potential and accelerating growth.', today: 'Leave one person, or one piece of work, better than you found it.' },
-  { key: 'empowerment', name: 'Empowerment', words: 'We ignite belief in others, equipping them with clarity, confidence, and practical tools. Our clients leave stronger, more capable, and ready to thrive.', today: 'Tell a colleague something they did well, or show them something you know.' },
-  { key: 'performance', name: 'High Performance', words: 'We are famous for building Business Athletes, developing professionals who operate at elite levels of clarity, confidence, and execution. This is the outcome we champion.', today: 'Pick one important task and finish it before you start another.' }];
+  { key: 'brave', name: 'Brave', lead: 'Show up even when it scares you.', words: 'Say the hard thing, take on the work that stretches you, and keep going when it gets uncomfortable. That\'s where you grow.', today: 'Do the thing you\'ve been putting off, and do it first.' },
+  { key: 'transformation', name: 'Transformation', lead: 'Get better, even when good enough would do.', words: 'Learn from what went wrong, let go of the habits that hold you back, and let the change show in your work.', today: 'Pick one thing that didn\'t go well this week, and do it differently.' },
+  { key: 'empowerment', name: 'Empowerment', lead: 'Back yourself, even when you\'re not sure.', words: 'You have more in you than you think. Speak up, take the lead, and when you need an answer or a new skill, go and get it.', today: 'Share the idea you\'ve been keeping to yourself.' },
+  { key: 'performance', name: 'High Performance', lead: 'Finish strong, even when nobody is watching.', words: 'Plan your day, protect your focus and hold your own standard. You\'re a Business Athlete, so train like one.', today: 'Pick one important task and finish it before you start another.' }];
 /** The value of the day: each in turn, the same for everyone. @param {string} today */
 export const valueFor = (today) => VALUES[Math.floor(Date.parse(`${today}T00:00:00Z`) / 864e5) % VALUES.length];

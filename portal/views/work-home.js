@@ -1,6 +1,6 @@
 // The front page of Athlete Lab: hello, what today holds, Grow4mation's four
-// values and how to run a good day. The values are the company's own words
-// (VALUES in work.js, from the brand values document). "Ask for help" adds an
+// values and how to run a good day. The values speak to the person reading
+// (VALUES in work.js). "Ask for help" adds an
 // ordinary task for whoever you ask, so they are told and it can't get lost.
 import { db, html, render, $, $$, formData, act, must, toast, openDrawer } from '../lib.js';
 import { VALUES, valueFor, groupByDue, isOpen, ukToday } from '../work.js';
@@ -25,14 +25,14 @@ export default function labHome(el, w, tasks, refresh, routines) {
       ${runner}
       <div class="wh-words"><p class="wh-date">${new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' }).format(new Date())}</p>
         <h1>Hello${first ? html`, ${first}` : ''}</h1>
-        <p class="wh-say">Be brave, leave things better than you found them, lift the people around you and finish what you start.</p>
+        <p class="wh-say">Show up even when it's hard. Back yourself, get a little better today and finish what you start.</p>
         <p class="wh-say">Plan your day, get ahead of it, and always ask for help.</p>
         <div class="btns"><a class="btn" href="#/work/day">Start my day</a><button type="button" class="btn secondary" data-help>Ask for help</button></div></div>
       <div class="wh-figs">${count(g.overdue.length, 'late', 'late', '#/work/day')}${count(g.today.length, 'due today', 'due today', '#/work/day')}${count(left, 'routine left', 'routines left', '#/work/day')}${count(done, 'done today', 'done today', '#/work/day')}</div>
       ${next ? html`<button type="button" class="wh-next" data-task="${next.id}"><span>Start with</span><b>${next.title}</b></button>` : g.overdue.length + g.today.length ? html`<button type="button" class="wh-next" data-help><span>What's due is blocked.</span><b>Ask for help with it.</b></button>` : html`<p class="wh-next"><span>Nothing is due.</span><b>A good day to get ahead.</b></p>`}
     </section>
     <div id="wk-ask" hidden></div>
-    <section class="wh-values" aria-labelledby="wh-v"><h2 id="wh-v">What we stand for</h2>
+    <section class="wh-values" aria-labelledby="wh-v"><h2 id="wh-v">How you show up</h2>
       <div class="wh-vals"><div class="wh-names">${VALUES.map((v) => html`<button type="button" data-value="${v.key}" aria-pressed="${String(v === today)}">${v.name}</button>`)}</div>
         <div class="wh-value" id="wh-value" aria-live="polite"></div></div></section>
     <section class="wh-how" aria-labelledby="wh-h"><h2 id="wh-h">How to run your day</h2><div>
@@ -40,7 +40,7 @@ export default function labHome(el, w, tasks, refresh, routines) {
       <article><h3>Be proactive</h3><p>Don't wait to be asked. If you can see something coming, start it, and tell people early if a date will move.</p><button type="button" class="linkbtn" data-add>Add a task</button></article>
       <article><h3>Always ask for help</h3><p>Ask, and ask early. Nobody expects you to have every answer, and a quick question now saves a late task later.</p><button type="button" class="linkbtn" data-help>Ask someone</button></article></div></section></div>`);
   const show = (v) => { $$('[data-value]', el).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === v.key)));
-    render($('#wh-value', el), html`<p class="wh-tag">${v === today ? 'Today\'s value' : 'One of our four values'}</p><p>${v.words}</p><p class="wh-do"><span>Try this today</span>${v.today}</p>`); };
+    render($('#wh-value', el), html`<p class="wh-tag">${v === today ? 'Today\'s value' : 'One of our four values'}</p><p class="wh-lead">${v.lead}</p><p>${v.words}</p><p class="wh-do"><span>Try this today</span>${v.today}</p>`); };
   $$('[data-value]', el).forEach((b) => b.addEventListener('click', () => show(VALUES.find((v) => v.key === b.dataset.value))));
   show(today);
   $$('[data-help]', el).forEach((b) => b.addEventListener('click', () => askForHelp(w, mine, refresh)));

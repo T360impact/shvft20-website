@@ -34,14 +34,15 @@ const countdown = (d) => { const n = daysUntil(d); return n == null ? '' : n < 0
 
 const liveCard = (w) => html`<a class="ws-card" href="#/c/${w.id}">
   <div class="ws-card-head"><div><h3>${w.name}</h3><p class="small muted">${[w.funder, w.programme].filter(Boolean).join(' · ') || 'Consortium'}</p></div>
-    ${w.score != null ? html`<span class="ws-ring" title="Progress score">${ring(w.score, 56)}</span>` : ''}</div>
+    ${w.score != null ? html`<span class="ws-ring" title="Progress score">${ring(w.score, 72)}</span>` : ''}</div>
   <dl class="ws-facts"><div><dt>Month</dt><dd>${w.month ? `${w.month} of ${w.months}` : '–'}</dd></div>
     <div><dt>Next deadline</dt><dd>${w.next_deadline ? html`${fmtDate(w.next_deadline.date)}<span class="small muted"> ${w.next_deadline.label}</span>` : '–'}</dd></div>
     <div><dt>Open tasks for you</dt><dd>${w.open_tasks || 0}</dd></div></dl>
+  ${w.month && w.months ? html`<span class="ws-run" aria-hidden="true"><i style="width:${Math.min(100, Math.round(w.month / w.months * 100))}%"></i></span>` : ''}
   <p class="ws-pills">${status(w)}${w.is_demo ? pill('grey', 'Demo') : ''}${w.role ? html`<span class="small muted">${ROLE_LABEL[w.role] || w.role}${w.organisation ? ` · ${w.organisation}` : ''}</span>` : ''}</p></a>`;
 const bidCard = (w) => html`<a class="ws-card" href="#/c/${w.id}">
   <div class="ws-card-head"><div><h3>${w.name}</h3><p class="small muted">${w.funder || 'Bid'}</p></div>
-    ${w.readiness != null ? html`<span class="ws-ring" title="Mandatory items approved">${ring(w.readiness, 56)}</span>` : ''}</div>
+    ${w.readiness != null ? html`<span class="ws-ring" title="Mandatory items approved">${ring(w.readiness, 72)}</span>` : ''}</div>
   <dl class="ws-facts"><div><dt>Deadline</dt><dd>${w.deadline ? html`${fmtDate(w.deadline)} ${countdown(w.deadline)}` : '–'}</dd></div>
     <div><dt>Readiness</dt><dd>${w.readiness == null ? 'No required items yet' : `${w.readiness}% of required items approved`}</dd></div>
     <div><dt>Waiting for you</dt><dd>${w.awaiting_me || 0}</dd></div></dl>
@@ -53,10 +54,10 @@ const closedCard = (w) => html`<a class="ws-card" href="#/c/${w.id}"><div class=
 const isBid = (w) => ['bid', 'submitted', 'lost'].includes(w.stage);
 const APPS = {
   consortium: { title: 'Consortium', icon: 'governance', art: lanes, href: '#/consortium', about: 'Funded programmes: partners, targets, returns, budgets and documents.', tab: 'live', tabName: 'Live', mine: (w) => !isBid(w), card: liveCard, kinds: ['returns', 'finance', 'risks'],
-    count: (n) => (n ? `${n} live` : 'None live yet'), none: 'No live consortia',
+    count: (n) => (n ? `${n} live` : 'None live yet'), unit: 'live', due: (w) => w.next_deadline, none: 'No live consortia',
     start: ['#/new/consortium', 'Set up a consortium', 'From a won bid or from scratch: partners, documents, targets, then publish the Summary.'] },
   bids: { title: 'Bids', icon: 'bids', art: jump, href: '#/bids', about: 'Funding applications: deadlines, the form, documents and partners.', tab: 'bids', tabName: 'In progress', mine: isBid, card: bidCard, kinds: ['bids'],
-    count: (n) => (n ? `${n} in progress` : 'None in progress'), none: 'No bids in progress',
+    count: (n) => (n ? `${n} in progress` : 'None in progress'), unit: 'in progress', due: (w) => w.deadline && { date: w.deadline, label: 'Bid deadline' }, none: 'No bids in progress',
     start: ['#/new/bid', 'Start a bid', 'Funder profile, deadline, the application form and guidance, then invite partners.'] },
 };
 /** The applications someone can open: Athlete Lab once they are in it, the others once they are invited (or if they set them up). */
@@ -93,17 +94,23 @@ export async function projects(main, state, kind) {
   const pref = remember(), key = `tab-${kind}`;
   const now = all.filter((w) => w.tab === a.tab).length;
   const again = () => projects(main, state, kind);
-  render(main, html`
+  // The stage counts real projects (demo ones only if there are no others) and names the nearest deadline still to come.
+  const counted = all.filter((w) => w.tab === a.tab && (!w.is_demo || !realExists));
+  const next = counted.map((w) => ({ w, due: a.due(w) })).filter((x) => x.due && daysUntil(x.due.date) >= 0).sort((x, y) => x.due.date.localeCompare(y.due.date))[0];
+  render(main, html`<div class="pj">
     ${appsFor(h, state.work).length > 1 ? html`<p class="small app-back"><a href="#/">← Home</a></p>` : ''}
-    <div class="home-head"><h1>${a.title}</h1><p class="muted">${a.about}</p></div>
-    ${h.can_create ? html`<div class="ws-actions"><a class="ws-action" href="${a.start[0]}">${raw(icon(a.icon, 28))}<span><strong>${a.start[1]}</strong><span class="small muted">${a.start[2]}</span></span></a></div>` : ''}
+    <section class="wh-hero pj-hero ${$('.pj-hero', main) ? '' : 'is-new'}">${a.art}
+      <div class="wh-words"><h1>${a.title}</h1><p class="wh-say">${a.about}</p>
+        ${h.can_create ? html`<div class="btns"><a class="btn" href="${a.start[0]}">${a.start[1]}</a></div><p class="pj-start">${a.start[2]}</p>` : ''}</div>
+      ${all.length ? html`<div class="wh-figs"><p class="wh-fig"><b>${counted.length}</b><span>${a.unit}</span></p><p class="wh-fig"><b id="pj-wait">–</b><span>waiting for you</span></p></div>
+        ${next ? html`<a class="wh-next" href="#/c/${next.w.id}"><span>${next.due.label}, ${fmtDate(next.due.date)}</span><b>${next.w.name}</b></a>` : ''}` : ''}</section>
     ${all.length ? html`<div class="home-tools">${segControl('htab', [[a.tab, `${a.tabName} (${now})`], ['closed', `Closed and archived (${all.length - now})`]], pref[key] === 'closed' ? 'closed' : a.tab)}
         <input type="search" id="ws-q" placeholder="Search by name" aria-label="Search by name">
         ${all.some((w) => w.is_demo) ? html`<label class="check small"><input type="checkbox" id="ws-demo" ${(pref.demo ?? !realExists) ? 'checked' : ''}> Show demo workspaces</label>` : ''}</div>
       <div id="ws-list"></div>`
       : h.can_create ? html`<p class="muted" style="margin-top:16px">${kind === 'bids' ? 'Start with a bid you\'re going for.' : 'Start with a consortium that\'s already funded.'} You can add partners, documents and targets as you go.</p>`
         : html`<section class="panel">${emptyState('partners', `You're not part of a ${kind === 'bids' ? 'bid' : 'consortium'} yet. Your consortium lead sends you an invitation.`)}</section>`}
-    <div id="waiting"></div>`);
+    <div id="waiting"></div></div>`);
 
   const list = $('#ws-list', main);
   const paint = () => {
@@ -113,7 +120,7 @@ export async function projects(main, state, kind) {
     const demo = $('#ws-demo', main)?.checked ?? true;
     const ws = all.filter((w) => w.tab === tab && (demo || !w.is_demo) && (!q || w.name.toLowerCase().includes(q)));
     const card = tab === 'closed' ? closedCard : a.card;
-    render(list, ws.length ? html`<div class="ws-grid">${ws.map((w) => html`<div class="ws-card-wrap ${w.can_delete ? 'can-manage' : ''}">${card(w)}
+    render(list, ws.length ? html`<div class="ws-grid ${ws.length === 1 ? 'is-one' : ''}">${ws.map((w) => html`<div class="ws-card-wrap ${w.can_delete ? 'can-manage' : ''}">${card(w)}
       ${w.can_delete ? html`<button type="button" class="ws-manage" data-manage="${w.id}" aria-label="Archive or delete ${w.name}" title="Archive or delete">${raw(icon('more', 18))}</button>` : ''}</div>`)}</div>`
       : html`<p class="muted" style="margin-top:12px">${q ? 'Nothing matches that name.' : tab === 'closed' ? 'Nothing closed or archived.' : `${a.none}${demo ? '' : ' (demo workspaces are hidden)'}.`}</p>`);
     $$('[data-manage]', list).forEach((b) => b.addEventListener('click', () => act(b, () => manage(all.find((w) => w.id === b.dataset.manage), again, !!state.profile.is_platform_owner, a.href))));
@@ -125,6 +132,8 @@ export async function projects(main, state, kind) {
   paint();
   const tasks = await waitingFor(state, h.workspaces);
   const groups = a.kinds.filter((k) => tasks[k].length).map((k) => [k, tasks[k]]);
+  // Bids count every item, as their cards do; the list below holds the ones due soon.
+  if ($('#pj-wait', main)) render($('#pj-wait', main), html`${kind === 'bids' ? counted.reduce((n, w) => n + (w.awaiting_me || 0), 0) : groups.reduce((n, [, t]) => n + t.length, 0)}`);
   if (!groups.length) return;
   render($('#waiting', main), html`<div class="section"><h2>Waiting for you</h2>${groups.map(([k, t], i) => sectionGroup({ title: MODULE[k].label, meta: `${t.length}`, open: i === 0,
     body: html`<ul class="tasks">${t.map((x) => html`<li><a href="${x.href}"><span><strong>${x.title}</strong><span class="small muted">${x.where}</span></span>${x.pill}</a></li>`)}</ul>` }))}</div>`);
