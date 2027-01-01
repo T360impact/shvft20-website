@@ -14,7 +14,7 @@ const loadNew = async () => must(await db.from('work_suggestions').select('*').e
 export async function countNew() { const { count } = await db.from('work_suggestions').select('id', { count: 'exact', head: true }).eq('status', 'new'); return count || 0; }
 
 const start = (s) => ({ title: s.title, owner_id: s.owner_id, due_date: s.due_date, description: s.quote ? `From the ${s.source}: "${s.quote}"` : '' });
-const BLANK = { email: 'You flagged this email, but no clear request was found in it. The title is its subject.', meeting: 'Fathom noted this action, but the words themselves weren\'t found. Listen to that moment before adding it.' };
+const BLANK = { email: 'You flagged this email, but no clear request was found in it. The title is its subject.', meeting: 'Fathom noted this action, but the words themselves weren\'t found. Listen to that moment before adding it.', coaching: 'Your own action from a coaching call. Nothing else from the call comes here.' };
 
 const group = (title, list, card) => (list.length ? sectionGroup({ title, meta: `${list.length} to check`, open: true, body: html`<ul class="wk-sugs">${list.slice(0, PAGE).map(card)}</ul>${list.length > PAGE ? html`<ul class="wk-sugs" hidden>${list.slice(PAGE).map(card)}</ul><button type="button" class="linkbtn small wk-more" data-more>Show ${list.length - PAGE} more</button>` : ''}` }) : '');
 
@@ -29,7 +29,7 @@ export default async function review(el, w, tasks, recount) {
     const like = (s) => tasks.find((t) => isOpen(t) && sameAction(t.title, s.title)) || null;
     const twin = (s) => list.find((x) => x !== s && sameAction(x.title, s.title));
     const card = (s) => { const t = like(s), same = t ? null : twin(s); return html`<li class="wk-sug" data-s="${s.id}">
-      <h3>${s.title}</h3>${s.quote ? html`<blockquote>${s.quote}</blockquote>` : html`<p class="small muted">${BLANK[s.source]}</p>`}
+      <h3>${s.title}</h3>${s.quote ? html`<blockquote>${s.quote}</blockquote>` : html`<p class="small muted">${BLANK[s.source === 'meeting' && s.source_title === 'Coaching call' ? 'coaching' : s.source]}</p>`}
       <p class="small muted">${[s.source_from && `${s.source === 'meeting' ? 'Said by' : 'From'} ${s.source_from}`, s.source_title, s.source_at && fmtDate(ukToday(new Date(s.source_at)))].filter(Boolean).join(' · ')}${s.source_link ? html` · <a href="${s.source_link}" target="_blank" rel="noopener noreferrer">${s.source === 'meeting' ? 'Hear it in Fathom' : 'Open the email'}</a>` : ''}</p>
       <p class="wk-tags">${s.owner_id ? pill('blue', s.owner_id === w.me ? 'For you' : `For ${w.name(s.owner_id)}`) : pill('amber', 'Not clear who it\'s for')}${s.due_date ? pill(s.due_date < ukToday() ? 'red' : 'blue', `Due ${fmtDate(s.due_date)}`) : pill('grey', 'No date given')}</p>
       ${t ? html`<p class="small warn-text">This looks like a task you already have: <button type="button" class="linkbtn small" data-task="${t.id}">#${t.ref} ${t.title}</button></p>` : same ? html`<p class="small warn-text">This looks like another suggestion here, from ${same.source === 'meeting' ? 'a meeting' : 'an email'}: ${same.title}</p>` : ''}

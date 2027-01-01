@@ -22,6 +22,7 @@ const connectForm = (a) => html`<form class="form" id="wk-fa-form" autocomplete=
   <div class="btns"><button class="btn">${a ? 'Connect again' : 'Connect Fathom'}</button></div></form>`;
 const privacy = html`<details class="learn wk-about"><summary>What is read and kept</summary><div>
   <p><strong>Meetings.</strong> To begin with, only meetings you recorded yourself. You can include meetings shared with you. Any meeting with one of your "leave out" words in its title is skipped, and its actions and transcript are never used.</p>
+  <p><strong>Coaching calls are private.</strong> When "coach" or "coaching" is in the title, only your own actions come here. No words, names or link are kept, and the transcript is never read.</p>
   <p><strong>What is kept.</strong> Fathom writes the actions. Work finds the words that were said at that moment, using fixed rules and no AI, and keeps those words, the action, who said it, the meeting's title and a link. The transcript is read and let go, never stored.</p>
   <p><strong>Who sees it.</strong> Suggestions are seen only by you, not your manager. If someone in the same meeting already has an action, it isn't suggested to you as well. Suggestions you don't deal with are deleted after 45 days.</p>
   <p><strong>Other people.</strong> Tell people when a meeting is being recorded, and that actions from it may become tasks.</p>
