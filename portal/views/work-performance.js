@@ -10,7 +10,7 @@
 // figure opens the list it was counted from. Ratings are suggested from the
 // month's figures (monthRating) and given by a manager. Nobody is ranked.
 import { db, html, render, $, $$, formData, act, must, toast, pill, openDrawer, sectionGroup, fmtDate, fmtDateTime } from '../lib.js';
-import { fairDate, RATINGS, RATING_RULE, monthSpan, monthRating, reviewMonth, goalRate, GOAL_STATUS, addDays, addMonths, PRIORITY, SPANS, HEAVY, span, previous, measure, finishedByWeek, mix, load, toRaise, rates, workingTime, isOpen, ukToday } from '../work.js';
+import { fairDate, firstDate, RATINGS, RATING_RULE, monthSpan, monthRating, reviewMonth, goalRate, GOAL_STATUS, addDays, addMonths, PRIORITY, SPANS, HEAVY, span, previous, measure, finishedByWeek, mix, load, toRaise, rates, workingTime, isOpen, ukToday } from '../work.js';
 import { initials } from '../charts.js';
 import { openTask, statusOf, priorityOf, dueOf } from './work-task.js';
 import { openRoutine } from './work-routines.js';
@@ -39,7 +39,7 @@ const NOTE = {
   blocked: (t, d) => `Blocked for ${workingTime(t.blocked, d)}${t.status === 'blocked' ? `, and still is: ${t.blocked_reason}` : ''}`,
   reopened: (t) => `Reopened ${t.reopened === 1 ? 'once' : `${t.reopened === 2 ? 'twice' : `${t.reopened} times`}`}`,
   moved: (t) => `Due date moved ${t.due_moves === 1 ? 'once' : `${t.due_moves === 2 ? 'twice' : `${t.due_moves} times`}`}`,
-  judged: (t) => [`Judged on ${fmtDate(fairDate(t))}`, t.fair_date !== t.agreed_date && 'the first working day back', t.completed_at ? `finished ${ukDay(t.completed_at)}` : 'not finished', t.to_agree && (t.due_date ? `moved to ${fmtDate(t.due_date)}, not agreed yet` : 'due date taken off, not agreed yet')].filter(Boolean).join(' · '),
+  judged: (t) => (firstDate(t) ? [t.due_date ? `Due ${fmtDate(t.due_date)}, its first date, not agreed yet` : 'No due date', t.completed_at ? `finished ${ukDay(t.completed_at)}` : 'not finished'] : [`Judged on ${fmtDate(fairDate(t))}`, t.fair_date !== t.agreed_date && 'the first working day back', t.completed_at ? `finished ${ukDay(t.completed_at)}` : 'not finished', t.to_agree && (t.due_date ? `moved to ${fmtDate(t.due_date)}, not agreed yet` : 'due date taken off, not agreed yet')]).filter(Boolean).join(' · '),
   open: () => '', late: () => '' };
 
 /** @param {any} w @param {string} title @param {any[]} tasks @param {string} note @param {() => any} changed */
@@ -48,7 +48,7 @@ function openList(w, title, tasks, note, changed) {
   d.classList.add('wk-drawer');
   const row = (t) => html`<li class="wk-row"><button type="button" class="wk-open" data-pick="${t.id}"><span class="wk-title">${t.title}</span>
       <span class="small muted">${[`#${t.ref}`, w.name(t.owner_id), w.project(t.project_id)?.name].filter(Boolean).join(' · ')}</span>${NOTE[note]?.(t, dayOf(w, t.owner_id)) ? html`<span class="small">${NOTE[note](t, dayOf(w, t.owner_id))}</span>` : ''}</button>
-    <span class="wk-tags">${t.completed_at && (note === 'dated' || note === 'judged') ? (ukToday(new Date(t.completed_at)) <= (note === 'judged' ? fairDate(t) : t.due_date) ? pill('green', 'On time', 'approved') : pill('amber', 'Late', 'due')) : statusOf(t)}${priorityOf(t)}${dueOf(t)}</span></li>`;
+    <span class="wk-tags">${t.completed_at && (note === 'dated' || (note === 'judged' && !firstDate(t))) ? (ukToday(new Date(t.completed_at)) <= (note === 'judged' ? fairDate(t) : t.due_date) ? pill('green', 'On time', 'approved') : pill('amber', 'Late', 'due')) : statusOf(t)}${priorityOf(t)}${dueOf(t)}</span></li>`;
   const box = document.createElement('div');
   $('.drawer-in', d).append(box);
   render(box, tasks.length ? html`<ul class="wk-list">${tasks.slice(0, 20).map(row)}</ul>${tasks.length > 20 ? html`<details class="p-det"><summary><strong class="pl-main">${tasks.length - 20} more</strong></summary><ul class="wk-list">${tasks.slice(20).map(row)}</ul></details>` : ''}` : html`<p class="muted">None.</p>`);
@@ -166,7 +166,7 @@ function bars(title, info, list) {
 }
 const how = html`<details class="learn wk-about"><summary>How the figures are worked out</summary><div>
   <p>Press any figure to see the tasks it counts. A task counts for whoever has it now, from the day it became theirs. Private tasks and private routines are never counted.</p>
-  <p>On time means finished by the due date the task has now, out of finished tasks that had one. If a due date was moved, the list says so. Times are in working hours only, leaving out days off and bank holidays, and time a task sat finished before being reopened. We show the middle one, so a single long task doesn't skew it. Annual leave and sickness aren't taken out.</p>
+  <p>On time means finished by the due date the task has now, out of finished tasks that had one. Every task needs a due date, apart from private ones; a few older ones may not have one yet. If a due date was moved, the list says so. Times are in working hours only, leaving out days off and bank holidays, and time a task sat finished before being reopened. We show the middle one, so a single long task doesn't skew it. Annual leave and sickness aren't taken out.</p>
   <p>Open and late are as things stand today. Everything else is for the period you choose. Tasks brought in already finished are left out. Arrows compare with the same number of days before.</p>
   <p>These figures don't say how hard or how big each task was. Use them to start a conversation, not to compare people. You can see your own at any time, and so can your managers.</p></div></details>`;
 
@@ -322,7 +322,7 @@ async function openMeeting(w, id, changed) {
     const first = (w.name(other) || '').split(' ')[0];
     render(box, html`<div class="wk-t-head"><p class="small muted">With ${w.name(other)}</p><h3 class="wk-t-title">${fmtDate(o.met_on)}</h3></div>
       <section><h3>Agreed actions</h3>${acts.length ? html`<ul class="wk-list">${acts.map((a) => html`<li class="wk-row">${a.can_open ? html`<button type="button" class="wk-open" data-pick="${a.task_id}"><span class="wk-title">${a.title}</span><span class="small muted">${w.name(a.owner_id)}</span></button>` : html`<span class="wk-open is-static"><span class="wk-title">${a.title}</span><span class="small muted">${w.name(a.owner_id)}</span></span>`}<span class="wk-tags">${statusOf(a)}${dueOf(a)}</span></li>`)}</ul>` : html`<p class="muted small">None yet.</p>`}
-        <form class="form wk-act" id="wk-a" autocomplete="off"><label class="f">Add an action<input name="title" required maxlength="200" placeholder="What was agreed"></label><div class="fields"><label class="f">Who<select name="owner">${[o.person_id, o.manager_id].filter((x) => x && w.person(x)?.active).map((x) => html`<option value="${x}">${x === w.me ? 'Me' : w.name(x)}</option>`)}</select></label><label class="f">Due (optional)<input type="date" name="due"></label></div>
+        <form class="form wk-act" id="wk-a" autocomplete="off"><label class="f">Add an action<input name="title" required maxlength="200" placeholder="What was agreed"></label><div class="fields"><label class="f">Who<select name="owner">${[o.person_id, o.manager_id].filter((x) => x && w.person(x)?.active).map((x) => html`<option value="${x}">${x === w.me ? 'Me' : w.name(x)}</option>`)}</select></label><label class="f">Due<input type="date" name="due" required></label></div>
           <div class="btns"><button class="btn secondary">Add action</button></div><p class="small muted">It becomes a task for that person, and follows the usual rules on who can see tasks.</p></form></section>
       <section><h3>${first}'s notes</h3>${o[theirs] ? html`<p class="prose">${o[theirs]}</p>` : html`<p class="muted small">Nothing yet.</p>`}</section>
       <form class="form" id="wk-n"><label class="f">Your notes<textarea name="notes" rows="7" maxlength="20000">${o[mineIs] || ''}</textarea></label><label class="f">Date<input type="date" name="met_on" required value="${o.met_on}"></label>
@@ -330,7 +330,7 @@ async function openMeeting(w, id, changed) {
     $$('[data-pick]', box).forEach((b) => b.addEventListener('click', () => { d.close(); openTask(w, b.dataset.pick, changed); }));
     const notes = $('#wk-n', box);
     $('#wk-a', box).addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { const f = formData(e.target), kept = notes.notes.value;
-      must(await db.rpc('work_one_to_one_action', { p_id: id, p_title: f.title, p_owner: f.owner, p_due: f.due || null })); toast('Action added.'); dirty = true; await loadIt(); $('#wk-n', box).notes.value = kept; $('#wk-a [name=title]', box).focus(); }); });
+      must(await db.rpc('work_one_to_one_action', { p_id: id, p_title: f.title, p_owner: f.owner, p_due: f.due })); toast('Action added.'); dirty = true; await loadIt(); $('#wk-n', box).notes.value = kept; $('#wk-a [name=title]', box).focus(); }); });
     notes.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { must(await db.rpc('work_save_one_to_one', { p_id: id, p: formData(notes) })); toast('Saved.'); dirty = true; d.close(); }); });
     $('#wk-m-del', box)?.addEventListener('click', (e) => { if (confirm('Remove this one-to-one? It has no notes or actions.')) act(e.currentTarget, async () => { must(await db.rpc('work_delete_one_to_one', { p_id: id })); toast('Removed.'); dirty = true; d.close(); }); });
   };
@@ -351,6 +351,7 @@ const basis = (x) => [x.due.length && `${x.onTime.length} of ${plural(x.due.leng
 const rule = html`<details class="learn wk-about"><summary>How ratings are worked out</summary><div><p>The suggestion looks at what was due in the month and how much of it was done on time. Tasks count for ${RATING_RULE.tasks}% and routines for ${RATING_RULE.routines}%. If there were fewer than ${RATING_RULE.least} of either, only the other is used. If there were fewer than ${RATING_RULE.least} of both, nothing is suggested.</p>
   <p>${TOP_FIRST.map((n) => html`<strong>${n} ${RATINGS[n]}</strong> is ${n === 5 ? `${RATING_RULE[5]}% or more` : n === 1 ? `below ${RATING_RULE[2]}%` : `${RATING_RULE[n]}% to ${RATING_RULE[n + 1] - 1}%`}${n > 2 ? ', ' : n === 2 ? ' and ' : '.'}`)}</p>
   <p>Tasks that are blocked, cancelled, private, or were handed over after their due date are left out.</p>
+  <p>Every task needs a due date, apart from private ones. An older task that had none counts once a manager agrees its first date.</p>
   <p>Leave doesn't count against anyone. Routines on a whole day off are left out, and a task due while someone was off is judged on their first working day back. If someone moves their own due date, the first date is used until a manager agrees the new one.</p>
   <p>The suggestion doesn't take account of goals or how hard each task was, so a manager always decides. The person can see their rating, the comments and these figures, and can reply.</p></div></details>`;
 
@@ -393,7 +394,7 @@ export function openReview(w, p, m, r, s, goals, changed) {
     <section><h3>Goals</h3>${set.length ? html`<p class="small muted">${rate.achieved} of ${rate.set} achieved${rate.partly ? `, ${rate.partly} partly` : ''}.</p><ul class="wk-list">${set.map((g) => html`<li class="wk-row"><span class="wk-open is-static"><span class="wk-title">${g.title}</span><span class="small muted">${g.status === 'in_progress' ? `${g.progress}%` : g.status === 'agreed' ? 'Not started' : GOAL_STATUS[g.status] === 'Carried over' ? 'Into the next month' : fmtDate(ukToday(new Date(g.closed_at || g.updated_at)))}</span></span><span class="wk-tags">${goalPill(g)}</span></li>`)}</ul>` : html`<p class="muted small">No goals were agreed for this month.</p>`}</section>
     ${self && !rated ? html`<form class="form" id="wk-self"><label class="f">Your self review<textarea name="text" rows="6" maxlength="4000" required placeholder="What went well, what was hard, and what would help next month">${r?.self_review || ''}</textarea></label><p class="small muted">Keep it short. Your managers can read it. You can change it until your manager finishes the review.</p><div class="btns"><button class="btn">${r?.self_review ? 'Save' : 'Send self review'}</button></div></form>`
       : html`<section><h3>${self ? 'Your' : `${name}'s`} self review</h3>${r?.self_review ? html`<p class="prose">${r.self_review}</p>` : html`<p class="muted small">Not written${self ? '' : ' yet'}.</p>`}</section>`}
-    ${s ? html`<section><h3>Figures</h3><div class="wk-rows">${fig('onTime', `${s.onTime.length} of ${s.due.length}`, 'Tasks on time', 'Due this month')}${s.late.length ? fig('late', s.late.length, 'Late or missed', '') : ''}${s.blocked.length ? fig('blocked', s.blocked.length, 'Blocked now', 'Left out') : ''}${s.moved.length ? fig('moved', s.moved.length, 'Due date moved', 'Worth asking about') : ''}${s.toAgree.length ? fig('toAgree', s.toAgree.length, 'New date to agree', 'Judged on the first date until you do') : ''}
+    ${s ? html`<section><h3>Figures</h3><div class="wk-rows">${fig('onTime', `${s.onTime.length} of ${s.due.length}`, 'Tasks on time', 'Due this month')}${s.late.length ? fig('late', s.late.length, 'Late or missed', '') : ''}${s.blocked.length ? fig('blocked', s.blocked.length, 'Blocked now', 'Left out') : ''}${s.moved.length ? fig('moved', s.moved.length, 'Due date moved', 'Worth asking about') : ''}${s.toAgree.length ? fig('toAgree', s.toAgree.length, 'Date to agree', 'The new date isn\'t used until you do') : ''}
         ${s.routines.counted ? html`<div class="wk-rowfig is-still"><span class="wk-rf-n"><b>${s.routines.on_time} of ${s.routines.counted}</b></span><span class="wk-rf-l">Routines on time<small>${s.routines.missed} missed</small></span></div>` : ''}</div>
       <p class="wk-suggest">${s.rating ? html`Suggested: ${ratingPill(s.rating)} <span class="muted">${s.percent}%</span>` : html`<span class="muted">Too little was due this month to suggest a rating.</span>`}</p></section>` : ''}
     ${self ? '' : html`${r?.reply ? html`<section><h3>${name}'s reply</h3><p class="prose">${r.reply}</p></section>` : ''}
@@ -404,7 +405,7 @@ export function openReview(w, p, m, r, s, goals, changed) {
     ${self && rated ? html`<form class="form" id="wk-re"><label class="f">Your reply (optional)<textarea name="reply" rows="5" maxlength="4000" placeholder="Anything you'd like to add or disagree with">${r.reply || ''}</textarea></label><p class="small muted">Your managers can read this.</p><div class="btns"><button class="btn">${r.reply ? 'Save reply' : 'Send reply'}</button></div></form>` : ''}`);
   d.classList.add('wk-drawer');
   if (r?.id) earlier(d, w, r.id);
-  $$('[data-fig]', d).forEach((b) => b.addEventListener('click', () => { const k = b.dataset.fig; openList(w, { onTime: 'Finished on time', late: 'Late or missed', blocked: 'Blocked now', moved: 'Due date moved', toAgree: 'New date to agree' }[k], s[k], k === 'blocked' ? 'open' : 'judged', changed); }));
+  $$('[data-fig]', d).forEach((b) => b.addEventListener('click', () => { const k = b.dataset.fig; openList(w, { onTime: 'Finished on time', late: 'Late or missed', blocked: 'Blocked now', moved: 'Due date moved', toAgree: 'Date to agree' }[k], s[k], k === 'blocked' ? 'open' : 'judged', changed); }));
   const g = $('#wk-gr', d);
   if (g) {
     const need = () => { const v = Number(formData(g).rating) || 0, low = v && v <= 3, must = low || (v && v !== s?.rating); g.note.required = !!must; $('#wk-why', g).textContent = low ? 'Why, and what would help next month' : must ? (s?.rating ? 'Why it differs from the suggestion' : 'Why') : 'Your review (optional)'; };

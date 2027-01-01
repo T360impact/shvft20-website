@@ -121,13 +121,13 @@ export default async function work(el, parts) {
 const quickAdd = (w) => { const t = ukToday(); return html`<form class="wk-quick panel" id="wk-quick" autocomplete="off">
   <input name="title" maxlength="200" required placeholder="Add a task" aria-label="Add a task">
   <select name="owner_id" aria-label="Who it's for">${w.people.filter((p) => p.active).sort((a, b) => Number(b.id === w.me) - Number(a.id === w.me)).map((p) => html`<option value="${p.id}">${p.id === w.me ? 'For me' : p.name}</option>`)}</select>
-  <select name="when" aria-label="When it's due"><option value="">No date</option><option value="${t}">Today</option><option value="${addDays(t, 1)}">Tomorrow</option><option value="${addDays(t, 7)}">In a week</option><option value="pick">Choose a date…</option></select>
+  <select name="when" required aria-label="When it's due"><option value="">Due when?</option><option value="${t}">Today</option><option value="${addDays(t, 1)}">Tomorrow</option><option value="${addDays(t, 7)}">In a week</option><option value="pick">Choose a date…</option></select>
   <input type="date" name="date" aria-label="Due date" hidden>
   <button class="btn">Add</button><button type="button" class="linkbtn small" id="wk-full">More details</button></form>`; };
 function wireQuickAdd(form, w, refresh) {
   if (!form) return;
   const due = () => (form.when.value === 'pick' ? form.date.value : form.when.value) || null;
-  form.when.addEventListener('change', () => { form.date.hidden = form.when.value !== 'pick'; if (!form.date.hidden) form.date.focus(); });
+  form.when.addEventListener('change', () => { form.date.required = form.when.value === 'pick'; form.date.hidden = !form.date.required; if (!form.date.hidden) form.date.focus(); });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     act(e.submitter, async () => {
@@ -148,7 +148,7 @@ function myDay(el, w, tasks, _refresh, routines) {
   const mine = tasks.filter((x) => x.owner_id === w.me);
   const g = groupByDue(mine, t);
   const doneToday = mine.filter((x) => x.completed_at && ukToday(new Date(x.completed_at)) === t);
-  const going = [...g.soon, ...g.later, ...g.none].filter((x) => x.status === 'in_progress');
+  const going = [...g.soon, ...g.later, ...g.needs, ...g.none].filter((x) => x.status === 'in_progress');
   const rest = (list) => list.filter((x) => !going.includes(x));
   const o = { who: false };
   const first = (w.name(w.me) || '').split(' ')[0];
@@ -160,9 +160,10 @@ function myDay(el, w, tasks, _refresh, routines) {
       ${dayGroup(routines)}
       ${group(w, 'Today', g.today, { open: true, o })}
       ${group(w, 'In progress', going, { open: true, o })}
+      ${group(w, 'Needs a date', rest(g.needs), { open: true, aside: pill('amber', 'Add one'), o })}
       ${group(w, 'Next 7 days', rest(g.soon), { open: !g.overdue.length && !g.today.length, o })}
       ${group(w, 'Later', rest(g.later), { o })}
-      ${group(w, 'No date', rest(g.none), { open: !g.overdue.length && !g.today.length && !g.soon.length, o })}
+      ${group(w, 'Private, no date', rest(g.none), { open: !g.overdue.length && !g.today.length && !g.soon.length, o })}
       ${group(w, 'Done today', doneToday, { o })}</div>`
     : html`<section class="panel">${emptyState('approved', 'You have no open tasks. Add one above, or bring yours in from a spreadsheet.', html`<a class="btn secondary" href="#/work/import">Import tasks</a>`)}</section>`}
     <details class="learn wk-about"><summary>What Athlete Lab records about you</summary><div>
@@ -200,8 +201,8 @@ function list(el, w, tasks) {
     const shown = tasks.filter(matches(w, true));
     const g = groupByDue(shown, ukToday());
     const closed = shown.filter((t) => !isOpen(t)).sort((a, b) => String(b.completed_at || b.created_at).localeCompare(String(a.completed_at || a.created_at)));
-    render($('#wk-out', el), shown.length ? html`<div class="wk-groups">${group(w, 'Late', g.overdue, { open: true })}${group(w, 'Today', g.today, { open: true })}${group(w, 'Next 7 days', g.soon, { open: true })}
-        ${group(w, 'Later', g.later, { open: !g.overdue.length && !g.today.length && !g.soon.length })}${group(w, 'No date', g.none, { open: g.none.length === shown.length })}
+    render($('#wk-out', el), shown.length ? html`<div class="wk-groups">${group(w, 'Late', g.overdue, { open: true })}${group(w, 'Today', g.today, { open: true })}${group(w, 'Needs a date', g.needs, { open: true, aside: pill('amber', 'Add one') })}${group(w, 'Next 7 days', g.soon, { open: true })}
+        ${group(w, 'Later', g.later, { open: !g.overdue.length && !g.today.length && !g.soon.length })}${group(w, 'Private, no date', g.none, { open: g.none.length === shown.length })}
         ${group(w, STATUS[filter.status] || 'Finished', closed, { open: true })}</div>${closed.length ? html`<p class="small muted" style="margin-top:12px">Showing the last ${FINISHED_DAYS} days.</p>` : ''}`
       : html`<section class="panel">${emptyState('empty', tasks.length ? 'Nothing matches those filters.' : 'No tasks yet. Add the first one above.')}</section>`);
   };

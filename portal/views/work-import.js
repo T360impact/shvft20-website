@@ -40,6 +40,7 @@ function check(el, w, tasks, fileName, sheets, at, forWho = '') {
   /** @type {Record<string, string>} */
   const who = {};
   const skip = new Set();
+  let due = '';
   const names = () => [...new Set(rows.slice(header + 1).filter((r) => r.some(Boolean)).map((r) => (map.owner == null ? '' : r[map.owner] || '')))];
   const options = (sel, blank) => html`<option value="">${blank}</option>${people.map((p) => html`<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${p.id === w.me ? `Me (${p.name})` : p.name}</option>`)}`;
 
@@ -47,7 +48,7 @@ function check(el, w, tasks, fileName, sheets, at, forWho = '') {
       ${sheets.length > 1 ? html`<label class="f">Sheet<select id="wk-sheet">${sheets.map((s, i) => html`<option value="${i}" ${i === at ? 'selected' : ''}>${s.name}</option>`)}</select></label>` : ''}
       <div class="fields">${Object.entries(COLUMNS).map(([k, [label]]) => html`<label class="f">${label}<select data-col="${k}"><option value="">${k === 'title' ? 'Choose…' : 'Not in this sheet'}</option>${heads.map((h, i) => html`<option value="${i}" ${map[k] === i ? 'selected' : ''}>${h || `Column ${i + 1}`}</option>`)}</select></label>`)}</div></section>
     <section class="panel"><h2>2. Who is who?</h2><div id="wk-who"></div></section>
-    <section class="panel"><h2>3. Check the tasks</h2><div id="wk-check"></div></section>`);
+    <section class="panel"><h2>3. Check the tasks</h2><div id="wk-when" style="margin-bottom:16px" hidden><label class="f"><span></span><input type="date"></label></div><div id="wk-check"></div></section>`);
   $('#wk-sheet', el)?.addEventListener('change', (e) => check(el, w, tasks, fileName, sheets, Number(e.target.value)));
   $$('[data-col]', el).forEach((s) => s.addEventListener('change', () => { if (s.value === '') delete map[s.dataset.col]; else map[s.dataset.col] = Number(s.value); if (s.dataset.col === 'owner') paintWho(); paint(); }));
 
@@ -65,10 +66,16 @@ function check(el, w, tasks, fileName, sheets, at, forWho = '') {
     <span class="wk-tags">${t.status !== 'todo' ? pill('grey', STATUS[t.status]) : ''}${t.priority !== 'normal' ? pill('grey', PRIORITY[t.priority]) : ''}${t.due_date ? pill('blue', fmtDate(t.due_date)) : ''}</span></li>`;
   const pages = (list) => html`<ul class="wk-list">${list.slice(0, 20).map(line)}</ul>${list.length > 20 ? html`<ul class="wk-list" hidden>${list.slice(20).map(line)}</ul><button type="button" class="linkbtn small wk-more" data-rest>Show ${list.length - 20} more</button>` : ''}`;
 
+  const when = $('#wk-when', el);
+  $('input', when).addEventListener('change', (e) => { due = e.target.value; paint(); });
   const paint = () => {
     const box = $('#wk-check', el);
     if (map.title == null) { render(box, html`<p class="muted">Choose the column that holds the task first.</p>`); return; }
-    const out = toTasks(rows, header, map, { who, projects, tasks, today: ukToday() });
+    const out = toTasks(rows, header, map, { who, projects, tasks, today: ukToday(), due });
+    // Every open task needs a due date: one date fills in for the rows with none.
+    const undated = out.filter((t) => t.undated && t.title && t.owner_id && !t.repeat).length;
+    when.hidden = !undated;
+    $('span', when).textContent = `${undated} task${undated === 1 ? ' has' : 's have'} no due date. When should ${undated === 1 ? 'it' : 'they'} be done by?`;
     const bad = out.filter((t) => t.problems.length);
     const again = out.filter((t) => !t.problems.length && t.repeat);
     const ok = out.filter((t) => !t.problems.length && !t.repeat);
@@ -78,7 +85,7 @@ function check(el, w, tasks, fileName, sheets, at, forWho = '') {
     render(box, html`<div class="wk-groups">
         ${noted.length ? sectionGroup({ title: 'Please check', meta: `${noted.length} with something we couldn't read`, aside: pill('amber', 'Check'), open: true, body: pages(noted) }) : ''}
         ${clean.length ? sectionGroup({ title: 'Ready', meta: `${clean.length}`, aside: pill('green', 'Ready', 'approved'), open: true, body: pages(clean) }) : ''}
-        ${bad.length ? sectionGroup({ title: 'Left out', meta: `${bad.length} with no title or person`, aside: pill('red', 'Not imported'), body: pages(bad) }) : ''}
+        ${bad.length ? sectionGroup({ title: 'Left out', meta: `${bad.length} with no title, person or date`, aside: pill('red', 'Not imported'), body: pages(bad) }) : ''}
         ${again.length ? sectionGroup({ title: 'Already here', meta: `${again.length} with the same title, person and date`, aside: pill('grey', 'Skipped'), body: pages(again) }) : ''}</div>
       <p class="small muted" style="margin-top:12px">Tasks already done are kept as a record, but not timed. Nobody is sent a notice about imported tasks.</p>
       <div class="btns" style="margin-top:16px"><button type="button" class="btn" id="wk-go"></button></div>`);

@@ -33,13 +33,13 @@ export function dueText(d, today) {
   return { text: new Intl.DateTimeFormat('en-GB', opts).format(dt).replace(',', ''), tone: n <= 7 ? 'blue' : 'grey' };
 }
 
-/** Open tasks by when they're due. @param {Task[]} tasks @param {string} today */
+/** Open tasks by when they're due. Only private tasks can go without a date; any other with none needs one. @param {Task[]} tasks @param {string} today */
 export function groupByDue(tasks, today) {
   const week = addDays(today, 7);
-  const g = { overdue: [], today: [], soon: [], later: [], none: [] };
+  const g = { overdue: [], today: [], soon: [], later: [], needs: [], none: [] };
   for (const t of tasks.filter(isOpen).sort(byDue)) {
     const d = t.due_date;
-    (!d ? g.none : d < today ? g.overdue : d === today ? g.today : d <= week ? g.soon : g.later).push(t);
+    (!d ? (t.private ? g.none : g.needs) : d < today ? g.overdue : d === today ? g.today : d <= week ? g.soon : g.later).push(t);
   }
   return g;
 }
@@ -217,10 +217,11 @@ export function matchPerson(v, people) {
  * Turn the sheet's rows into tasks to check. Nothing is guessed: whatever
  * can't be read is said, and rows with no person or title can't be imported.
  * @param {string[][]} rows @param {number} header @param {Record<string, number>} map
- * @param {{ who: Record<string, string>, projects: Array<{ id: string, name: string }>, tasks: Task[], today: string }} o who: the person chosen for each name in the sheet, lower case ('' for rows with no name)
+ * @param {{ who: Record<string, string>, projects: Array<{ id: string, name: string }>, tasks: Task[], today: string, due?: string }} o who: the person chosen for each name in the sheet, lower case ('' for rows with no name); due: the date for rows with none
  */
 export function toTasks(rows, header, map, o) {
   const seen = new Set(o.tasks.filter((t) => !t.private).map((t) => `${t.owner_id}|${t.title.trim().toLowerCase()}|${t.due_date || ''}`));
+  const here = new Set(seen);
   const cell = (r, k) => (map[k] == null ? '' : r[map[k]] || '');
   return rows.slice(header + 1).map((r, i) => ({ r, line: header + i + 2 })).filter(({ r }) => r.some(Boolean)).map(({ r, line }) => {
     const notes = [];
@@ -234,11 +235,13 @@ export function toTasks(rows, header, map, o) {
     const owner_id = o.who[name.toLowerCase()] || null;
     if (!owner_id) problems.push(name ? `Choose who ${name} is` : 'Nobody named');
     const dueRaw = cell(r, 'due');
-    const due_date = readDate(dueRaw, o.today);
-    if (dueRaw && !due_date) notes.push(`Date not understood: ${dueRaw}`);
+    const given = readDate(dueRaw, o.today);
+    if (dueRaw && !given) notes.push(`Date not understood: ${dueRaw}`);
     const statusRaw = cell(r, 'status');
     const status = lookup(STATUS_WORDS, statusRaw) || (/^100\s*%$/.test(statusRaw) ? 'done' : /^0\s*%$/.test(statusRaw) ? 'todo' : /^\d{1,2}\s*%$/.test(statusRaw) ? 'in_progress' : 'todo');
     if (statusRaw && !lookup(STATUS_WORDS, statusRaw) && !/^\d+\s*%$/.test(statusRaw)) notes.push(`Status not recognised, so To do: ${statusRaw}`);
+    // Finished work is only a record, so it can go without a date.
+    const undated = !given && status !== 'done' && status !== 'cancelled', due_date = given || (undated && o.due) || null;
     const priRaw = cell(r, 'priority');
     const priority = (/^p?1$/i.test(priRaw) ? 'high' : /^p?2$/i.test(priRaw) ? 'normal' : /^p?3$/i.test(priRaw) ? 'low' : lookup(PRIORITY_WORDS, priRaw)) || 'normal';
     if (priRaw && !/^p?[123]$/i.test(priRaw) && !lookup(PRIORITY_WORDS, priRaw)) notes.push(`Priority not recognised, so Normal: ${priRaw}`);
@@ -246,9 +249,11 @@ export function toTasks(rows, header, map, o) {
     const project_id = o.projects.find((p) => p.name.trim().toLowerCase() === projRaw.toLowerCase())?.id || null;
     if (projRaw && !project_id) notes.push(`No project called ${projRaw}, so left without one`);
     const key = `${owner_id}|${title.toLowerCase()}|${due_date || ''}`;
-    const repeat = !problems.length && seen.has(key);
+    // A row with no date of its own may be here already from before every task needed one.
+    const repeat = !problems.length && (seen.has(key) || (!given && here.has(`${owner_id}|${title.toLowerCase()}|`)));
+    if (undated && !o.due && !repeat) problems.push('No due date');
     if (!problems.length) seen.add(key);
-    return { line, title, description, owner_id, due_date, status, priority, project_id, problems, notes, repeat };
+    return { line, title, description, owner_id, due_date, status, priority, project_id, problems, notes, repeat, undated };
   });
 }
 
@@ -320,7 +325,9 @@ export const period = (k, today) => [k === 'week' ? addDays(today, 1 - weekday(t
 
 /** One task's facts from work_performance. @typedef {{ id: string, ref: number, title: string, owner_id: string, project_id: string | null, priority: string, due_date: string | null, status: string, blocked_reason: string | null, assigned_at: string | null, started_at: string | null, completed_at: string | null, assigned_to_done: number | null, started_to_done: number | null, blocked: number, reopened: number, due_moves: number, due_moves_all: number, status_since: string | null, untimed: boolean, agreed_date?: string | null, fair_date?: string | null, to_agree?: boolean }} Fact */
 /** The date a rating goes by: the one agreed with a manager, or the first day back if they were off then. @param {Fact} t */
-export const fairDate = (t) => t.fair_date ?? t.due_date;
+export const fairDate = (t) => (firstDate(t) ? null : t.fair_date ?? t.due_date);
+/** Its first due date, which no manager has agreed yet. @param {Fact} t */
+export const firstDate = (t) => !!t.to_agree && !t.agreed_date;
 
 export const SPANS = { week: 'This week', lastweek: 'Last week', month: 'This month', lastmonth: 'Last month', custom: 'Choose dates' };
 /** @param {string} k @param {string} today @returns {[string, string]} */
@@ -379,7 +386,8 @@ export function toRaise(facts, routines, lastMet, today) {
     const why = [];
     if (t.due_date && days(t.due_date) >= 7) why.push(`${days(t.due_date)} days late`);
     if (t.status === 'blocked' && t.status_since && days(ukToday(new Date(t.status_since))) >= 3) why.push(`blocked for ${days(ukToday(new Date(t.status_since)))} days: ${t.blocked_reason}`);
-    if (t.to_agree) why.push(t.due_date ? 'a new due date to agree' : 'due date taken off, not agreed');
+    if (!t.due_date) why.push('needs a due date');
+    else if (t.to_agree) why.push(firstDate(t) ? 'its first due date to agree' : 'a new due date to agree');
     if (t.due_moves_all >= 2) why.push(`due date moved ${t.due_moves_all} times`);
     if (why.length) out.push({ task: t, title: t.title, why: why.join(', ') });
   }
@@ -423,7 +431,8 @@ export const monthSpan = (month, today) => { const end = addDays(`${addMonths(mo
  * due date, are left out. A part with fewer
  * than 3 things in it is too little to go on, so it isn't used; if neither
  * can be, nothing is suggested. Each task is judged on its fairDate, so moving
- * your own due date changes nothing until a manager agrees it.
+ * your own due date changes nothing until a manager agrees it, and a first
+ * date on a task that had none isn't counted until then.
  * @param {Fact[]} facts one person's @param {Array<{ on_time: number, late: number, missed: number, not_needed: number, open: number }>} routines theirs, for the month
  * @param {string} from @param {string} to @param {string} today
  */
@@ -441,7 +450,7 @@ export function monthRating(facts, routines, from, to, today) {
   // Rounded down, so 100% always means every one. The tiny amount added undoes computer rounding (0.7 + 0.2 can come out just under 0.9).
   const percent = weight ? Math.floor(parts.reduce((n, [v, w]) => n + v * w, 0) * 100 / weight + 1e-9) : null;
   const rating = percent == null ? null : percent >= RATING_RULE[5] ? 5 : percent >= RATING_RULE[4] ? 4 : percent >= RATING_RULE[3] ? 3 : percent >= RATING_RULE[2] ? 2 : 1;
-  return { due, onTime, late, blocked, moved: due.filter((t) => t.due_moves_all > 0), toAgree: due.filter((t) => t.to_agree), routines: g, percent, rating };
+  return { due, onTime, late, blocked, moved: due.filter((t) => t.due_moves_all > 0), toAgree: [...due.filter((t) => t.to_agree), ...facts.filter((t) => firstDate(t) && !t.untimed && t.status !== 'cancelled' && within(t.due_date))], routines: g, percent, rating };
 }
 
 // ------------------------------------------------- profiles, goals and leave

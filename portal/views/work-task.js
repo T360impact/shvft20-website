@@ -3,7 +3,7 @@
 // managers) how long it took. The database decides who may do what; this
 // only hides buttons that wouldn't work.
 import { db, html, raw, render, $, $$, formData, act, must, toast, icon, pill, openDrawer, uploadFile, openFile, fmtDate, fmtDateTime } from '../lib.js';
-import { STATUS, PRIORITY, SOURCE, dueText, ukToday, workingTime } from '../work.js';
+import { STATUS, PRIORITY, SOURCE, dueText, isOpen, ukToday, workingTime } from '../work.js';
 
 export const STATUS_TONE = { todo: ['grey', 'waiting'], in_progress: ['blue', 'due'], blocked: ['red', 'overdue'], done: ['green', 'approved'], cancelled: ['grey', 'rejected'] };
 export const statusOf = (t) => pill(STATUS_TONE[t.status][0], STATUS[t.status], STATUS_TONE[t.status][1]);
@@ -37,19 +37,22 @@ const askReason = (t) => new Promise((ok) => {
 export const taskFields = (w, t = {}) => html`
   <label class="f">Task<input name="title" required maxlength="200" value="${t.title || ''}"></label>
   <div class="fields"><label class="f">Who it's for<select name="owner_id">${w.people.filter((p) => p.active || p.id === t.owner_id).map((p) => html`<option value="${p.id}" ${p.id === (t.owner_id || w.me) ? 'selected' : ''}>${p.id === w.me ? `Me (${p.name})` : p.name}</option>`)}</select></label>
-    <label class="f">Due<input type="date" name="due_date" value="${t.due_date || ''}"></label></div>
+    <label class="f"><span data-due>${t.private ? 'Due (optional)' : 'Due'}</span><input type="date" name="due_date" value="${t.due_date || ''}" ${!t.private && (t.due_date || isOpen({ status: 'todo', ...t })) ? 'required' : ''}></label></div>
   <div class="fields"><label class="f">Priority<select name="priority">${Object.entries(PRIORITY).map(([k, v]) => html`<option value="${k}" ${k === (t.priority || 'normal') ? 'selected' : ''}>${v}</option>`)}</select></label>
     <label class="f">Project<select name="project_id"><option value="">None</option>${w.projects.filter((p) => !p.archived || p.id === t.project_id).map((p) => html`<option value="${p.id}" ${p.id === t.project_id ? 'selected' : ''}>${p.name}</option>`)}</select></label></div>
   <label class="f">Details<textarea name="description" rows="4" maxlength="8000">${t.description || ''}</textarea></label>`;
+
+/** Only a private task can go without a due date. */
+const dueFor = (f, isPrivate) => { f.due_date.required = !isPrivate; $('[data-due]', f).textContent = isPrivate ? 'Due (optional)' : 'Due'; };
 
 /** The full form for a new task. @param {any} w @param {Record<string, any>} start @param {() => void} done */
 export function newTask(w, start, done) {
   const d = openDrawer('Add a task', html`<form class="form" id="wk-new">${taskFields(w, start)}
     <label class="check"><input type="checkbox" name="private"> Private: only I can see it</label>
-    <p class="small muted" id="wk-private-note" hidden>A private task is just for you. It isn't shown to your manager or counted in any figures, and it can't be in a project.</p>
+    <p class="small muted" id="wk-private-note" hidden>A private task is just for you. It isn't shown to your manager or counted in any figures, it can't be in a project, and it doesn't need a due date.</p>
     <div class="btns"><button class="btn">Add task</button></div></form>`);
   const f = $('#wk-new', d);
-  const sync = () => { const on = f.private.checked; $('#wk-private-note', d).hidden = !on; f.owner_id.disabled = on; f.project_id.disabled = on; if (on) { f.owner_id.value = w.me; f.project_id.value = ''; } };
+  const sync = () => { const on = f.private.checked; $('#wk-private-note', d).hidden = !on; f.owner_id.disabled = on; f.project_id.disabled = on; dueFor(f, on); if (on) { f.owner_id.value = w.me; f.project_id.value = ''; } };
   f.private.addEventListener('change', sync);
   $('[name=title]', d).focus();
   f.addEventListener('submit', (e) => {
@@ -100,11 +103,11 @@ export async function openTask(w, id, changed) {
       <div class="wk-t-head"><p class="small muted">#${t.ref}${t.private ? ' · Private to you' : ''}${w.project(t.project_id) ? ` · ${w.project(t.project_id).name}` : ''}</p>
         <h3 class="wk-t-title">${t.title}</h3><p class="wk-tags">${statusOf(t)}${dueOf(t)}${priorityOf(t)}</p></div>
       ${t.status === 'blocked' ? html`<div class="banner bad"><p><strong>Blocked.</strong> ${t.blocked_reason}</p></div>` : ''}
-      ${times?.to_agree && !t.private ? html`<div class="banner warn"><p><strong>${t.due_date ? 'New due date, not agreed yet.' : 'Due date taken off, not agreed yet.'}</strong> ${times.can_agree ? `Until you agree, ${w.name(t.owner_id).split(' ')[0]}'s monthly rating goes by ${fmtDate(times.fair_date)}.` : `Monthly ratings go by ${fmtDate(times.fair_date)} until a manager agrees.`}</p>${times.can_agree ? html`<button type="button" class="btn small" id="wk-agree">${t.due_date ? `Agree ${fmtDate(t.due_date)}` : 'Agree no date'}</button>` : ''}</div>` : ''}
+      ${times?.to_agree && !t.private ? html`<div class="banner warn"><p><strong>${!t.due_date ? 'Due date taken off, not agreed yet.' : times.agreed_date ? 'New due date, not agreed yet.' : 'First due date, not agreed yet.'}</strong> ${!times.agreed_date ? `It doesn't count in ${times.can_agree ? `${w.name(t.owner_id).split(' ')[0]}'s monthly rating until you agree it.` : 'monthly ratings until a manager agrees it.'}` : times.can_agree ? `Until you agree, ${w.name(t.owner_id).split(' ')[0]}'s monthly rating goes by ${fmtDate(times.fair_date)}.` : `Monthly ratings go by ${fmtDate(times.fair_date)} until a manager agrees.`}</p>${times.can_agree && t.due_date ? html`<button type="button" class="btn small" id="wk-agree">${t.due_date ? `Agree ${fmtDate(t.due_date)}` : 'Agree no date'}</button>` : ''}</div>` : ''}
       ${edit ? html`<div class="seg wk-status" role="group" aria-label="Status">${Object.entries(STATUS).map(([k, v]) => html`<button type="button" class="seg-btn" data-status="${k}" aria-pressed="${String(k === t.status)}">${v}</button>`)}</div>` : ''}
       ${t.description ? html`<p class="prose">${t.description}</p>` : ''}
       <dl class="facts"><dt>For</dt><dd>${t.owner_id === w.me ? 'You' : w.name(t.owner_id)}</dd><dt>Assigned by</dt><dd>${t.assigned_by === w.me ? 'You' : w.name(t.assigned_by)}</dd>
-        <dt>Due</dt><dd>${t.due_date ? fmtDate(t.due_date) : 'No date'}</dd><dt>Came from</dt><dd>${SOURCE[t.source]}${t.source_note ? ` (${t.source_note})` : ''}${t.source_link ? html` <a href="${t.source_link}" target="_blank" rel="noopener noreferrer">Open the original</a>` : ''}</dd></dl>
+        <dt>Due</dt><dd>${t.due_date ? fmtDate(t.due_date) : t.private || !isOpen(t) ? 'No date' : 'Needs a date'}</dd><dt>Came from</dt><dd>${SOURCE[t.source]}${t.source_note ? ` (${t.source_note})` : ''}${t.source_link ? html` <a href="${t.source_link}" target="_blank" rel="noopener noreferrer">Open the original</a>` : ''}</dd></dl>
       ${edit ? html`<details class="p-det"><summary><strong class="pl-main">Edit</strong></summary><form class="form" id="wk-edit">${taskFields(w, t)}
         ${t.private ? html`<label class="check"><input type="checkbox" name="private" checked> Private: only I can see it</label>` : ''}
         <div class="btns"><button class="btn">Save</button>${t.private ? html`<button type="button" class="btn danger" id="wk-del">Delete</button>` : ''}</div></form></details>` : ''}
@@ -127,6 +130,7 @@ export async function openTask(w, id, changed) {
 
     $$('[data-status]', box).forEach((b) => b.addEventListener('click', () => { if (b.dataset.status !== t.status) act(b, async () => { if (await setStatus(t, b.dataset.status)) await again(); }); }));
     $('#wk-agree', box)?.addEventListener('click', (e) => act(e.currentTarget, async () => { must(await db.rpc('work_agree_due', { p_task: t.id })); toast('New date agreed.'); await again(); }));
+    $('#wk-edit [name=private]', box)?.addEventListener('change', (e) => dueFor(e.target.form, e.target.checked));
     $('#wk-edit', box)?.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { must(await db.rpc('work_save_task', { p_id: t.id, p: formData(e.target) })); toast('Saved.'); await again(); }); });
     $('#wk-del', box)?.addEventListener('click', (e) => { if (!confirm('Delete this private task for good?')) return; act(e.currentTarget, async () => {
       if (files.length) must(await db.storage.from('work').remove(files.map((f) => f.storage_path)));

@@ -25,7 +25,7 @@ test('due dates in words', () => {
 test('open tasks by when they are due, most important first', () => {
   const g = groupByDue([task({ due_date: T, priority: 'low' }), task({ due_date: T, priority: 'urgent', title: 'First' }), task({ due_date: '2027-01-01' }), task({ due_date: '2027-01-15' }),
     task({ due_date: '2027-01-16' }), task({}), task({ due_date: '2027-01-01', status: 'done' }), task({ status: 'cancelled' })], T);
-  assert.deepEqual(Object.values(g).map((x) => x.length), [1, 2, 1, 1, 1]);
+  assert.deepEqual(Object.values(g).map((x) => x.length), [1, 2, 1, 1, 1, 0]);
   assert.equal(g.today[0].title, 'First');
 });
 
@@ -73,9 +73,9 @@ test('an Excel sheet: headings below a title, real dates, repeats and problems',
   assert.equal(out.length, 5);
   assert.deepEqual([out[0].due_date, out[0].status, out[0].priority, out[0].project_id, out[0].line], ['2027-01-08', 'in_progress', 'high', 'p', 4]);
   assert.equal(out[1].repeat, true);
-  assert.deepEqual(out[2].problems, ['Choose who Ben is']);
+  assert.deepEqual(out[2].problems, ['Choose who Ben is', 'No due date']);
   assert.equal(out[2].due_date, null); assert.equal(out[2].notes.length, 3); assert.equal(out[2].priority, 'high');
-  assert.deepEqual(out[3].problems, ['No task title']);
+  assert.deepEqual(out[3].problems, ['No task title', 'No due date']);
   assert.equal(out[4].status, 'done');
 });
 
@@ -189,12 +189,31 @@ test('workload shows priority, and says when it may be too much', () => {
 });
 
 test('what to raise gives its reason, and stays quiet otherwise', () => {
-  const list = [fact({ title: 'week late', due_date: '2027-01-01' }), fact({ title: 'day late', due_date: '2027-01-07' }), fact({ title: 'stuck', status: 'blocked', blocked_reason: 'venue', status_since: '2027-01-05T09:00:00Z' }),
-    fact({ title: 'just stuck', status: 'blocked', blocked_reason: 'x', status_since: '2027-01-07T09:00:00Z' }), fact({ title: 'moved', due_moves_all: 2 }), doneFact({ title: 'finished', due_moves_all: 5 })];
+  const list = [fact({ title: 'week late', due_date: '2027-01-01' }), fact({ title: 'day late', due_date: '2027-01-07' }), fact({ title: 'stuck', due_date: '2027-02-01', status: 'blocked', blocked_reason: 'venue', status_since: '2027-01-05T09:00:00Z' }),
+    fact({ title: 'just stuck', due_date: '2027-02-01', status: 'blocked', blocked_reason: 'x', status_since: '2027-01-07T09:00:00Z' }), fact({ title: 'moved', due_date: '2027-02-01', due_moves_all: 2 }), fact({ title: 'undated' }),
+    fact({ title: 'first', due_date: '2027-02-01', to_agree: true, agreed_date: null }), fact({ title: 'later', due_date: '2027-02-01', to_agree: true, agreed_date: '2027-01-20' }), doneFact({ title: 'finished', due_moves_all: 5 })];
   const out = toRaise(list, [{ routine_id: 'r', title: 'Inbox', missed: 2 }, { routine_id: 's', title: 'Once', missed: 1 }], '2026-12-11', T);
-  assert.deepEqual(out.map((x) => `${x.title}: ${x.why}`), ['week late: 7 days late', 'stuck: blocked for 3 days: venue', 'moved: due date moved 2 times', 'Inbox: missed 2 times last week', 'One-to-one: the last one with you was 28 days ago']);
+  assert.deepEqual(out.map((x) => `${x.title}: ${x.why}`), ['week late: 7 days late', 'stuck: blocked for 3 days: venue', 'moved: due date moved 2 times', 'first: its first due date to agree', 'later: a new due date to agree', 'undated: needs a due date', 'Inbox: missed 2 times last week', 'One-to-one: the last one with you was 28 days ago']);
   assert.equal(toRaise([], [], null, T).length, 1);
   assert.equal(toRaise([], [], undefined, T).length, 0);
+});
+
+test('only private tasks can go without a date; any other needs one', () => {
+  const g = groupByDue([task({ title: 'work' }), task({ title: 'mine', private: true }), task({ title: 'finished', status: 'done' })], T);
+  assert.deepEqual([g.needs.map((t) => t.title), g.none.map((t) => t.title)], [['work'], ['mine']]);
+});
+
+test('a sheet\'s rows with no date need one, and one date can fill them in', () => {
+  const rows = [['Task', 'Due', 'Status'], ['Call', '', ''], ['Post', '10/01/2027', ''], ['Old', '', 'Done'], ['Call', '', '']], map = { title: 0, due: 1, status: 2 }, o = { who: { '': 'a' }, projects: [], tasks: [], today: T };
+  assert.deepEqual(toTasks(rows, 0, map, o).map((t) => t.problems.join()), ['No due date', '', '', 'No due date']);
+  const out = toTasks(rows, 0, map, { ...o, due: '2027-01-20' });
+  assert.deepEqual(out.map((t) => [t.due_date, t.problems.length, t.repeat]), [['2027-01-20', 0, false], ['2027-01-10', 0, false], [null, 0, false], ['2027-01-20', 0, true]]);
+});
+
+test('a first date counts only once a manager agrees it, and the review says it is waiting', () => {
+  const on = (o) => doneFact({ due_date: '2027-01-06', completed_at: '2027-01-05T10:00:00Z', assigned_at: '2027-01-04T09:00:00Z', ...o });
+  const r = monthRating([on({}), on({}), on({}), on({ title: 'waiting', to_agree: true, agreed_date: null, fair_date: null })], [], '2027-01-01', '2027-01-31', T);
+  assert.deepEqual([r.due.length, r.percent, r.toAgree.map((t) => t.title)], [3, 100, ['waiting']]);
 });
 
 test('a period is compared with the same number of days before it', () => {
