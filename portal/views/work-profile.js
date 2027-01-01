@@ -11,6 +11,7 @@ import { RATINGS, GOAL_KIND, addDays, addMonths, dayCount, exportRows, goalNeeds
 import { initials } from '../charts.js';
 import { card, closeInfos, monthFacts, openReview, ratingPill } from './work-performance.js';
 import { icon } from '../icons.js';
+import { accountsOn } from './work-connect.js';
 import { areaPill, editArea, editGoal, editLeave, goalPill, goalWait, leavePill, monthName, openGoal, openLeave, facesOf, portrait } from './work-staff.js';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -112,8 +113,10 @@ export default async function profile(el, w, who) {
       ${d.sees_sick ? sectionGroup({ title: 'Sick leave', meta: `${dayCount(d.sick.days)}, ${plural(d.sick.spells, 'spell')} in 12 months`, body: html`${sick.length ? more(sick, 5, 'Earlier', leaveRow) : none('None recorded.')}
         <div class="wk-pad">${add('sick', 'Record sick leave')}<p class="small muted">Seen only by ${self ? 'you, your manager' : `${first}, their manager`} and the platform's owner. A spell is one stretch of sickness: days off in between don't start a new one.</p></div>` }) : ''}
       ${d.log ? sectionGroup({ title: self ? 'Who has looked at your reviews and sick leave' : 'Who has looked at reviews and sick leave', meta: d.log.length ? plural(d.log.length, 'entry', 'entries') : 'Nobody yet', body: d.log.length ? more(d.log, 10, 'Earlier', (x) => html`<li class="wk-row"><span class="wk-open is-static"><span class="wk-title">${x.actor === w.me ? 'You' : w.name(x.actor)} ${{ viewed: 'looked at', added: 'added', changed: 'changed', cancelled: 'removed', exported: 'exported' }[x.action]} ${{ review: 'reviews', sick_leave: 'sick leave', export: 'your data' }[x.what]}</span><span class="small muted">${fmtDateTime(x.at)}</span></span></li>`) : none('Looks and changes by other people are listed here.') }) : ''}
+      ${self ? html`<div id="wk-accounts"></div>` : ''}
       ${self ? sectionGroup({ title: 'Your data', meta: 'Download a copy', body: html`<form class="form wk-pad" id="wk-ex"><p class="small muted">A spreadsheet of your profile, goals, areas to improve and leave.</p><label class="check"><input type="checkbox" name="all"> Include my reviews and sick leave</label><div class="btns"><button class="btn secondary">Download my data</button></div></form>` }) : ''}</div></div>`);
   closeInfos(el);
+  if (self) accountsOn($('#wk-accounts', el), w).catch(() => {});
 
   $('#wk-g-month', el).addEventListener('change', (e) => { goalMonth = e.target.value; again(); });
   $$('[data-go]', el).forEach((b) => b.addEventListener('click', () => { const s = $$('.tgroup', el).find((x) => $('.tg-title', x).textContent === b.dataset.go); if (!s) return; s.open = true; s.scrollIntoView({ block: 'start' }); $('summary', s).focus({ preventScroll: true }); }));

@@ -37,6 +37,11 @@ export const fathomSection = (a) => {
       <div class="btns"><button type="button" class="btn secondary" id="wk-fa-pick">Choose meetings</button>${off}</div>`
     : html`<p>Fathom no longer accepts your key, so nothing new is coming in. Create a new one to carry on.</p>${connectForm(a)}<div class="btns">${off}</div>`}${privacy}</div>` });
 };
+/** The same form in a drawer, for My day and the profile. @param {any} a @param {() => any} changed */
+export function openFathom(a, changed) {
+  const d = openDrawer('Connect Fathom', html`${connectForm(a)}${privacy}`);
+  wireFathom(d, a, () => { d.close(); return changed(); });
+}
 /** @param {any} el @param {any} a @param {() => any} changed */
 export function wireFathom(el, a, changed) {
   $('#wk-fa-form', el)?.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target;

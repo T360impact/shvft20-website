@@ -14,6 +14,18 @@ export async function ms(action, body = {}) {
 }
 export const loadAccount = async (w) => must(await db.from('work_ms_accounts').select('*').eq('user_id', w.me).maybeSingle());
 
+/** Off to Microsoft's sign-in page, then back to where they started. @param {{ mail?: boolean, calendar?: boolean, todo?: boolean }} wants @param {string} [from] */
+export async function startMicrosoft(wants, from = '') {
+  const { url } = await ms('start', { mail: !!wants.mail, calendar: !!wants.calendar, todo: !!wants.todo });
+  if (!String(url).startsWith('https://login.microsoftonline.com/')) throw new Error('That isn\'t Microsoft\'s sign-in page.');
+  try { sessionStorage.setItem('work-ms-from', from); } catch { /* they come back to Review instead */ }
+  location.assign(url);
+}
+/** The page they started from, once. */
+export function cameFrom() {
+  try { const f = sessionStorage.getItem('work-ms-from'); sessionStorage.removeItem('work-ms-from'); return ['#/work', '#/work/profile'].includes(f || '') ? f : null; } catch { return null; }
+}
+
 /** Finish a sign-in Microsoft has just sent back. Returns what to tell them, or null if there was none. */
 export async function finishConnecting() {
   let back = null;
@@ -52,9 +64,7 @@ export const accountSection = (a) => {
 export function wireAccount(el, a, changed) {
   $('#wk-ms-form', el)?.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target;
     if (!f.mail.checked && !f.calendar.checked && !f.todo.checked) return toast('Choose at least one thing to connect.', 'error');
-    act(e.submitter, async () => { const { url } = await ms('start', { mail: f.mail.checked, calendar: f.calendar.checked, todo: f.todo.checked });
-      if (!String(url).startsWith('https://login.microsoftonline.com/')) throw new Error('That isn\'t Microsoft\'s sign-in page.');
-      location.assign(url); }); });
+    act(e.submitter, () => startMicrosoft({ mail: f.mail.checked, calendar: f.calendar.checked, todo: f.todo.checked })); });
   $('#wk-ms-off', el)?.addEventListener('click', (e) => { if (confirm('Disconnect Microsoft 365? Your email suggestions will be deleted. Tasks you added stay.')) act(e.currentTarget, async () => { must(await db.rpc('work_ms_disconnect')); today = null; toast('Disconnected. The portal has deleted its sign-in. Your Microsoft 365 administrator can also remove the permission in Microsoft.'); await changed(); }); });
   $('#wk-ms-folders', el)?.addEventListener('click', (e) => act(e.currentTarget, async () => chooseFolders(a, (await ms('folders')).folders, changed)));
 }

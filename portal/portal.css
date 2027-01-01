@@ -2494,3 +2494,11 @@ body:has(.wk-suite) .drawer .wk-row { padding-inline: 0; }
   .wk-donut { width: 124px; height: 124px; }
   .wk-donut b { font-size: 26px; }
 }
+
+/* Asking people to connect Microsoft 365 and Fathom. */
+.wk-suite .wk-ask { margin-bottom: 20px; padding-bottom: 16px; }
+.wk-ask > header { margin-bottom: 4px; }
+.wk-link .wk-tags { align-items: center; gap: 14px; }
+.wk-link .small { max-width: 62ch; }
+.wk-ask .wk-pad, #wk-accounts .wk-pad { padding: 12px 0 0; }
+@media (max-width: 720px) { .wk-link { padding-bottom: 6px; } }
