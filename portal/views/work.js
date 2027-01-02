@@ -3,7 +3,7 @@
 //   #/work/day        My day
 //   #/work/list       every task you can see, with filters
 //   #/work/board      by status, drag or tap to move
-//   #/work/calendar   by due date
+//   #/work/calendar   tasks by due date, and your own routines
 //   #/work/team       each person you manage
 //   #/work/routines   repeating work, and how it's going
 //   #/work/performance  figures, the weekly summary, reviews and one-to-ones
@@ -16,7 +16,7 @@
 //   #/work/t/<id>     My day with one task open (links in emails)
 // Who sees which task is decided by the database (migration 20261231120000).
 import { db, html, raw, render, $, $$, act, must, toast, icon, pill, openDrawer, sectionGroup, emptyState, fmtDate } from '../lib.js';
-import { STATUS, PRIORITY, isOpen, ukToday, addDays, addMonths, byDue, groupByDue, workload, monthGrid } from '../work.js';
+import { STATUS, PRIORITY, isOpen, ukToday, addDays, addMonths, byDue, groupByDue, workload, monthGrid, isLate, itemState, ITEM_STATE } from '../work.js';
 import { openTask, newTask, needsTitle, setStatus, canEdit, statusOf, priorityOf, dueOf } from './work-task.js';
 import importPage from './work-import.js';
 import review, { countNew } from './work-review.js';
@@ -28,7 +28,7 @@ import settings from './work-settings.js';
 import performance from './work-performance.js';
 import profile, { people } from './work-profile.js';
 import leave from './work-leave.js';
-import routinesPage, { loadDay, dayGroup, dayClick, loadJobs } from './work-routines.js';
+import routinesPage, { loadDay, dayGroup, dayClick, loadJobs, openRoutine } from './work-routines.js';
 
 const PAGE = 20;
 const FINISHED_DAYS = 60;
@@ -249,25 +249,55 @@ function board(el, w, tasks, refresh) {
 // -------------------------------------------------------------- calendar
 
 let month = null;
+// Your own routines for the month on show. The database works out the days.
+let mine = { month: '', list: [] };
+const KEEP = 'wk-cal-routines';
+const wanted = () => { try { return localStorage.getItem(KEEP) !== 'off'; } catch { return true; } };
+const ROUTINE_TONE = { on_time: 'is-done', late: 'is-done', missed: 'is-late' };
+
 function calendar(el, w, tasks, refresh) {
   month ||= ukToday().slice(0, 7);
-  const today = ukToday();
+  const weeks = monthGrid(month), all = weeks.flat(), shown = month;
+  // Someone else's tasks chosen on the List: your routines aren't theirs.
+  const fits = !filter.who || filter.who === 'me';
+  paintCalendar(el, w, tasks, refresh, weeks, fits);
+  if (!fits || !wanted()) return;
+  db.rpc('work_routine_days', { p_from: all[0], p_to: all[all.length - 1] }).then(must).then((list) => { mine = { month: shown, list }; }, () => toast("Your routines didn't load. Tasks are still shown.", 'error'))
+    .then(() => { if (el.isConnected && month === shown && mine.month === shown) paintCalendar(el, w, tasks, refresh, weeks, fits); });
+}
+
+function paintCalendar(el, w, tasks, refresh, weeks, fits) {
+  const today = ukToday(), routines = fits && wanted() && mine.month === month ? mine.list : [];
+  const held = el.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement).dataset : {};
   const dated = tasks.filter((t) => t.due_date && t.status !== 'cancelled' && (!filter.who || matches(w, false)(t)));
-  const on = (d) => dated.filter((t) => t.due_date === d).sort(byDue);
+  const on = (d) => dated.filter((t) => t.due_date === d).sort(byDue), again = (d) => routines.filter((r) => r.due_on === d);
+  const tone = (r) => (isLate(r) ? 'is-late' : ROUTINE_TONE[itemState(r)] || '');
   const chip = (t) => html`<button type="button" class="wk-chip ${t.status === 'done' ? 'is-done' : t.due_date < today ? 'is-late' : ''}" data-task="${t.id}" title="${t.title} (${w.name(t.owner_id)})">${t.title}</button>`;
-  const weeks = monthGrid(month);
-  const days = weeks.flat().filter((d) => d.startsWith(month) && on(d).length);
+  const again1 = (r) => html`<button type="button" class="wk-chip is-routine ${tone(r)}" data-again="${r.routine_id}" title="${r.title} (routine)"><span class="sr-only">Routine: </span>${r.title}</button>`;
+  const say = (r) => (isLate(r) ? pill('red', 'Late', 'overdue') : r.due_on > today || itemState(r) === 'open' ? '' : pill(itemState(r) === 'missed' ? 'red' : itemState(r) === 'late' ? 'amber' : 'green', ITEM_STATE[itemState(r)], itemState(r) === 'missed' ? 'overdue' : 'approved'));
+  const row = (r) => html`<li class="wk-row"><button type="button" class="wk-open" data-again="${r.routine_id}"><span class="wk-title">${r.title}</span><span class="small muted">Routine</span></button><span class="wk-tags">${say(r)}</span></li>`;
+  const days = weeks.flat().filter((d) => d.startsWith(month) && (on(d).length || again(d).length));
+  const count = (n, word) => n && `${n} ${word}${n === 1 ? '' : 's'}`;
   const label = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(`${month}-01T12:00:00`));
-  render(el, html`<div class="wk-cal-head"><h1>${label}</h1><div class="btns"><button type="button" class="btn secondary small" data-go="-1" aria-label="Previous month">Back</button><button type="button" class="btn secondary small" data-go="0">Today</button><button type="button" class="btn secondary small" data-go="1" aria-label="Next month">Next</button></div></div>
+  render(el, html`<div class="wk-cal-head"><h1>${label}</h1><div class="btns">${fits ? html`<label class="check"><input type="checkbox" id="wk-again" ${wanted() ? 'checked' : ''}> My routines</label>` : ''}<button type="button" class="btn secondary small" data-go="-1" aria-label="Previous month">Back</button><button type="button" class="btn secondary small" data-go="0">Today</button><button type="button" class="btn secondary small" data-go="1" aria-label="Next month">Next</button></div></div>
     <div class="wk-cal" role="table" aria-label="${label}"><div role="row" class="wk-cal-row wk-cal-days">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => html`<span role="columnheader">${d}</span>`)}</div>
-      ${weeks.map((wk) => html`<div role="row" class="wk-cal-row">${wk.map((d) => { const l = on(d); return html`<div role="cell" class="wk-cell ${d.startsWith(month) ? '' : 'is-out'} ${d === today ? 'is-today' : ''}">
-        <button type="button" class="wk-day" data-add="${d}" aria-label="Add a task due ${fmtDate(d)}">${Number(d.slice(8))}</button>${l.slice(0, 3).map(chip)}${l.length > 3 ? html`<button type="button" class="linkbtn small" data-day="${d}">${l.length - 3} more</button>` : ''}</div>`; })}</div>`)}</div>
-    <div class="wk-agenda wk-groups">${days.length ? days.map((d) => sectionGroup({ title: new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${d}T12:00:00`)), meta: `${on(d).length} task${on(d).length === 1 ? '' : 's'}`, open: d >= today && d <= addDays(today, 7), body: rowList(w, on(d)) }))
+      ${weeks.map((wk) => html`<div role="row" class="wk-cal-row">${wk.map((d) => { const l = [...on(d).map(chip), ...again(d).map(again1)]; return html`<div role="cell" class="wk-cell ${d.startsWith(month) ? '' : 'is-out'} ${d === today ? 'is-today' : ''}">
+        <button type="button" class="wk-day" data-add="${d}" aria-label="Add a task due ${fmtDate(d)}">${Number(d.slice(8))}</button>${l.slice(0, 3)}${l.length > 3 ? html`<button type="button" class="linkbtn small" data-day="${d}">${l.length - 3} more</button>` : ''}</div>`; })}</div>`)}</div>
+    <div class="wk-agenda wk-groups">${days.length ? days.map((d) => sectionGroup({ title: new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${d}T12:00:00`)), meta: [count(on(d).length, 'task'), count(again(d).length, 'routine')].filter(Boolean).join(', '), open: d >= today && d <= addDays(today, 7),
+      body: html`${on(d).length ? rowList(w, on(d)) : ''}${again(d).length ? html`<ul class="wk-list">${again(d).map(row)}</ul>` : ''}` }))
       : html`<p class="muted">Nothing due this month.</p>`}</div>`);
-  $$('[data-go]', el).forEach((b) => b.addEventListener('click', () => { month = b.dataset.go === '0' ? today.slice(0, 7) : addMonths(month, Number(b.dataset.go)); calendar(el, w, tasks, refresh); }));
+  const redraw = () => calendar(el, w, tasks, refresh);
+  $('#wk-again', el)?.addEventListener('change', (e) => { try { localStorage.setItem(KEEP, e.target.checked ? 'on' : 'off'); } catch { /* not kept for next time */ } redraw(); $('#wk-again', el)?.focus(); });
+  $$('[data-go]', el).forEach((b) => b.addEventListener('click', () => { month = b.dataset.go === '0' ? today.slice(0, 7) : addMonths(month, Number(b.dataset.go)); redraw(); }));
   $$('[data-add]', el).forEach((b) => b.addEventListener('click', () => newTask(w, { due_date: b.dataset.add }, refresh)));
-  $$('[data-day]', el).forEach((b) => b.addEventListener('click', () => { const d = openDrawer(fmtDate(b.dataset.day), html`<ul class="wk-list">${on(b.dataset.day).map((t) => html`<li class="wk-row"><button type="button" class="wk-open" data-pick="${t.id}"><span class="wk-title">${t.title}</span><span class="small muted">${w.name(t.owner_id)}</span></button><span class="wk-tags">${statusOf(t)}</span></li>`)}</ul>`);
+  const openAgain = (root, before) => $$('[data-again]', root).forEach((b) => b.addEventListener('click', () => { before?.(); openRoutine(w, b.dataset.again, w.me, refresh); }));
+  openAgain(el);
+  $$('[data-day]', el).forEach((b) => b.addEventListener('click', () => { const d = openDrawer(fmtDate(b.dataset.day), html`<ul class="wk-list">${on(b.dataset.day).map((t) => html`<li class="wk-row"><button type="button" class="wk-open" data-pick="${t.id}"><span class="wk-title">${t.title}</span><span class="small muted">${w.name(t.owner_id)}</span></button><span class="wk-tags">${statusOf(t)}</span></li>`)}${again(b.dataset.day).map(row)}</ul>`);
+    openAgain(d, () => d.close());
     $$('[data-pick]', d).forEach((p) => p.addEventListener('click', () => { d.close(); openTask(w, p.dataset.pick, refresh); })); }));
+  // Drawn twice when routines arrive: keep the keyboard where it was.
+  const was = Object.entries(held)[0];
+  if (was) $$(`[data-${was[0]}]`, el).find((x) => x.dataset[was[0]] === was[1])?.focus({ preventScroll: true });
 }
 
 // ------------------------------------------------------------------ team
