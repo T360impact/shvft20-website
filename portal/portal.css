@@ -2599,6 +2599,8 @@ button.wh-next:hover { border-color: #fff; }
 .wk-daily figcaption { color: var(--text-2); font-size: 14px; line-height: 1.5; }
 .wk-daily figcaption b { display: block; color: var(--text); font-size: 17px; font-weight: 600; }
 .wk-daily figcaption span { display: block; }
+.wk-daily .linkbtn { grid-column: 1 / -1; justify-self: start; min-height: 44px; margin-bottom: -16px; }
+.wk-q-h { margin: 16px 0 0; font-size: 15px; font-weight: 600; }
 @media (max-width: 820px) { .wk-daily { grid-template-columns: minmax(0, 1fr); padding: 32px; } }
 @media (max-width: 620px) { .wk-daily { padding: 28px 20px; } }
 .wh-values, .wh-how { padding: 40px 56px 48px; border-radius: 24px; background: var(--calm-card); box-shadow: var(--calm-shadow); }

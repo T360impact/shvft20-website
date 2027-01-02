@@ -15,7 +15,8 @@ import { initials } from '../charts.js';
 import { openTask, statusOf, priorityOf, dueOf } from './work-task.js';
 import { openRoutine } from './work-routines.js';
 import activity from './work-activity.js';
-import { dayQuote, editArea, goalPill, lead, monthName, facesOf, portrait } from './work-staff.js';
+import { dayQuote, wireQuote } from './work-quotes.js';
+import { editArea, goalPill, lead, monthName, facesOf, portrait } from './work-staff.js';
 
 const minutes = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 /** How long this person's working day is; 8 hours for a team. */
@@ -211,7 +212,7 @@ async function dashboard(el, w) {
       ${w.manages ? html`<label class="f">Who<select data-p="who"><option value="">My team</option><option value="me" ${pick.who === 'me' ? 'selected' : ''}>Me</option>${team.map((p) => html`<option value="${p.id}" ${pick.who === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>` : ''}
       ${w.projects.length ? html`<label class="f">Project<select data-p="project"><option value="">All</option>${w.projects.map((p) => html`<option value="${p.id}" ${pick.project === p.id ? 'selected' : ''}>${p.name}</option>`)}</select></label>` : ''}</div>
     ${fig.first}`)}
-    ${dayQuote(today)}
+    ${dayQuote(w)}
     ${fig.rest}
     ${pick.project ? html`<p class="small muted">Routines don't belong to projects, so they aren't shown here.</p>` : ''}
     ${byPerson.length || projects.length > 1 ? html`<div class="wk-cards wk-second">
@@ -219,6 +220,7 @@ async function dashboard(el, w) {
       ${projects.length > 1 ? bars('Projects', 'Each bar is one project\'s tasks: finished in this period, then still open today.', projects.map((x) => ({ name: x.name, m: x.m, view: x.id ? html`<button type="button" class="linkbtn" data-project="${x.id}" aria-label="View ${x.name}">View</button>` : '' }))) : ''}</div>` : ''}
     ${how}`);
   wirePeriod(el, again);
+  wireQuote(el);
   wireCards(el, w, c, again);
   $$('[data-project]', el).forEach((b) => b.addEventListener('click', () => { pick.project = b.dataset.project; again(); scrollTo(0, 0); }));
 }

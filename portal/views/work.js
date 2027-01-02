@@ -47,8 +47,9 @@ export async function loadTasks() {
 
 /** Who you are in Athlete Lab, everyone's names and your projects, with lookups. */
 export async function loadWork() {
-  const [w, leads] = await Promise.all([db.rpc('work_me').then(must), db.rpc('work_led').then(must)]);
+  const [w, leads, quote] = await Promise.all([db.rpc('work_me').then(must), db.rpc('work_led').then(must), db.rpc('work_quote_today')]);
   w.leads = leads || [];
+  w.quote = quote.data; // the pages work without one
   w.person = (id) => w.people.find((p) => p.id === id);
   w.name = (id) => w.person(id)?.name || 'Someone who has left';
   w.project = (id) => w.projects.find((p) => p.id === id);

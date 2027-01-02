@@ -7,6 +7,7 @@
 import { db, html, render, $, $$, formData, act, must, toast, pill, openDrawer, sectionGroup, fmtDate } from '../lib.js';
 import { adminCall, linkBox } from './team.js';
 import { newTask } from './work-task.js';
+import { quotesList } from './work-quotes.js';
 
 const ROLE = { admin: 'Athlete Lab admin', manager: 'Manager', member: 'Team member' };
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -61,8 +62,10 @@ export default function settings(el, w, again) {
           <p class="small muted">In Nigeria, Eid al-Fitr, Eid al-Adha and Maulid are announced nearer the time, so add them here when they are. Adding one gives the day back to anyone who had booked it.</p>
           <form class="form" id="wk-country"><label class="f">Add another country<input name="name" required maxlength="60"></label><div class="btns"><button class="btn secondary small">Add country</button></div></form></div>` })}</div>` : ''}
     <div class="wk-groups" style="margin-top:20px">${sectionGroup({ title: 'Projects', meta: `${live.length}`, open: true, body: live.length ? html`<ul class="lw-list">${live.map(project)}</ul>` : html`<p class="empty" style="padding:12px">No projects yet. A project groups tasks and shares them with the people in it.</p>` })}
-      ${old.length ? sectionGroup({ title: 'Archived projects', meta: `${old.length}`, body: html`<ul class="lw-list">${old.map(project)}</ul>` }) : ''}</div>`);
+      ${old.length ? sectionGroup({ title: 'Archived projects', meta: `${old.length}`, body: html`<ul class="lw-list">${old.map(project)}</ul>` }) : ''}</div>
+    ${w.owner ? html`<div class="wk-groups" style="margin-top:20px" id="wk-quotes"></div>` : ''}`);
   lastResult = null;
+  if (w.owner) quotesList($('#wk-quotes', el));
   $('#copy', el)?.addEventListener('click', async () => { const i = $('#the-link', el); try { await navigator.clipboard.writeText(i.value); toast('Link copied.'); } catch { i.select(); } });
 
   // Email the link, or show it to copy if email isn't available.
