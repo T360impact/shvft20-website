@@ -21,6 +21,7 @@ import { openTask, newTask, needsTitle, setStatus, canEdit, statusOf, priorityOf
 import importPage from './work-import.js';
 import review, { countNew } from './work-review.js';
 import { showMeetings } from './work-microsoft.js';
+import { connectFirst } from './work-connect.js';
 import { menuFor } from '../work-menu.js';
 import labHome from './work-home.js';
 import settings from './work-settings.js';
@@ -83,6 +84,8 @@ export default async function work(el, parts) {
     render(el, html`<div class="panel"><h2>Athlete Lab</h2><p class="muted">Athlete Lab is for Grow4mation staff who have been added to it. Ask your manager for an invitation.</p></div>`);
     return;
   }
+  // Microsoft 365 first, for everyone. It also finishes a sign-in on the way back.
+  if (await connectFirst(el, w, () => work(el, parts))) return;
   const opened = parts[0] === 't' ? parts[1] : null;
   const view = opened ? 'day' : !parts[0] ? 'home' : VIEWS[parts[0]] ? parts[0] : 'day';
   const { tabs, label, pages } = menuFor(w, view), here = (x) => raw(x.on ? 'aria-current="page"' : '');
@@ -179,7 +182,7 @@ function myDay(el, w, tasks, _refresh, routines) {
       <p>You and your managers can see totals from these, such as how many tasks you finished and how many were on time. One-to-one notes are read only by you and the manager you had it with. See <a href="#/work/performance">Performance</a> for yours. </p>
       <p>Your <a href="#/work/profile">profile</a> holds your monthly goals, areas to improve, annual leave, monthly reviews and your photo, if you add one. You, your managers and the platform's owner can see them. Athlete Lab admins can also see your photo, introduction and job details. Each month you can write a short self review, and your manager rates the month from 1 (Poor) to 5 (Elite executor). Athlete Lab suggests a rating from your tasks and routines, but your manager decides, and you can read it and reply. Nothing is decided automatically.</p>
       <p>Sick leave is seen only by you, your own manager and the platform's owner, and you never have to give a reason. Colleagues in your team see that you're off, not why. Your profile lists who has looked at your reviews and sick leave, and lets you download your data.</p>
-      <p>If you connect Microsoft 365, only you see the tasks it suggests, and your meetings are shown but never stored. The same goes for tasks suggested from Fathom: only you see them, and transcripts are never stored. If the platform's owner has turned on Teams activity, you, your managers, the owner and anyone the owner allows can see how long Teams showed you as active or away in your working hours. See <a href="#/work/performance/activity">Teams activity</a>.</p></div></details>`);
+      <p>Everyone connects Microsoft 365, and reading your email is your choice. Only you see the tasks it suggests, and your meetings are shown but never stored. The same goes for tasks suggested from Fathom: only you see them, and transcripts are never stored. If the platform's owner has turned on Teams activity, you, your managers, the owner and anyone the owner allows can see how long Teams showed you as active or away in your working hours. See <a href="#/work/performance/activity">Teams activity</a>.</p></div></details>`);
   showMeetings($('#wk-meet', el), w).catch(() => {});
 }
 

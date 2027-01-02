@@ -175,7 +175,7 @@ export default async function routines(el, w) {
       <p>Done is every one that was ticked, on time or late, out of all that were due in the period. On time is those ticked by the time they were due. One that isn't ticked can still be done late until the next one is due, or the end of the next working day if that's later, up to 31 days. After that it's missed.</p>
       <p>Not needed ones, and ones that can still be ticked, aren't in the percentages. Streaks count back over all time. You and your managers can see these figures; private routines are seen only by you.</p></div></details>`);
   $('#wk-period', el).addEventListener('change', (e) => { shown = e.target.value; again(); });
-  $('#wk-r-outlook', el)?.addEventListener('click', (e) => act(e.currentTarget, () => startMicrosoft({ mail: account ? account.mail : true, calendar: account ? account.calendar : true, routines: true }, '#/work/routines')));
+  $('#wk-r-outlook', el)?.addEventListener('click', (e) => act(e.currentTarget, () => startMicrosoft({ mail: account ? account.mail : true, calendar: true, routines: true }, '#/work/routines')));
   $('#wk-add-r', el).addEventListener('click', () => editRoutine(w, null, [], again));
   $$('[data-open]', el).forEach((b) => b.addEventListener('click', () => openRoutine(w, b.dataset.open, b.dataset.who, again)));
   $$('[data-edit]', el).forEach((b) => b.addEventListener('click', () => editRoutine(w, list.find((r) => r.id === b.dataset.edit), given.filter((g) => g.routine_id === b.dataset.edit), again)));

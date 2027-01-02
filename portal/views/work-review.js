@@ -5,7 +5,7 @@
 import { db, html, render, $, $$, formData, act, must, toast, pill, openDrawer, sectionGroup, emptyState, fmtDate } from '../lib.js';
 import { sameAction, titleClear, isOpen, ukToday } from '../work.js';
 import { taskFields, needsTitle, openTask } from './work-task.js';
-import { loadAccount, accountSection, wireAccount, finishConnecting, cameFrom } from './work-microsoft.js';
+import { loadAccount, accountSection, wireAccount } from './work-microsoft.js';
 import { loadFathom, fathomSection, wireFathom } from './work-fathom.js';
 
 const PAGE = 10;
@@ -24,12 +24,6 @@ const group = (title, list, card) => (list.length ? sectionGroup({ title, meta: 
 
 /** @param {any} el @param {any} w @param {any[]} tasks @param {() => void} recount */
 export default async function review(el, w, tasks, recount) {
-  const back = await finishConnecting();
-  if (back) {
-    toast(back.text, back.ok ? undefined : 'error');
-    const from = cameFrom();
-    if (back.ok && from) return location.replace(from);
-  }
   const paint = async () => {
     const [list, account, fathom] = await Promise.all([loadNew(), loadAccount(w), loadFathom(w)]);
     if (!el.isConnected) return;

@@ -23,7 +23,7 @@ export async function startMicrosoft(wants, from = '') {
 }
 /** The page they started from, once. */
 export function cameFrom() {
-  try { const f = sessionStorage.getItem('work-ms-from'); sessionStorage.removeItem('work-ms-from'); return ['#/work', '#/work/profile', '#/work/routines'].includes(f || '') ? f : null; } catch { return null; }
+  try { const f = sessionStorage.getItem('work-ms-from'); sessionStorage.removeItem('work-ms-from'); return /^#\/work(\/[\w-]+)*$/.test(f || '') ? f : null; } catch { return null; }
 }
 
 /** Finish a sign-in Microsoft has just sent back. Returns what to tell them, or null if there was none. */
@@ -38,17 +38,17 @@ export async function finishConnecting() {
 const connectForm = (a) => html`<form class="form" id="wk-ms-form">
   <fieldset class="wk-choices"><legend>What to connect</legend>
     <label class="check"><input type="checkbox" name="mail" ${!a || a.mail ? 'checked' : ''}><span><strong>Email</strong><small>Suggests tasks from emails you flag, or folders you choose.</small></span></label>
-    <label class="check"><input type="checkbox" name="calendar" ${!a || a.calendar ? 'checked' : ''}><span><strong>Calendar</strong><small>Shows today's meetings in My day. They are never stored here.</small></span></label>
-    ${a?.routines ? '' : html`<label class="check"><input type="checkbox" name="routines" ${a ? '' : 'checked'}><span><strong>Routines in my calendar</strong><small>Puts your routines in Outlook and Teams, in a calendar of their own called Athlete Lab.</small></span></label>`}
     <label class="check"><input type="checkbox" name="todo"><span><strong>Microsoft To Do</strong><small>Lets you bring your open tasks in, once, from the Import page.</small></span></label></fieldset>
-  <p class="small muted">You sign in on Microsoft's own page. Athlete Lab can't send emails or change your To Do lists. If you choose routines, Microsoft will say it can change your calendars. It only ever changes the Athlete Lab one.</p>
+  <p class="small muted">Your calendar and routines are always connected: today's meetings show in My day, and your routines go in an Outlook calendar of their own.</p>
+  <p class="small muted">You sign in on Microsoft's own page. Athlete Lab can't send emails or change your To Do lists. Microsoft will say it can change your calendars. It only ever changes the Athlete Lab one.</p>
   <div class="btns"><button class="btn">${a ? 'Connect again' : 'Connect Microsoft 365'}</button></div></form>`;
-const privacy = html`<details class="learn wk-about"><summary>What is read and kept</summary><div>
+export const privacy = html`<details class="learn wk-about"><summary>What is read and kept</summary><div>
+  <p><strong>What you choose.</strong> Everyone in Athlete Lab connects their calendar and routines. Email is up to you, and you can change your mind at any time.</p>
   <p><strong>Email.</strong> Only emails you flag and folders you choose are read. Athlete Lab looks for sentences that ask for something, using fixed rules and no AI. It keeps that one sentence, the subject, who sent it and a link, and never the email. When you add or turn down a suggestion, those words are deleted from your suggestions; a task you add keeps the subject, the link and whatever is in its details. Suggestions you don't deal with are deleted after 45 days.</p>
   <p><strong>Who sees it.</strong> Suggestions are seen only by you, not your manager. A task you add from one follows the usual rules.</p>
   <p><strong>Routines in your calendar.</strong> Your next four weeks of routines go into a separate calendar called Athlete Lab, shown as free so people can still book you. Anyone you share that calendar with can see them. Private routines are left out unless you add them. Tick them off and change them in Athlete Lab: changes made in Outlook don't come back.</p>
   <p><strong>Teams.</strong> If the platform's owner turns on Teams activity, connecting also means Athlete Lab adds up how long Teams shows you as active or away in your working hours. You would be told first. See <a href="#/work/performance/activity">Teams activity</a>.</p>
-  <p><strong>Leaving.</strong> Disconnecting deletes the sign-in and every email suggestion, and takes your routines out of Outlook. Tasks you already added stay, and Teams totals already recorded are deleted after 90 days.</p></div></details>`;
+  <p><strong>Leaving.</strong> Disconnecting deletes the sign-in and every email suggestion, and takes your routines out of Outlook. You'll be asked to connect again before you can carry on in Athlete Lab. Tasks you already added stay, and Teams totals already recorded are deleted after 90 days.</p></div></details>`;
 
 /** The Microsoft 365 section of the Review page. */
 export const accountSection = (a) => {
@@ -59,21 +59,19 @@ export const accountSection = (a) => {
     ${a.status === 'ok' ? html`<dl class="facts"><dt>Connected</dt><dd>${on.length ? on.join(', ').replace(/, ([^,]*)$/, ' and $1').replace(/^./, (c) => c.toUpperCase()) : 'Sign-in only'}</dd>
         ${a.mail ? html`<dt>Suggestions from</dt><dd>${reads.length ? reads.join(', ') : 'Nothing chosen yet'}</dd><dt>Last checked</dt><dd>${a.synced_at ? fmtDateTime(a.synced_at) : 'Within 15 minutes'}</dd>` : ''}${a.routines ? html`<dt>Routines</dt><dd>${a.routines_synced_at ? `In your Athlete Lab calendar, last updated ${fmtDateTime(a.routines_synced_at)}` : 'On their way to your calendar, within 5 minutes'}</dd>` : ''}</dl>
       ${a.routines ? html`<label class="check"><input type="checkbox" id="wk-ms-private" ${a.routines_private ? 'checked' : ''}><span>Put my private routines in my calendar too</span></label>` : ''}
-      <div class="btns">${a.mail ? html`<button type="button" class="btn secondary" id="wk-ms-folders">Choose emails</button>` : ''}${a.routines ? html`<button type="button" class="btn secondary" id="wk-ms-noroutines">Take routines out</button>` : ''}<button type="button" class="btn secondary" id="wk-ms-off">Disconnect</button></div>
+      <div class="btns">${a.mail ? html`<button type="button" class="btn secondary" id="wk-ms-folders">Choose emails</button>` : ''}<button type="button" class="btn secondary" id="wk-ms-off">Disconnect</button></div>
       <details class="p-det"><summary><strong class="pl-main">Change what's connected</strong></summary>${connectForm(a)}</details>`
     : html`<p>Microsoft has ended the connection, so nothing new is coming in. Connect again to carry on.</p>${connectForm(a)}<div class="btns"><button type="button" class="btn secondary" id="wk-ms-off">Disconnect</button></div>`}${privacy}</div>` });
 };
 /** @param {any} el @param {any} a @param {() => any} changed */
 export function wireAccount(el, a, changed) {
   $('#wk-ms-form', el)?.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target;
-    if (!f.mail.checked && !f.calendar.checked && !f.todo.checked && !f.routines?.checked) return toast('Choose at least one thing to connect.', 'error');
-    act(e.submitter, () => startMicrosoft({ mail: f.mail.checked, calendar: f.calendar.checked, todo: f.todo.checked, routines: !!f.routines?.checked })); });
+    act(e.submitter, () => startMicrosoft({ mail: f.mail.checked, calendar: true, todo: f.todo.checked, routines: true })); });
   $('#wk-ms-private', el)?.addEventListener('change', (e) => act(null, async () => { const on = e.target.checked; try { must(await db.rpc('work_ms_routines_private', { p_on: on })); } catch (x) { e.target.checked = !on; throw x; } toast(on ? 'Your private routines will be in your calendar within 5 minutes.' : 'Your private routines will leave your calendar within 5 minutes.'); }));
-  $('#wk-ms-noroutines', el)?.addEventListener('click', (e) => { if (confirm('Take your routines out of Outlook? They stay in Athlete Lab.')) act(e.currentTarget, async () => { await ms('routines_off'); toast('Your routines are out of your calendar.'); await changed(); }); });
-  $('#wk-ms-off', el)?.addEventListener('click', (e) => { if (confirm('Disconnect Microsoft 365? Your email suggestions will be deleted, and your routines taken out of Outlook. Tasks you added stay.')) act(e.currentTarget, async () => {
+  $('#wk-ms-off', el)?.addEventListener('click', (e) => { if (confirm('Disconnect Microsoft 365? Your email suggestions will be deleted, and your routines taken out of Outlook. Tasks you added stay. You\'ll need to connect again to use Athlete Lab.')) act(e.currentTarget, async () => {
     // The routines have to come out while there is still a sign-in to do it with.
     let left = a.routines && a.status !== 'ok'; if (a.routines && !left) { try { await ms('routines_off'); } catch { left = true; } }
-    must(await db.rpc('work_ms_disconnect')); today = null; toast(left ? 'Disconnected, but your routines couldn\'t be taken out of Outlook. Delete the Athlete Lab calendar there yourself.' : 'Disconnected. The portal has deleted its sign-in. Your Microsoft 365 administrator can also remove the permission in Microsoft.'); await changed(); }); });
+    must(await db.rpc('work_ms_disconnect')); today = null; toast(left ? 'Disconnected, but your routines couldn\'t be taken out of Outlook. Delete the Athlete Lab calendar there yourself.' : 'Disconnected. The portal has deleted its sign-in. Your Microsoft 365 administrator can also remove the permission in Microsoft.'); location.hash = '#/work'; }); });
   $('#wk-ms-folders', el)?.addEventListener('click', (e) => act(e.currentTarget, async () => chooseFolders(a, (await ms('folders')).folders, changed)));
 }
 function chooseFolders(a, folders, changed) {

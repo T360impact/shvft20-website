@@ -508,3 +508,10 @@ export const VALUES = [
   { key: 'performance', name: 'High Performance', lead: 'Finish strong, even when nobody is watching.', words: 'Plan your day, protect your focus and hold your own standard. You\'re a Business Athlete, so train like one.', today: 'Pick one important task and finish it before you start another.' }];
 /** The value of the day: each in turn, the same for everyone. @param {string} today */
 export const valueFor = (today) => VALUES[Math.floor(Date.parse(`${today}T00:00:00Z`) / 864e5) % VALUES.length];
+
+// ------------------------------------------------- Microsoft 365, for everyone
+
+/** What someone still has to do before Athlete Lab is theirs to use: connect for the first time,
+ *  connect again, or add their calendar and routines. Null when it's done. Email is their choice.
+ *  @param {any} a their connection, if any @returns {'new' | 'ended' | 'more' | null} */
+export const msNeeds = (a) => (!a ? 'new' : a.status !== 'ok' ? 'ended' : a.calendar && a.routines ? null : 'more');

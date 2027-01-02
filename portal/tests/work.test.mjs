@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as X from '../vendor/xlsx-0.20.3.mjs';
 import { QUOTES, quoteFor } from '../quotes.js';
 import { menuFor } from '../work-menu.js';
-import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthRating, goalNeeds, goalRate, reviewMonth, leaveWhen, dayCount, exportRows, monthSpan, clockTime, activityOf, sameAction, titleClear, valueFor } from '../work.js';
+import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthRating, goalNeeds, goalRate, reviewMonth, leaveWhen, dayCount, exportRows, monthSpan, clockTime, activityOf, sameAction, titleClear, valueFor, msNeeds } from '../work.js';
 
 const T = '2027-01-08'; // a Friday
 let ref = 0;
@@ -351,4 +351,9 @@ test('an import asks for a clearer title, and takes the one typed in', () => {
   assert.deepEqual(toTasks(rows, 0, map, o).map((t) => [t.unclear, t.problems.join()]), [[true, 'Title not clear'], [false, ''], [false, '']]);
   const [t] = toTasks(rows, 0, map, { ...o, titles: { 2: 'Find a venue for March' } });
   assert.deepEqual([t.title, t.unclear, t.problems.length], ['Find a venue for March', false, 0]);
+});
+
+test('Microsoft 365 is needed first: calendar and routines, never email', () => {
+  const a = { status: 'ok', mail: true, calendar: true, routines: true };
+  assert.deepEqual([null, undefined, a, { ...a, mail: false }, { ...a, calendar: false }, { ...a, routines: false }, { ...a, status: 'ended' }].map(msNeeds), ['new', 'new', null, null, 'more', 'more', 'ended']);
 });

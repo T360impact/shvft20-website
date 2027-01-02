@@ -2509,6 +2509,15 @@ body:has(.wk-suite) .drawer .wk-row { padding-inline: 0; }
 .wk-link .small { max-width: 62ch; }
 .wk-ask .wk-pad, #wk-accounts .wk-pad { padding: 12px 0 0; }
 @media (max-width: 720px) { .wk-link { padding-bottom: 6px; } }
+/* Microsoft 365 comes first: the page shown until it's connected. */
+.wk-first { max-width: 680px; margin: 24px auto; }
+.wk-first h1 { font-size: 26px; line-height: 1.2; }
+.wk-first .form { margin-top: 20px; }
+.wk-first-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.wk-first-list span { display: block; color: var(--text-2); font-size: 14px; }
+.wk-first-no { margin-top: 16px; padding: 12px 16px; border-radius: 12px; background: var(--red-tint); color: var(--red-text); }
+.wk-first-skip { margin-top: 16px; }
+@media (max-width: 720px) { .wk-first { margin: 8px auto; } .wk-first h1 { font-size: 22px; } }
 /* Teams activity: the owner's choices sit clear of the figures, with the button level with the boxes. */
 .wk-suite .wk-cd + .tgroup { margin-top: var(--s5); }
 #wk-see .wk-filters { align-items: flex-end; }
