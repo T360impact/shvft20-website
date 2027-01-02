@@ -17,7 +17,7 @@
 // Who sees which task is decided by the database (migration 20261231120000).
 import { db, html, raw, render, $, $$, act, must, toast, icon, pill, openDrawer, sectionGroup, emptyState, fmtDate } from '../lib.js';
 import { STATUS, PRIORITY, isOpen, ukToday, addDays, addMonths, byDue, groupByDue, workload, monthGrid } from '../work.js';
-import { openTask, newTask, setStatus, canEdit, statusOf, priorityOf, dueOf } from './work-task.js';
+import { openTask, newTask, needsTitle, setStatus, canEdit, statusOf, priorityOf, dueOf } from './work-task.js';
 import importPage from './work-import.js';
 import review, { countNew } from './work-review.js';
 import { showMeetings } from './work-microsoft.js';
@@ -48,11 +48,14 @@ export async function loadTasks() {
 
 /** Who you are in Athlete Lab, everyone's names and your projects, with lookups. */
 export async function loadWork() {
-  const [w, leads, quote] = await Promise.all([db.rpc('work_me').then(must), db.rpc('work_led').then(must), db.rpc('work_quote_today')]);
+  const [w, leads, quote, held] = await Promise.all([db.rpc('work_me').then(must), db.rpc('work_led').then(must), db.rpc('work_quote_today'), db.from('work_people').select('user_id, job_title').range(0, 999)]);
+  const jobs = Object.fromEntries((held.data || []).map((p) => [p.user_id, p.job_title])); // and without these
   w.leads = leads || [];
   w.quote = quote.data; // the pages work without one
   w.person = (id) => w.people.find((p) => p.id === id);
   w.name = (id) => w.person(id)?.name || 'Someone who has left';
+  /** Their name with their job title, wherever it matters who is responsible. */
+  w.titled = (id) => [w.name(id), jobs[id]].filter(Boolean).join(', ');
   w.project = (id) => w.projects.find((p) => p.id === id);
   w.manages = w.people.some((p) => p.mine && p.active);
   w.lead = w.role === 'admin' || w.role === 'manager';
@@ -121,13 +124,14 @@ export default async function work(el, parts) {
 // ------------------------------------------------------------- quick add
 
 const quickAdd = (w) => { const t = ukToday(); return html`<form class="wk-quick panel" id="wk-quick" autocomplete="off">
-  <input name="title" maxlength="200" required placeholder="Add a task" aria-label="Add a task">
-  <select name="owner_id" aria-label="Who it's for">${w.people.filter((p) => p.active).sort((a, b) => Number(b.id === w.me) - Number(a.id === w.me)).map((p) => html`<option value="${p.id}">${p.id === w.me ? 'For me' : p.name}</option>`)}</select>
+  <input name="title" maxlength="200" required placeholder="What needs doing?" aria-label="Add a task: what needs doing?">
+  <select name="owner_id" aria-label="Who it's for">${w.people.filter((p) => p.active).sort((a, b) => Number(b.id === w.me) - Number(a.id === w.me)).map((p) => html`<option value="${p.id}">${p.id === w.me ? 'For me' : w.titled(p.id)}</option>`)}</select>
   <select name="when" required aria-label="When it's due"><option value="">Due when?</option><option value="${t}">Today</option><option value="${addDays(t, 1)}">Tomorrow</option><option value="${addDays(t, 7)}">In a week</option><option value="pick">Choose a date…</option></select>
   <input type="date" name="date" aria-label="Due date" hidden>
   <button class="btn">Add</button><button type="button" class="linkbtn small" id="wk-full">More details</button></form>`; };
 function wireQuickAdd(form, w, refresh) {
   if (!form) return;
+  needsTitle(form);
   const due = () => (form.when.value === 'pick' ? form.date.value : form.when.value) || null;
   form.when.addEventListener('change', () => { form.date.required = form.when.value === 'pick'; form.date.hidden = !form.date.required; if (!form.date.hidden) form.date.focus(); });
   form.addEventListener('submit', (e) => {

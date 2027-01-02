@@ -3,7 +3,7 @@
 // managers) how long it took. The database decides who may do what; this
 // only hides buttons that wouldn't work.
 import { db, html, raw, render, $, $$, formData, act, must, toast, icon, pill, openDrawer, uploadFile, openFile, fmtDate, fmtDateTime } from '../lib.js';
-import { STATUS, PRIORITY, SOURCE, dueText, isOpen, ukToday, workingTime } from '../work.js';
+import { STATUS, PRIORITY, SOURCE, SAY_WHAT, titleClear, dueText, isOpen, ukToday, workingTime } from '../work.js';
 
 export const STATUS_TONE = { todo: ['grey', 'waiting'], in_progress: ['blue', 'due'], blocked: ['red', 'overdue'], done: ['green', 'approved'], cancelled: ['grey', 'rejected'] };
 export const statusOf = (t) => pill(STATUS_TONE[t.status][0], STATUS[t.status], STATUS_TONE[t.status][1]);
@@ -33,13 +33,20 @@ const askReason = (t) => new Promise((ok) => {
   d.addEventListener('close', () => ok(answer));
 });
 
+/** Ask for a clear title as they type. Private tasks, and a title that was already there, are left alone. @param {any} f the form @param {string} [was] */
+export function needsTitle(f, was) {
+  const check = () => f.title.setCustomValidity(!f.title.value.trim() || f.title.value === was || f.private?.checked || titleClear(f.title.value) ? '' : SAY_WHAT);
+  // By name: a form has a title of its own.
+  f.title.addEventListener('input', check); f.private?.addEventListener('change', check); check();
+}
+
 /** The fields shared by adding and editing. */
 export const taskFields = (w, t = {}) => html`
-  <label class="f">Task<input name="title" required maxlength="200" value="${t.title || ''}"></label>
-  <div class="fields"><label class="f">Who it's for<select name="owner_id">${w.people.filter((p) => p.active || p.id === t.owner_id).map((p) => html`<option value="${p.id}" ${p.id === (t.owner_id || w.me) ? 'selected' : ''}>${p.id === w.me ? `Me (${p.name})` : p.name}</option>`)}</select></label>
-    <label class="f"><span data-due>${t.private ? 'Due (optional)' : 'Due'}</span><input type="date" name="due_date" value="${t.due_date || ''}" ${!t.private && (t.due_date || isOpen({ status: 'todo', ...t })) ? 'required' : ''}></label></div>
-  <div class="fields"><label class="f">Priority<select name="priority">${Object.entries(PRIORITY).map(([k, v]) => html`<option value="${k}" ${k === (t.priority || 'normal') ? 'selected' : ''}>${v}</option>`)}</select></label>
-    <label class="f">Project<select name="project_id"><option value="">None</option>${w.projects.filter((p) => !p.archived || p.id === t.project_id).map((p) => html`<option value="${p.id}" ${p.id === t.project_id ? 'selected' : ''}>${p.name}</option>`)}</select></label></div>
+  <label class="f">Task<span class="hint">Start with what needs doing, for example: Book the hall for Friday</span><input name="title" required maxlength="200" value="${t.title || ''}"></label>
+  <label class="f">Who's responsible<select name="owner_id">${w.people.filter((p) => p.active || p.id === t.owner_id).map((p) => html`<option value="${p.id}" ${p.id === (t.owner_id || w.me) ? 'selected' : ''}>${p.id === w.me ? `Me (${w.titled(p.id)})` : w.titled(p.id)}</option>`)}</select></label>
+  <div class="fields"><label class="f"><span data-due>${t.private ? 'Due (optional)' : 'Due'}</span><input type="date" name="due_date" value="${t.due_date || ''}" ${!t.private && (t.due_date || isOpen({ status: 'todo', ...t })) ? 'required' : ''}></label>
+    <label class="f">Priority<select name="priority">${Object.entries(PRIORITY).map(([k, v]) => html`<option value="${k}" ${k === (t.priority || 'normal') ? 'selected' : ''}>${v}</option>`)}</select></label></div>
+  <label class="f">Project<select name="project_id"><option value="">None</option>${w.projects.filter((p) => !p.archived || p.id === t.project_id).map((p) => html`<option value="${p.id}" ${p.id === t.project_id ? 'selected' : ''}>${p.name}</option>`)}</select></label>
   <label class="f">Details<textarea name="description" rows="4" maxlength="8000">${t.description || ''}</textarea></label>`;
 
 /** Only a private task can go without a due date. */
@@ -53,7 +60,7 @@ export function newTask(w, start, done) {
     <div class="btns"><button class="btn">Add task</button></div></form>`);
   const f = $('#wk-new', d);
   const sync = () => { const on = f.private.checked; $('#wk-private-note', d).hidden = !on; f.owner_id.disabled = on; f.project_id.disabled = on; dueFor(f, on); if (on) { f.owner_id.value = w.me; f.project_id.value = ''; } };
-  f.private.addEventListener('change', sync);
+  f.private.addEventListener('change', sync); needsTitle(f);
   $('[name=title]', d).focus();
   f.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -106,7 +113,7 @@ export async function openTask(w, id, changed) {
       ${times?.to_agree && !t.private ? html`<div class="banner warn"><p><strong>${!t.due_date ? 'Due date taken off, not agreed yet.' : times.agreed_date ? 'New due date, not agreed yet.' : 'First due date, not agreed yet.'}</strong> ${!times.agreed_date ? `It doesn't count in ${times.can_agree ? `${w.name(t.owner_id).split(' ')[0]}'s monthly rating until you agree it.` : 'monthly ratings until a manager agrees it.'}` : times.can_agree ? `Until you agree, ${w.name(t.owner_id).split(' ')[0]}'s monthly rating goes by ${fmtDate(times.fair_date)}.` : `Monthly ratings go by ${fmtDate(times.fair_date)} until a manager agrees.`}</p>${times.can_agree && t.due_date ? html`<button type="button" class="btn small" id="wk-agree">${t.due_date ? `Agree ${fmtDate(t.due_date)}` : 'Agree no date'}</button>` : ''}</div>` : ''}
       ${edit ? html`<div class="seg wk-status" role="group" aria-label="Status">${Object.entries(STATUS).map(([k, v]) => html`<button type="button" class="seg-btn" data-status="${k}" aria-pressed="${String(k === t.status)}">${v}</button>`)}</div>` : ''}
       ${t.description ? html`<p class="prose">${t.description}</p>` : ''}
-      <dl class="facts"><dt>For</dt><dd>${t.owner_id === w.me ? 'You' : w.name(t.owner_id)}</dd><dt>Assigned by</dt><dd>${t.assigned_by === w.me ? 'You' : w.name(t.assigned_by)}</dd>
+      <dl class="facts"><dt>Responsible</dt><dd>${t.owner_id === w.me ? 'You' : w.titled(t.owner_id)}</dd><dt>Assigned by</dt><dd>${t.assigned_by === w.me ? 'You' : w.name(t.assigned_by)}</dd>
         <dt>Due</dt><dd>${t.due_date ? fmtDate(t.due_date) : t.private || !isOpen(t) ? 'No date' : 'Needs a date'}</dd><dt>Came from</dt><dd>${SOURCE[t.source]}${t.source_note ? ` (${t.source_note})` : ''}${t.source_link ? html` <a href="${t.source_link}" target="_blank" rel="noopener noreferrer">Open the original</a>` : ''}</dd></dl>
       ${edit ? html`<details class="p-det"><summary><strong class="pl-main">Edit</strong></summary><form class="form" id="wk-edit">${taskFields(w, t)}
         ${t.private ? html`<label class="check"><input type="checkbox" name="private" checked> Private: only I can see it</label>` : ''}
@@ -131,6 +138,7 @@ export async function openTask(w, id, changed) {
     $$('[data-status]', box).forEach((b) => b.addEventListener('click', () => { if (b.dataset.status !== t.status) act(b, async () => { if (await setStatus(t, b.dataset.status)) await again(); }); }));
     $('#wk-agree', box)?.addEventListener('click', (e) => act(e.currentTarget, async () => { must(await db.rpc('work_agree_due', { p_task: t.id })); toast('New date agreed.'); await again(); }));
     $('#wk-edit [name=private]', box)?.addEventListener('change', (e) => dueFor(e.target.form, e.target.checked));
+    if ($('#wk-edit', box)) needsTitle($('#wk-edit', box), t.title);
     $('#wk-edit', box)?.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { must(await db.rpc('work_save_task', { p_id: t.id, p: formData(e.target) })); toast('Saved.'); await again(); }); });
     $('#wk-del', box)?.addEventListener('click', (e) => { if (!confirm('Delete this private task for good?')) return; act(e.currentTarget, async () => {
       if (files.length) must(await db.storage.from('work').remove(files.map((f) => f.storage_path)));

@@ -9,6 +9,8 @@ import { newTask } from './work-task.js';
 import { dayQuote, wireQuote } from './work-quotes.js';
 import { runner } from './brand-art.js';
 
+/** The first line of what they need, short enough for a title. @param {string} s */
+const short = (s) => { const t = s.trim().split('\n')[0]; return t.length > 80 ? `${t.slice(0, 79).replace(/\s+\S*$/, '')}…` : t; };
 const count = (n, one, many, href) => html`<a class="wh-fig" href="${href}"><b>${n}</b><span>${n === 1 ? one : many}</span></a>`;
 
 /** @param {any} el @param {any} w @param {any[]} tasks @param {() => void} refresh @param {any[]} routines */
@@ -57,7 +59,7 @@ function askForHelp(w, mine, done) {
   // Private tasks are left out: their titles are for nobody else.
   const about = mine.filter((t) => isOpen(t) && !t.private);
   const d = openDrawer('Ask for help', html`<p class="muted">They'll get a notification, and it goes in their list for today.</p><form class="form" id="wh-help">
-    <label class="f">Who can help?<select name="who">${[...people].sort((a, b) => Number(b.id === boss) - Number(a.id === boss)).map((p) => html`<option value="${p.id}">${p.name}${p.id === boss ? ' (your manager)' : ''}</option>`)}</select></label>
+    <label class="f">Who can help?<select name="who">${[...people].sort((a, b) => Number(b.id === boss) - Number(a.id === boss)).map((p) => html`<option value="${p.id}">${w.titled(p.id)}${p.id === boss ? ' (your manager)' : ''}</option>`)}</select></label>
     <label class="f">What do you need?<textarea name="need" rows="4" maxlength="2000" required placeholder="For example: I'm not sure which venue to book. Can we talk it through?"></textarea></label>
     ${about.length ? html`<label class="f">Is it about one of your tasks?<select name="task"><option value="">No</option>${about.map((t) => html`<option value="${t.id}">${t.title}</option>`)}</select></label>` : ''}
     <div class="btns"><button class="btn">Send</button><button type="button" class="btn secondary" data-close>Not now</button></div></form>`);
@@ -66,7 +68,7 @@ function askForHelp(w, mine, done) {
     e.preventDefault();
     act(e.submitter, async () => {
       const f = formData(e.target), t = about.find((x) => x.id === f.task), me = w.name(w.me);
-      must(await db.rpc('work_save_task', { p_id: null, p: { owner_id: f.who, due_date: ukToday(), title: `Help ${me}${t ? ` with: ${t.title}` : ''}`.slice(0, 200), description: t ? `${f.need}\n\nAbout task #${t.ref}: ${t.title}` : f.need } }));
+      must(await db.rpc('work_save_task', { p_id: null, p: { owner_id: f.who, due_date: ukToday(), title: `Help ${me}${t ? ` with: ${t.title}` : `: ${short(f.need)}`}`.slice(0, 200), description: t ? `${f.need}\n\nAbout task #${t.ref}: ${t.title}` : f.need } }));
       toast(`Sent to ${w.name(f.who)}.`); d.close(); done();
     });
   });

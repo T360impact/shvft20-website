@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as X from '../vendor/xlsx-0.20.3.mjs';
 import { QUOTES, quoteFor } from '../quotes.js';
 import { menuFor } from '../work-menu.js';
-import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthRating, goalNeeds, goalRate, reviewMonth, leaveWhen, dayCount, exportRows, monthSpan, clockTime, activityOf, sameAction, valueFor } from '../work.js';
+import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthRating, goalNeeds, goalRate, reviewMonth, leaveWhen, dayCount, exportRows, monthSpan, clockTime, activityOf, sameAction, titleClear, valueFor } from '../work.js';
 
 const T = '2027-01-08'; // a Friday
 let ref = 0;
@@ -206,7 +206,7 @@ test('only private tasks can go without a date; any other needs one', () => {
 });
 
 test('a sheet\'s rows with no date need one, and one date can fill them in', () => {
-  const rows = [['Task', 'Due', 'Status'], ['Call', '', ''], ['Post', '10/01/2027', ''], ['Old', '', 'Done'], ['Call', '', '']], map = { title: 0, due: 1, status: 2 }, o = { who: { '': 'a' }, projects: [], tasks: [], today: T };
+  const rows = [['Task', 'Due', 'Status'], ['Call the venue', '', ''], ['Post the forms', '10/01/2027', ''], ['Old', '', 'Done'], ['Call the venue', '', '']], map = { title: 0, due: 1, status: 2 }, o = { who: { '': 'a' }, projects: [], tasks: [], today: T };
   assert.deepEqual(toTasks(rows, 0, map, o).map((t) => t.problems.join()), ['No due date', '', '', 'No due date']);
   const out = toTasks(rows, 0, map, { ...o, due: '2027-01-20' });
   assert.deepEqual(out.map((t) => [t.due_date, t.problems.length, t.repeat]), [['2027-01-20', 0, false], ['2027-01-10', 0, false], [null, 0, false], ['2027-01-20', 0, true]]);
@@ -340,4 +340,15 @@ test('the menu has one button for each kind of thing, and every page can still b
     assert.deepEqual(m.tabs.filter((t) => t.on).map((t) => t.label), [tab]);
     assert.deepEqual(m.pages.filter((p) => p.on).map((p) => p.label), [page]);
   }
+});
+
+test('a title has to say what needs doing', () => {
+  for (const s of ['Book the hall', 'Pay invoice 7', 'Call Zoë', 'Renew insurance', 'Book it: Venue']) assert.ok(titleClear(s), s);
+  for (const s of ['Book it', 'Venue', 'Follow up', 'Quick question', 'Send them this', '']) assert.ok(!titleClear(s), s);
+});
+test('an import asks for a clearer title, and takes the one typed in', () => {
+  const rows = [['Task', 'Status'], ['Venue', ''], ['Venue', 'Done'], ['Book the hall', '']], map = { title: 0, status: 1 }, o = { who: { '': 'a' }, projects: [], tasks: [], today: T, due: '2027-01-20' };
+  assert.deepEqual(toTasks(rows, 0, map, o).map((t) => [t.unclear, t.problems.join()]), [[true, 'Title not clear'], [false, ''], [false, '']]);
+  const [t] = toTasks(rows, 0, map, { ...o, titles: { 2: 'Find a venue for March' } });
+  assert.deepEqual([t.title, t.unclear, t.problems.length], ['Find a venue for March', false, 0]);
 });
