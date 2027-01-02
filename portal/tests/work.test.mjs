@@ -111,6 +111,8 @@ test('how often a routine repeats, in words', () => {
   assert.equal(repeats(R({ every: 2, days: [2] })), 'Every 2 weeks on Tuesday');
   assert.deepEqual([1, 2, 3, 11, 22, 31].map((month_day) => repeats(R({ unit: 'month', month_day }))), ['1st', '2nd', '3rd', '11th', '22nd', 'last day'].map((x) => `Every month on the ${x}`));
   assert.equal(repeats(R({ unit: 'month', every: 3, month_day: 15 })), 'Every 3 months on the 15th');
+  assert.equal(repeats(R({ unit: 'month', every: 12, month_day: 15, starts_on: '2027-03-15' })), 'Every year on 15 March');
+  assert.equal(repeats(R({ unit: 'month', every: 12, month_day: 31, starts_on: '2027-02-28' })), 'Every year on the last day of February');
 });
 
 test('a routine opens in the form as it was saved', () => {
@@ -119,6 +121,15 @@ test('a routine opens in the form as it was saved', () => {
   }
   assert.deepEqual(pattern({ freq: 'custom', every: 2, unit: 'week', days: ['1', '4'] }), { unit: 'week', every: 2, days: [1, 4], month_day: null });
   assert.equal(frequency({}), 'weekdays');
+  assert.equal(frequency(pattern({ freq: 'days', days: ['1', '3'] })), 'days');
+  // 2027-01-15 is a Friday.
+  for (const [freq, unit, every] of [['fortnightly', 'week', 2], ['months2', 'month', 2], ['quarterly', 'month', 3], ['halfyearly', 'month', 6], ['yearly', 'month', 12]]) {
+    const p = pattern({ freq, first_on: '2027-01-15' });
+    assert.deepEqual(p, { unit, every, days: unit === 'week' ? [5] : null, month_day: unit === 'week' ? null : 15, starts_on: '2027-01-15' });
+    assert.equal(frequency(p), freq);
+    // Set up another way, so it isn't counted from a day it falls on.
+    assert.equal(frequency({ ...p, starts_on: '2027-01-12' }), 'custom');
+  }
 });
 
 test('on time, late, missed and not needed', () => {

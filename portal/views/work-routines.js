@@ -4,7 +4,7 @@
 // The database decides who sees and does what (migration 20261231150000).
 import { loadAccount, startMicrosoft } from './work-microsoft.js';
 import { db, html, raw, render, $, $$, formData, act, must, toast, icon, pill, openDrawer, sectionGroup, emptyState, fmtDate, fmtDateTime } from '../lib.js';
-import { DAY_NAMES, ITEM_STATE, PERIODS, period, repeats, frequency, pattern, itemState, isLate, dayItems, rates, ukToday } from '../work.js';
+import { DAY_NAMES, ITEM_STATE, PERIODS, period, repeats, frequency, fromDate, pattern, itemState, isLate, dayItems, rates, ukToday } from '../work.js';
 
 const TONE = { on_time: ['green', 'approved'], late: ['amber', 'due'], missed: ['red', 'overdue'], not_needed: ['grey', 'rejected'], open: ['blue', 'waiting'] };
 const stateOf = (i) => (isLate(i) ? pill('red', 'Late', 'overdue') : pill(TONE[itemState(i)][0], ITEM_STATE[itemState(i)], TONE[itemState(i)][1]));
@@ -95,7 +95,7 @@ const askWhy = (title) => new Promise((ok) => {
 
 // ------------------------------------------------------------ setting up
 
-const FREQ = { daily: 'Every day', weekdays: 'Every weekday (Monday to Friday)', weekly: 'Once a week', monthly: 'Once a month', custom: 'Something else' };
+const FREQ = { daily: 'Every day', weekdays: 'Every weekday (Monday to Friday)', days: 'On certain days each week', weekly: 'Once a week', fortnightly: 'Every 2 weeks', monthly: 'Once a month', months2: 'Every 2 months', quarterly: 'Every 3 months', halfyearly: 'Every 6 months', yearly: 'Once a year', custom: 'Something else' };
 /** @param {any} w @param {any} r null to add one @param {any[]} given who it's for now @param {() => any} done */
 function editRoutine(w, r, given, done) {
   const has = (k, id) => given.some((g) => g[k] === id);
@@ -106,7 +106,8 @@ function editRoutine(w, r, given, done) {
   const d = openDrawer(r ? 'Change this routine' : 'Add a routine', html`<form class="form" id="wk-r">
     <label class="f">What needs doing<input name="title" required maxlength="200" value="${r?.title || ''}" placeholder="For example: check the shared inbox"></label>
     <div class="fields"><label class="f">How often<select name="freq">${Object.entries(FREQ).map(([k, v]) => opt(k, v, k === freq))}</select></label>
-      <label class="f" data-on="weekly">On<select name="weekday">${DAY_NAMES.map((n, i) => opt(i + 1, n, days[0] === i + 1))}</select></label></div>
+      <label class="f" data-on="weekly">On<select name="weekday">${DAY_NAMES.map((n, i) => opt(i + 1, n, days[0] === i + 1))}</select></label>
+      <label class="f" data-on="first">First due on<input type="date" name="first_on" value="${r?.starts_on || ukToday()}" required></label></div>
     <div class="fields" data-on="custom"><label class="f">Every<input type="number" name="every" min="1" max="12" value="${r?.every || 2}" required></label><label class="f">Days, weeks or months<select name="unit">${[['day', 'days'], ['week', 'weeks'], ['month', 'months']].map(([k, v]) => opt(k, v, k === (r?.unit || 'week')))}</select></label></div>
     <fieldset data-on="days"><legend>On these days</legend><div class="checks">${DAY_NAMES.map((n, i) => html`<label class="check"><input type="checkbox" name="days" data-multi="1" value="${i + 1}" ${days.includes(i + 1) ? 'checked' : ''}> ${n.slice(0, 3)}</label>`)}</div></fieldset>
     <label class="f" data-on="monthly">Day of the month<select name="month_day">${Array.from({ length: 31 }, (_, i) => opt(i + 1, i === 30 ? 'Last day' : `${i + 1}`, (r?.month_day || 1) === i + 1))}</select></label>
@@ -116,16 +117,16 @@ function editRoutine(w, r, given, done) {
     ${r?.private ? html`<p class="small muted">This routine is private to you.</p>` : html`<fieldset data-who><legend>Who it's for</legend><div class="checks">${people.map((p) => html`<label class="check"><input type="checkbox" name="people" data-multi="1" value="${p.id}" ${(r ? has('user_id', p.id) : p.id === w.me) ? 'checked' : ''}> ${p.id === w.me ? 'Me' : p.name}</label>`)}</div></fieldset>
       ${jobs.length ? html`<fieldset data-who><legend>Or anyone with this job role</legend><div class="checks">${jobs.map((j) => html`<label class="check"><input type="checkbox" name="roles" data-multi="1" value="${j.id}" ${has('role_id', j.id) ? 'checked' : ''}> ${j.name}</label>`)}</div></fieldset>` : ''}`}
     <details class="p-det"><summary><strong class="pl-main">Notes and dates</strong></summary><label class="f">Notes<textarea name="description" rows="3" maxlength="8000">${r?.description || ''}</textarea></label>
-      <div class="fields"><label class="f">Starts<input type="date" name="starts_on" value="${r?.starts_on || ukToday()}"></label><label class="f">Ends (optional)<input type="date" name="ends_on" value="${r?.ends_on || ''}"></label></div></details>
+      <div class="fields"><label class="f" data-on="starts">Starts<input type="date" name="starts_on" value="${r?.starts_on || ukToday()}"></label><label class="f">Ends (optional)<input type="date" name="ends_on" value="${r?.ends_on || ''}"></label></div></details>
     <div class="btns"><button class="btn">${r ? 'Save' : 'Add routine'}</button>${r ? html`<button type="button" class="btn secondary" id="wk-r-stop">Stop it</button>${r.private ? html`<button type="button" class="btn danger" id="wk-r-del">Delete</button>` : ''}` : ''}</div>
     ${r ? html`<p class="small muted">Changes apply from today. Anything already ticked, late or missed stays as it was.</p>` : ''}</form>`);
   d.classList.add('wk-drawer');
   const f = $('#wk-r', d);
   const sync = () => {
     const v = f.freq.value, u = f.unit.value;
-    const on = { weekly: v === 'weekly', custom: v === 'custom', days: v === 'custom' && u === 'week', monthly: v === 'monthly' || (v === 'custom' && u === 'month') };
+    const on = { weekly: v === 'weekly', custom: v === 'custom', days: v === 'days' || (v === 'custom' && u === 'week'), first: fromDate(v), starts: !fromDate(v), monthly: v === 'monthly' || (v === 'custom' && u === 'month') };
     $$('[data-on]', f).forEach((x) => { x.hidden = !on[x.dataset.on]; });
-    f.every.disabled = v !== 'custom';
+    f.every.disabled = v !== 'custom'; f.first_on.disabled = !fromDate(v); f.starts_on.disabled = fromDate(v);
     const hide = !!f.elements.private?.checked;
     $$('[data-who]', f).forEach((x) => { x.hidden = hide; x.disabled = hide; });
   };
@@ -133,7 +134,7 @@ function editRoutine(w, r, given, done) {
   if (!r) $('[name=title]', f).focus();
   const finish = (said) => { toast(said); d.close(); done(); };
   f.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => {
-    const { freq: _f, weekday: _w, unit: _u, every: _e, days: _d, month_day: _m, ...rest } = formData(f);
+    const { freq: _f, weekday: _w, unit: _u, every: _e, days: _d, month_day: _m, first_on: _o, ...rest } = formData(f);
     must(await db.rpc('work_save_routine', { p_id: r?.id || null, p: { ...rest, ...pattern(formData(f)) } })); finish(r ? 'Saved.' : 'Routine added.'); }); });
   $('#wk-r-stop', d)?.addEventListener('click', (e) => { if (confirm('Stop this routine? It leaves everyone\'s My day. Its record is kept, and you can start it again.')) act(e.currentTarget, async () => { must(await db.rpc('work_stop_routine', { p_id: r.id, p_stop: true })); finish('Stopped.'); }); });
   $('#wk-r-del', d)?.addEventListener('click', (e) => { if (confirm('Delete this private routine and its record for good?')) act(e.currentTarget, async () => { must(await db.rpc('work_delete_private_routine', { p_id: r.id })); finish('Deleted.'); }); });

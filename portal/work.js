@@ -277,17 +277,31 @@ const andList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')
 /** A time as people say it: "4pm", "9:30am". @param {string} hm */
 export const clock = (hm) => { const [h, m] = hm.split(':').map(Number); return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
 
-/** How often, in words. @param {Pick<Routine, 'unit' | 'every' | 'days' | 'month_day' | 'due_time'>} r */
+const MONTH = (d) => new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`));
+/** How often, in words. @param {Pick<Routine, 'unit' | 'every' | 'days' | 'month_day' | 'due_time'> & { starts_on?: string }} r */
 export function repeats(r) {
   const days = (r.days || []).map((d) => DAY_NAMES[d - 1]);
   const s = r.unit === 'day' ? (r.every === 1 ? 'Every day' : `Every ${r.every} days`)
     : r.unit === 'week' ? (r.every === 1 ? ((r.days || []).join() === '1,2,3,4,5' ? 'Every weekday' : `Every ${andList(days)}`) : `Every ${r.every} weeks on ${andList(days)}`)
+      : r.every === 12 && r.starts_on ? `Every year on ${r.month_day === 31 ? `the last day of ${MONTH(r.starts_on)}` : `${r.month_day} ${MONTH(r.starts_on)}`}`
       : `${r.every === 1 ? 'Every month' : `Every ${r.every} months`} on ${r.month_day === 31 ? 'the last day' : `the ${nth(r.month_day)}`}`;
   return r.due_time ? `${s}, by ${clock(r.due_time)}` : s;
 }
 
+// Choices counted from the first date it's due, which also gives the day.
+/** @type {Record<string, [string, number]>} */
+const FROM_DATE = { fortnightly: ['week', 2], months2: ['month', 2], quarterly: ['month', 3], halfyearly: ['month', 6], yearly: ['month', 12] };
+/** Does this choice ask for the first date? @param {string} freq */
+export const fromDate = (freq) => Object.hasOwn(FROM_DATE, freq);
+
 /** The form's choice for a routine. @param {Partial<Routine>} r */
-export const frequency = (r) => (!r.unit ? 'weekdays' : r.every !== 1 ? 'custom' : r.unit === 'day' ? 'daily' : r.unit === 'month' ? 'monthly' : (r.days || []).join() === '1,2,3,4,5' ? 'weekdays' : r.days?.length === 1 ? 'weekly' : 'custom');
+export function frequency(r) {
+  if (!r.unit) return 'weekdays';
+  if (r.every === 1) return r.unit === 'day' ? 'daily' : r.unit === 'month' ? 'monthly' : (r.days || []).join() === '1,2,3,4,5' ? 'weekdays' : r.days?.length === 1 ? 'weekly' : 'days';
+  // Only if its start date really is a day it falls on; otherwise saving would move it.
+  const from = r.starts_on, fits = from && (r.unit === 'week' ? (r.days || []).join() === String(weekday(from)) : r.month_day === Number(from.slice(8)));
+  return (fits && Object.keys(FROM_DATE).find((k) => FROM_DATE[k][0] === r.unit && FROM_DATE[k][1] === r.every)) || 'custom';
+}
 
 /** The form's answers as the database wants them. @param {Record<string, any>} f */
 export function pattern(f) {
@@ -295,6 +309,11 @@ export function pattern(f) {
   if (f.freq === 'daily') return { unit: 'day', every: 1, days: null, month_day: null };
   if (f.freq === 'weekdays') return week([1, 2, 3, 4, 5]);
   if (f.freq === 'weekly') return week([f.weekday]);
+  if (f.freq === 'days') return week(f.days || []);
+  if (fromDate(f.freq)) {
+    const [unit, n] = FROM_DATE[f.freq], from = f.first_on;
+    return { ...(unit === 'week' ? week([weekday(from)], n) : { unit, every: n, days: null, month_day: Number(from.slice(8)) }), starts_on: from };
+  }
   if (f.freq === 'monthly') return { unit: 'month', every: 1, days: null, month_day: Number(f.month_day) };
   const every = Number(f.every) || 1;
   return f.unit === 'week' ? week(f.days || [], every) : f.unit === 'month' ? { unit: 'month', every, days: null, month_day: Number(f.month_day) } : { unit: 'day', every, days: null, month_day: null };
