@@ -11,19 +11,19 @@ const later = (w, k) => `work-later-${k}-${w.me}`;
 const putOff = (w, k) => { try { return Date.now() - Number(localStorage.getItem(later(w, k)) || 0) < WEEK; } catch { return false; } };
 
 const SERVICES = [
-  { key: 'ms', name: 'Microsoft 365', load: loadAccount, why: 'Suggests tasks from emails you flag and shows today\'s meetings in My day. You sign in on Microsoft\'s own page.' },
+  { key: 'ms', name: 'Microsoft 365', load: loadAccount, why: 'Suggests tasks from emails you flag and shows today\'s meetings in My day. Puts your routines in your Outlook calendar. You sign in on Microsoft\'s own page.' },
   { key: 'fa', name: 'Fathom', load: loadFathom, why: 'Suggests tasks from the actions agreed in meetings you recorded. You copy a key from Fathom and paste it in once.' }];
 
 const load = (w) => Promise.all(SERVICES.map(async (s) => { const a = await s.load(w); return { ...s, account: a, ok: a?.status === 'ok' }; }));
 const row = (s, skip) => html`<li class="wk-row wk-link"><span class="wk-open is-static"><span class="wk-title">${s.name}</span><span class="small muted">${s.ok ? s.account.email : s.account ? 'The connection has ended, so nothing new is coming in.' : s.why}</span></span>
   <span class="wk-tags">${s.ok ? pill('green', 'Connected', 'approved') : html`<button type="button" class="btn small" data-link="${s.key}" aria-label="${s.account ? 'Connect again' : 'Connect'}: ${s.name}">${s.account ? 'Connect again' : 'Connect'}</button>${skip ? html`<button type="button" class="linkbtn small" data-later="${s.key}" aria-label="Not now: ${s.name}">Not now</button>` : ''}`}</span></li>`;
-const note = html`<p class="small muted wk-pad">Athlete Lab only reads from these accounts, and only you see the tasks it suggests. <a href="#/work/review">See what is read and kept</a></p>`;
+const note = html`<p class="small muted wk-pad">Athlete Lab reads from these accounts, and the only thing it changes is its own calendar in Outlook. Only you see the tasks it suggests. <a href="#/work/review">See what is read and kept</a></p>`;
 
 function wire(box, w, list, from, again) {
   $$('[data-link]', box).forEach((b) => b.addEventListener('click', () => { const s = list.find((x) => x.key === b.dataset.link);
     if (s.key === 'fa') return openFathom(s.account, again);
-    // Email and calendar, or what they chose last time. The Review page has the full choice.
-    act(b, () => startMicrosoft({ mail: s.account ? s.account.mail : true, calendar: s.account ? s.account.calendar : true }, from)); }));
+    // Email, calendar and routines, or what they chose last time. The Review page has the full choice.
+    act(b, () => startMicrosoft({ mail: s.account ? s.account.mail : true, calendar: s.account ? s.account.calendar : true, routines: s.account ? s.account.routines : true }, from)); }));
   $$('[data-later]', box).forEach((b) => b.addEventListener('click', () => { try { localStorage.setItem(later(w, b.dataset.later), String(Date.now())); } catch { /* it will just ask again */ } again(); }));
 }
 
