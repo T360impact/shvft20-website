@@ -2,6 +2,7 @@
 //   My day shows today's (dayGroup); #/work/routines shows how they're going,
 //   for you and the people you manage, and is where they are set up.
 // The database decides who sees and does what (migration 20261231150000).
+import { loadAccount, startMicrosoft } from './work-microsoft.js';
 import { db, html, raw, render, $, $$, formData, act, must, toast, icon, pill, openDrawer, sectionGroup, emptyState, fmtDate, fmtDateTime } from '../lib.js';
 import { DAY_NAMES, ITEM_STATE, PERIODS, period, repeats, frequency, pattern, itemState, isLate, dayItems, rates, ukToday } from '../work.js';
 
@@ -144,8 +145,10 @@ let shown = 'd30';
 /** @param {any} el @param {any} w */
 export default async function routines(el, w) {
   const [from, to] = period(shown, ukToday());
-  const [list, given, figures] = await Promise.all([loadRoutines(), db.from('work_routine_people').select('routine_id, user_id, role_id').range(0, 999).then(must), db.rpc('work_routine_figures', { p_from: from, p_to: to }).then(must), loadJobs(w)]);
+  const [list, given, figures, , account] = await Promise.all([loadRoutines(), db.from('work_routine_people').select('routine_id, user_id, role_id').range(0, 999).then(must), db.rpc('work_routine_figures', { p_from: from, p_to: to }).then(must), loadJobs(w), loadAccount(w)]);
   if (!el.isConnected) return;
+  // Routines in their own Outlook calendar: on, or how to turn it on.
+  const linked = account?.status === 'ok', inOutlook = linked && account.routines;
   const again = () => routines(el, w).catch((e) => toast(e.message, 'error'));
   const fig = (v, label, tone) => html`<span class="wk-fig ${tone ? `is-${tone}` : ''}"><b>${v}</b> ${label}</span>`;
   const row = (f) => { const g = rates([f]);
@@ -161,6 +164,7 @@ export default async function routines(el, w) {
   const count = (n) => `${n} routine${n === 1 ? '' : 's'}`;
   render(el, html`<div class="page-head"><div><h1>Routines</h1><p>Things done again and again. They're counted apart from tasks.</p></div>
       <div class="btns"><select id="wk-period" aria-label="Period">${Object.entries(PERIODS).map(([k, v]) => html`<option value="${k}" ${k === shown ? 'selected' : ''}>${v}</option>`)}</select><button type="button" class="btn" id="wk-add-r">Add a routine</button></div></div>
+    <section class="panel wk-todo"><div><h2>Outlook calendar</h2><p class="muted">${inOutlook ? (account.routines_synced_at ? 'Your routines are in Outlook and Teams too, in the Athlete Lab calendar. Changes show there within about 5 minutes.' : 'Your routines will be in Outlook and Teams within 5 minutes, in the Athlete Lab calendar.') : 'See your routines in Outlook and Teams too, in a calendar of their own. You sign in on Microsoft\'s own page.'}</p></div>${inOutlook ? html`<a class="btn secondary" href="#/work/review">Settings</a>` : html`<button type="button" class="btn secondary" id="wk-r-outlook">Show in Outlook</button>`}</section>
     ${list.length ? html`<div class="wk-groups">
       ${mine.length ? sectionGroup({ title: 'How yours are going', meta: count(mine.length), open: true, aside: summary(mine.filter((f) => !f.private)), body: html`<ul class="wk-list">${mine.map(row)}</ul>` }) : ''}
       ${team.map(({ p, rows }) => sectionGroup({ title: p.active ? p.name : `${p.name} (left Athlete Lab)`, meta: count(rows.length), aside: summary(rows), body: html`<ul class="wk-list">${rows.map(row)}</ul>` }))}
@@ -171,6 +175,7 @@ export default async function routines(el, w) {
       <p>Done is every one that was ticked, on time or late, out of all that were due in the period. On time is those ticked by the time they were due. One that isn't ticked can still be done late until the next one is due, or the end of the next working day if that's later, up to 31 days. After that it's missed.</p>
       <p>Not needed ones, and ones that can still be ticked, aren't in the percentages. Streaks count back over all time. You and your managers can see these figures; private routines are seen only by you.</p></div></details>`);
   $('#wk-period', el).addEventListener('change', (e) => { shown = e.target.value; again(); });
+  $('#wk-r-outlook', el)?.addEventListener('click', (e) => act(e.currentTarget, () => startMicrosoft({ mail: account ? account.mail : true, calendar: account ? account.calendar : true, routines: true }, '#/work/routines')));
   $('#wk-add-r', el).addEventListener('click', () => editRoutine(w, null, [], again));
   $$('[data-open]', el).forEach((b) => b.addEventListener('click', () => openRoutine(w, b.dataset.open, b.dataset.who, again)));
   $$('[data-edit]', el).forEach((b) => b.addEventListener('click', () => editRoutine(w, list.find((r) => r.id === b.dataset.edit), given.filter((g) => g.routine_id === b.dataset.edit), again)));
