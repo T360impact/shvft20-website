@@ -41,7 +41,7 @@ export default function settings(el, w, again) {
   const live = w.projects.filter((p) => !p.archived);
   const old = w.projects.filter((p) => p.archived);
 
-  render(el, html`<div class="page-head"><div><h1>People and projects</h1><p>Managers see the work of the people they manage. Everyone sees the tasks in the projects shared with them.</p></div>
+  render(el, html`<div class="page-head"><div><h1>Settings</h1><p>Managers see the work of the people they manage. Everyone sees the tasks in the projects shared with them.</p></div>
       ${w.lead || w.admin ? html`<div class="btns">${w.lead ? html`<button type="button" class="btn secondary" id="wk-project">Add a project</button>` : ''}${w.admin ? html`<button type="button" class="btn" id="wk-new-staff">Add staff</button>` : ''}</div>` : ''}</div>
     ${lastResult || ''}
     ${w.admin ? html`<div class="wk-groups">${joining.length ? sectionGroup({ title: 'Still to join', meta: `${joining.length}`, open: true, body: html`<ul class="lw-list">${joining.map(joiner)}</ul><p class="small muted" style="padding:12px 0 0">They can be given tasks, goals and routines now. Nothing is emailed to them except their invitation. Routines start once they have signed in and reached their start date.</p>` }) : ''}

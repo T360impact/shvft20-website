@@ -1,4 +1,4 @@
-// The quote of the day, and the owner's list of them (in People and projects).
+// The quote of the day, and the owner's list of them (in Settings).
 // The database chooses each day's quote and lets only the platform's owner
 // change the list (migration 20270108090000).
 import { db, html, render, $, $$, formData, act, must, toast, pill, openDrawer, sectionGroup, fmtDate } from '../lib.js';

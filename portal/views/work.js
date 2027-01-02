@@ -21,6 +21,7 @@ import { openTask, newTask, setStatus, canEdit, statusOf, priorityOf, dueOf } fr
 import importPage from './work-import.js';
 import review, { countNew } from './work-review.js';
 import { showMeetings } from './work-microsoft.js';
+import { menuFor } from '../work-menu.js';
 import labHome from './work-home.js';
 import settings from './work-settings.js';
 import performance from './work-performance.js';
@@ -81,12 +82,12 @@ export default async function work(el, parts) {
   }
   const opened = parts[0] === 't' ? parts[1] : null;
   const view = opened ? 'day' : !parts[0] ? 'home' : VIEWS[parts[0]] ? parts[0] : 'day';
-  const tabs = [['home', 'Home', '#/work'], ['day', 'My day', '#/work/day'], ['review', 'Review', '#/work/review'], ['list', 'List', '#/work/list'], ['board', 'Board', '#/work/board'], ['calendar', 'Calendar', '#/work/calendar'],
-    ['routines', 'Routines', '#/work/routines'], ['performance', 'Performance', '#/work/performance'], w.leads.length ? ['people', 'Profiles', '#/work/people'] : ['profile', 'My profile', '#/work/profile'], ['leave', 'Time off', '#/work/leave'], ...(w.manages ? [['team', 'Team', '#/work/team']] : []), ['import', 'Import', '#/work/import'], ...(w.lead ? [['settings', 'People and projects', '#/work/settings']] : [])];
-  render(el, html`<nav class="page-tabs wk-tabs" aria-label="Athlete Lab">${tabs.map(([k, label, href]) => html`<a href="${href}" ${raw(k === view || (k === 'people' && view === 'profile') ? 'aria-current="page"' : '')}>${label}${k === 'review' ? html`<span class="wk-count" id="wk-new" hidden></span>` : ''}</a>`)}</nav>
+  const { tabs, label, pages } = menuFor(w, view), here = (x) => raw(x.on ? 'aria-current="page"' : '');
+  render(el, html`<nav class="page-tabs wk-tabs" aria-label="Athlete Lab">${tabs.map((x) => html`<a href="${x.href}" ${here(x)}>${x.label}${x.key === 'review' ? html`<span class="wk-count" id="wk-new" hidden></span>` : ''}</a>`)}</nav>
+    ${pages.length ? html`<nav class="wk-sub" aria-label="${label}">${pages.map((x) => html`<a href="${x.href}" ${here(x)}>${x.label}</a>`)}</nav>` : ''}
     ${['home', 'import', 'settings', 'routines', 'performance', 'review', 'profile', 'people', 'leave'].includes(view) ? '' : quickAdd(w)}<div id="wk-body" class="wk-suite"><p class="loading">Loading…</p></div>`);
-  const bar = $('.wk-tabs', el), on = $('[aria-current]', bar);
-  if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+  // On a phone both rows scroll sideways, so start with the open page in sight.
+  $$('.wk-tabs, .wk-sub', el).forEach((bar) => { const on = $('[aria-current]', bar); if (on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; });
   const body = $('#wk-body', el);
   // How many suggestions are waiting. The page doesn't wait for it, or fail without it.
   const recount = () => countNew().then((n) => { const c = $('#wk-new', el); if (c) { c.hidden = !n; render(c, html`${n}<span class="sr-only"> to check</span>`); } }).catch(() => {});

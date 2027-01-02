@@ -13,7 +13,7 @@ const LIMIT = 1000;
 export default function importPage(el, w, tasks) {
   render(el, html`<div class="page-head"><div><h1>Import tasks</h1><p>From Excel, a CSV file or Microsoft To Do. You check everything before it's saved. Dates are read day first, as in the UK.</p></div></div>
     <section class="panel"><label class="f">Excel or CSV file<span class="hint">One task per row, with headings. The file is read on this device and isn't kept.</span><input type="file" id="wk-up" accept=".xlsx,.xls,.csv"></label></section>
-    <section class="panel wk-todo"><div><h2>Microsoft To Do</h2><p class="muted">Bring your open tasks across once. Connect To Do in <a href="#/work/review">Review</a> first.</p></div><button type="button" class="btn secondary" id="wk-todo">Choose lists</button></section>
+    <section class="panel wk-todo"><div><h2>Microsoft To Do</h2><p class="muted">Bring your open tasks across once. Connect To Do in <a href="#/work/review">Suggested</a> first.</p></div><button type="button" class="btn secondary" id="wk-todo">Choose lists</button></section>
     <div id="wk-steps"></div>`);
   $('#wk-todo', el).addEventListener('click', (e) => act(e.currentTarget, async () => { const { lists } = await ms('todo');
     chooseLists(lists, (sheet) => { check($('#wk-steps', el), w, tasks, sheet.name, [sheet], 0, w.me); $('#wk-steps', el).scrollIntoView({ block: 'start' }); }); }));

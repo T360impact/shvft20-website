@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as X from '../vendor/xlsx-0.20.3.mjs';
 import { QUOTES, quoteFor } from '../quotes.js';
+import { menuFor } from '../work-menu.js';
 import { ukToday, addDays, addMonths, weekday, dueText, groupByDue, workload, monthGrid, workingTime, readSheets, guessColumns, readDate, matchPerson, toTasks, repeats, frequency, pattern, itemState, isLate, dayItems, rates, period, span, median, measure, mix, load, toRaise, previous, finishedByWeek, monthRating, goalNeeds, goalRate, reviewMonth, leaveWhen, dayCount, exportRows, monthSpan, clockTime, activityOf, sameAction, valueFor } from '../work.js';
 
 const T = '2027-01-08'; // a Friday
@@ -325,4 +326,18 @@ test('a different quote each day, the same for everyone, and each says who and w
   assert.equal(new Set(QUOTES.map((q) => q.words)).size, QUOTES.length);
   for (const q of QUOTES) assert.ok(q.words.endsWith('.') && q.who && q.role && q.from && !/[\u2013\u2014]/.test(Object.values(q).join()), q.words);
   days.forEach((q, i) => assert.notEqual(q.who, days[(i + 1) % days.length].who));
+});
+
+test('the menu has one button for each kind of thing, and every page can still be reached', () => {
+  const labels = (m) => m.tabs.map((t) => t.label), pages = (m) => m.tabs.flatMap((t) => (t.pages || [t]).map((p) => p.key)).sort();
+  const boss = { leads: [{}], manages: true, lead: true }, staff = { leads: [], manages: false, lead: false };
+  assert.deepEqual(labels(menuFor(boss, 'home')), ['Home', 'My day', 'Suggested', 'Tasks', 'Routines', 'Performance', 'People', 'Settings']);
+  assert.deepEqual(pages(menuFor(boss, 'home')), ['board', 'calendar', 'day', 'home', 'import', 'leave', 'list', 'people', 'performance', 'review', 'routines', 'settings', 'team']);
+  assert.deepEqual(labels(menuFor(staff, 'home')), ['Home', 'My day', 'Suggested', 'Tasks', 'Routines', 'Performance', 'My profile']);
+  assert.deepEqual(pages(menuFor(staff, 'home')), ['board', 'calendar', 'day', 'home', 'import', 'leave', 'list', 'performance', 'profile', 'review', 'routines']);
+  for (const [w, view, tab, page] of [[boss, 'board', 'Tasks', 'Board'], [boss, 'profile', 'People', 'Profiles'], [boss, 'leave', 'People', 'Time off'], [staff, 'leave', 'My profile', 'Time off']]) {
+    const m = menuFor(w, view);
+    assert.deepEqual(m.tabs.filter((t) => t.on).map((t) => t.label), [tab]);
+    assert.deepEqual(m.pages.filter((p) => p.on).map((p) => p.label), [page]);
+  }
 });
