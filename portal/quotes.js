@@ -8,6 +8,7 @@ const q = (words, who, role, from) => ({ words, who, role, from });
 export const QUOTES = [
   q('Pressure is a privilege.', 'Billie Jean King', 'Tennis champion', 'Title of her book, 2008'),
   q('Put yourself close to your work, bear hard upon it, stay by it, and get it done.', 'John Wanamaker', 'Department store founder', 'Maxims of Life and Business, 1923'),
+  q('Predicting rain doesn\'t count; building arks does.', 'Warren Buffett', 'Investor, Berkshire Hathaway', 'His 2001 letter to shareholders'),
   q('If there is no struggle there is no progress.', 'Frederick Douglass', 'Campaigner against slavery', 'Speech in New York, 1857'),
   q('Never say die, however hopeless the score may sound against you.', 'Dorothea Lambert Chambers', 'Seven-time Wimbledon champion', 'Lawn Tennis for Ladies, 1910'),
   q('To do a common thing uncommonly well brings success.', 'Henry J. Heinz', 'Food company founder', 'Quoted in a history of Western Pennsylvania, 1915'),
