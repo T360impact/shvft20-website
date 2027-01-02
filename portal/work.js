@@ -93,6 +93,11 @@ export function activityOf(rows, at = new Date()) {
     now: fresh ? { state: last.state, seconds: Math.max(0, (at.getTime() - Date.parse(last.state_since)) / 1000) } : null };
 }
 
+const FILL = new Set('a an the to of for from in on at by with and or is be as up out it this that these those them something anything stuff thing things task tasks quick urgent asap question reminder hi hello re fw fwd please'.split(' '));
+/** Does a title say what needs doing? Two words that carry meaning, so not "Book it" or "Venue". The same rule as private.work_title_clear, which is what stops one. @param {string} title */
+export const titleClear = (title) => String(title || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => (w.length > 1 || /^\d$/.test(w)) && !FILL.has(w)).length >= 2;
+export const SAY_WHAT = 'Say what needs doing, for example: Book the hall for Friday';
+
 const SMALL = new Set('a an and the to of for from in on at by with is it its be your you our we my me this that please re can could will up about'.split(' '));
 const words = (s) => new Set(String(s || '').toLowerCase().replace(/[’']/g, '').split(/[^a-z0-9]+/).filter((x) => x && !SMALL.has(x)).map((x) => (x.length > 3 ? x.replace(/s$/, '').replace(/e$/, '') : x)));
 /** Do two titles look like the same job? Only ever used to point it out, never to drop one. @param {string} a @param {string} b */
@@ -217,7 +222,7 @@ export function matchPerson(v, people) {
  * Turn the sheet's rows into tasks to check. Nothing is guessed: whatever
  * can't be read is said, and rows with no person or title can't be imported.
  * @param {string[][]} rows @param {number} header @param {Record<string, number>} map
- * @param {{ who: Record<string, string>, projects: Array<{ id: string, name: string }>, tasks: Task[], today: string, due?: string }} o who: the person chosen for each name in the sheet, lower case ('' for rows with no name); due: the date for rows with none
+ * @param {{ who: Record<string, string>, projects: Array<{ id: string, name: string }>, tasks: Task[], today: string, due?: string, titles?: Record<number, string> }} o titles: clearer titles typed in, by row; who: the person chosen for each name in the sheet, lower case ('' for rows with no name); due: the date for rows with none
  */
 export function toTasks(rows, header, map, o) {
   const seen = new Set(o.tasks.filter((t) => !t.private).map((t) => `${t.owner_id}|${t.title.trim().toLowerCase()}|${t.due_date || ''}`));
@@ -226,7 +231,7 @@ export function toTasks(rows, header, map, o) {
   return rows.slice(header + 1).map((r, i) => ({ r, line: header + i + 2 })).filter(({ r }) => r.some(Boolean)).map(({ r, line }) => {
     const notes = [];
     const problems = [];
-    let title = cell(r, 'title').replace(/\s+/g, ' ');
+    let title = (o.titles?.[line] || cell(r, 'title')).replace(/\s+/g, ' ').trim();
     let description = cell(r, 'description');
     if (!title) problems.push('No task title');
     if (title.length > 200) { description = [title, description].filter(Boolean).join('\n\n'); title = `${title.slice(0, 197)}…`; notes.push('Long title moved to the notes'); }
@@ -252,8 +257,11 @@ export function toTasks(rows, header, map, o) {
     // A row with no date of its own may be here already from before every task needed one.
     const repeat = !problems.length && (seen.has(key) || (!given && here.has(`${owner_id}|${title.toLowerCase()}|`)));
     if (undated && !o.due && !repeat) problems.push('No due date');
+    // Finished work is a record, so its title is left as it was.
+    const unclear = !!title && !repeat && status !== 'done' && status !== 'cancelled' && !titleClear(title);
+    if (unclear) problems.push('Title not clear');
     if (!problems.length) seen.add(key);
-    return { line, title, description, owner_id, due_date, status, priority, project_id, problems, notes, repeat, undated };
+    return { unclear, line, title, description, owner_id, due_date, status, priority, project_id, problems, notes, repeat, undated };
   });
 }
 

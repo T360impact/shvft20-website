@@ -12,7 +12,7 @@
 import { db, html, render, $, $$, formData, act, must, toast, pill, openDrawer, sectionGroup, fmtDate, fmtDateTime } from '../lib.js';
 import { fairDate, firstDate, RATINGS, RATING_RULE, monthSpan, monthRating, reviewMonth, goalRate, GOAL_STATUS, addDays, addMonths, PRIORITY, SPANS, HEAVY, span, previous, measure, finishedByWeek, mix, load, toRaise, rates, workingTime, isOpen, ukToday } from '../work.js';
 import { initials } from '../charts.js';
-import { openTask, statusOf, priorityOf, dueOf } from './work-task.js';
+import { openTask, needsTitle, statusOf, priorityOf, dueOf } from './work-task.js';
 import { openRoutine } from './work-routines.js';
 import activity from './work-activity.js';
 import { dayQuote, wireQuote } from './work-quotes.js';
@@ -325,13 +325,14 @@ async function openMeeting(w, id, changed) {
     const first = (w.name(other) || '').split(' ')[0];
     render(box, html`<div class="wk-t-head"><p class="small muted">With ${w.name(other)}</p><h3 class="wk-t-title">${fmtDate(o.met_on)}</h3></div>
       <section><h3>Agreed actions</h3>${acts.length ? html`<ul class="wk-list">${acts.map((a) => html`<li class="wk-row">${a.can_open ? html`<button type="button" class="wk-open" data-pick="${a.task_id}"><span class="wk-title">${a.title}</span><span class="small muted">${w.name(a.owner_id)}</span></button>` : html`<span class="wk-open is-static"><span class="wk-title">${a.title}</span><span class="small muted">${w.name(a.owner_id)}</span></span>`}<span class="wk-tags">${statusOf(a)}${dueOf(a)}</span></li>`)}</ul>` : html`<p class="muted small">None yet.</p>`}
-        <form class="form wk-act" id="wk-a" autocomplete="off"><label class="f">Add an action<input name="title" required maxlength="200" placeholder="What was agreed"></label><div class="fields"><label class="f">Who<select name="owner">${[o.person_id, o.manager_id].filter((x) => x && w.person(x)?.active).map((x) => html`<option value="${x}">${x === w.me ? 'Me' : w.name(x)}</option>`)}</select></label><label class="f">Due<input type="date" name="due" required></label></div>
+        <form class="form wk-act" id="wk-a" autocomplete="off"><label class="f">Add an action<input name="title" required maxlength="200" placeholder="What needs doing?"></label><div class="fields"><label class="f">Who<select name="owner">${[o.person_id, o.manager_id].filter((x) => x && w.person(x)?.active).map((x) => html`<option value="${x}">${x === w.me ? 'Me' : w.titled(x)}</option>`)}</select></label><label class="f">Due<input type="date" name="due" required></label></div>
           <div class="btns"><button class="btn secondary">Add action</button></div><p class="small muted">It becomes a task for that person, and follows the usual rules on who can see tasks.</p></form></section>
       <section><h3>${first}'s notes</h3>${o[theirs] ? html`<p class="prose">${o[theirs]}</p>` : html`<p class="muted small">Nothing yet.</p>`}</section>
       <form class="form" id="wk-n"><label class="f">Your notes<textarea name="notes" rows="7" maxlength="20000">${o[mineIs] || ''}</textarea></label><label class="f">Date<input type="date" name="met_on" required value="${o.met_on}"></label>
         <div class="btns"><button class="btn">Save</button>${!acts.length && !o.manager_notes && !o.person_notes ? html`<button type="button" class="btn danger" id="wk-m-del">Remove</button>` : ''}</div><p class="small muted">Last changed ${fmtDateTime(o.updated_at)}. Only the two of you can read this.</p></form>`);
     $$('[data-pick]', box).forEach((b) => b.addEventListener('click', () => { d.close(); openTask(w, b.dataset.pick, changed); }));
     const notes = $('#wk-n', box);
+    needsTitle($('#wk-a', box));
     $('#wk-a', box).addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { const f = formData(e.target), kept = notes.notes.value;
       must(await db.rpc('work_one_to_one_action', { p_id: id, p_title: f.title, p_owner: f.owner, p_due: f.due })); toast('Action added.'); dirty = true; await loadIt(); $('#wk-n', box).notes.value = kept; $('#wk-a [name=title]', box).focus(); }); });
     notes.addEventListener('submit', (e) => { e.preventDefault(); act(e.submitter, async () => { must(await db.rpc('work_save_one_to_one', { p_id: id, p: formData(notes) })); toast('Saved.'); dirty = true; d.close(); }); });
